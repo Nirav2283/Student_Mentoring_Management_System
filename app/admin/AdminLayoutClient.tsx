@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { usePathname } from "next/navigation";
 import { useNavProgress } from "@/app/components/NavigationProgress";
+import AdminAiChat from "@/app/components/AdminAiChat";
 import { Logout } from "../actions/logout";
 import { Button } from "@/app/components/ui/button";
 import { Separator } from "@/app/components/ui/separator";
@@ -160,6 +161,7 @@ function AdminLayoutContent({
           <div className="max-w-[1400px] mx-auto">{children}</div>
         </div>
       </main>
+      <AdminAiChat collegeName={user?.collegeName} />
     </div>
   );
 }
