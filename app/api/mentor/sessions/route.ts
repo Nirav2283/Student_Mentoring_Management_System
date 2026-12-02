@@ -1,5 +1,6 @@
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { sendHighStressOrAbsentAlert } from "@/app/lib/mentoringAlertsMail";
 import { NextResponse } from "next/server";
 import { studentmentoring_AttendanceStatus, studentmentoring_LearnerType, studentmentoring_StressLevel } from "@/app/generated/prisma/client";
 
@@ -49,6 +50,28 @@ export async function POST(req: Request) {
 
         const assignment = await prisma.studentmentor.findUnique({
             where: { StudentMentorID: Number(StudentMentorID) },
+            include: {
+                student: {
+                    select: {
+                        StudentName: true,
+                        EnrollmentNo: true,
+                        Department: true,
+                        CurrentSem: true,
+                        EmailAddress: true,
+                    },
+                },
+                mentor: {
+                    select: {
+                        MentorName: true,
+                        EmailAddress: true,
+                    },
+                },
+                college: {
+                    select: {
+                        CollegeName: true,
+                    },
+                },
+            },
         });
 
         if (!assignment || assignment.MentorID !== mentor?.MentorID) {
@@ -79,7 +102,44 @@ export async function POST(req: Request) {
             },
         });
 
-        return NextResponse.json({ success: true, session });
+        let alertResult = null;
+        if (StressLevel === "HIGH" || AttendanceStatus === "ABSENT") {
+            try {
+                const admins = await prisma.users.findMany({
+                    where: {
+                        CollegeID: assignment.CollegeID,
+                        Role: "ADMIN",
+                        OR: [{ IsActive: true }, { IsActive: null }],
+                    },
+                    select: { Email: true },
+                });
+
+                const adminEmails = admins.map((a) => a.Email).filter(Boolean);
+
+                alertResult = await sendHighStressOrAbsentAlert({
+                    adminEmails,
+                    collegeName: assignment.college?.CollegeName || "Your College",
+                    studentName: assignment.student.StudentName,
+                    enrollmentNo: assignment.student.EnrollmentNo,
+                    department: assignment.student.Department,
+                    semester: assignment.student.CurrentSem,
+                    studentEmail: assignment.student.EmailAddress,
+                    mentorName: assignment.mentor.MentorName,
+                    mentorEmail: assignment.mentor.EmailAddress,
+                    dateOfMentoring: session.DateOfMentoring,
+                    nextMentoringDate: session.NextMentoringDate,
+                    attendanceStatus: session.AttendanceStatus,
+                    stressLevel: session.StressLevel,
+                    issuesDiscussed: session.IssuesDiscussed,
+                    absentRemarks: session.AbsentRemarks,
+                    staffOpinion: session.StaffOpinion,
+                });
+            } catch (alertError) {
+                console.error("Failed while dispatching mentoring alert:", alertError);
+            }
+        }
+
+        return NextResponse.json({ success: true, session, alertResult });
     } catch (error: any) {
         console.error("Error recording session:", error);
         return NextResponse.json(

@@ -7,6 +7,7 @@ import { Badge } from "@/app/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
 import { Separator } from "@/app/components/ui/separator";
 import { GraduationCap, Users, MessageSquare, UserX } from "lucide-react";
+import SendRemindersCard from "@/app/components/SendRemindersCard";
 
 const StatCard = ({ icon: Icon, label, value, trend, subtext }: any) => (
   <Card className="hover:shadow-md transition-all">
@@ -70,6 +71,45 @@ export default async function DashboardPage() {
   const participationRate = studentCount > 0
     ? Math.round((studentsWithSessions / studentCount) * 100) : 0;
 
+  const now = new Date();
+  const windowStart = new Date(now);
+  windowStart.setHours(0, 0, 0, 0);
+
+  const twoDaysEnd = new Date(windowStart);
+  twoDaysEnd.setDate(twoDaysEnd.getDate() + 2);
+  twoDaysEnd.setHours(23, 59, 59, 999);
+
+  const sevenDaysEnd = new Date(windowStart);
+  sevenDaysEnd.setDate(sevenDaysEnd.getDate() + 7);
+  sevenDaysEnd.setHours(23, 59, 59, 999);
+
+  const [upcomingCountTwoDays, upcomingCountSevenDays] = await Promise.all([
+    prisma.studentmentoring.count({
+      where: {
+        studentmentor: {
+          CollegeID,
+          OR: [{ ToDate: null }, { ToDate: { gt: now } }],
+        },
+        OR: [
+          { ScheduledMeetingDate: { gte: windowStart, lte: twoDaysEnd } },
+          { NextMentoringDate: { gte: windowStart, lte: twoDaysEnd } },
+        ],
+      },
+    }),
+    prisma.studentmentoring.count({
+      where: {
+        studentmentor: {
+          CollegeID,
+          OR: [{ ToDate: null }, { ToDate: { gt: now } }],
+        },
+        OR: [
+          { ScheduledMeetingDate: { gte: windowStart, lte: sevenDaysEnd } },
+          { NextMentoringDate: { gte: windowStart, lte: sevenDaysEnd } },
+        ],
+      },
+    }),
+  ]);
+
   return (
     <div className="space-y-8 animate-fade-in">
       {/* 4-Column Stats Grid */}
@@ -78,6 +118,12 @@ export default async function DashboardPage() {
         <StatCard icon={Users} label="Total Mentors" value={mentorCount} trend="+5%" subtext="verified" />
         <StatCard icon={MessageSquare} label="Total Sessions" value={sessions} trend="+24%" subtext="all time" />
       </section>
+
+      {/* Automated Reminders Card */}
+      <SendRemindersCard
+        upcomingCountTwoDays={upcomingCountTwoDays}
+        upcomingCountSevenDays={upcomingCountSevenDays}
+      />
 
       {/* Analytics Visualization Section */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
