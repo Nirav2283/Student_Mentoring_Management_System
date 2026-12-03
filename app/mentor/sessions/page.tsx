@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2, CheckCircle2, AlertCircle, Smile, Meh, Frown, BadgeInfo, ClipboardList, User, Calendar, FileText, Upload, ChevronRight, Search, ChevronDown, BarChart4, UserCheck, MessageSquare, CalendarRange, Info, Save, ChevronsUpDown } from 'lucide-react';
+import { Loader2, CheckCircle2, AlertCircle, Smile, Meh, Frown, BadgeInfo, ClipboardList, User, Calendar, FileText, Upload, ChevronRight, Search, ChevronDown, BarChart4, UserCheck, MessageSquare, CalendarRange, Info, Save, ChevronsUpDown, Mic, Sparkles } from 'lucide-react';
+import { Badge } from '@/app/components/ui/badge';
 import { toast } from 'sonner';
 import { trackedFetch } from "@/app/lib/trackedFetch";
 
@@ -13,11 +14,25 @@ interface Student {
   StudentMentorID: number;
 }
 
+interface PreMentoringIntake {
+  IntakeID: number;
+  Transcript: string;
+  MentoringMeetingAgenda: string | null;
+  IssuesDiscussed: string | null;
+  StudentSummary: string | null;
+  StressLevel: string | null;
+  LearnerType: string | null;
+  CreatedAt: string;
+}
+
 const SessionRecordForm = () => {
   const router = useRouter();
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(false);
   const [fetchingStudents, setFetchingStudents] = useState(true);
+  const [fetchingIntake, setFetchingIntake] = useState(false);
+  const [loadedIntake, setLoadedIntake] = useState<PreMentoringIntake | null>(null);
+  const [intakeChecked, setIntakeChecked] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
 
   const [formData, setFormData] = useState({
@@ -65,6 +80,68 @@ const SessionRecordForm = () => {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
+  useEffect(() => {
+    const studentMentorId = formData.StudentMentorID;
+    if (!studentMentorId) {
+      setLoadedIntake(null);
+      setIntakeChecked(false);
+      return;
+    }
+
+    let cancelled = false;
+    const loadPreMentoring = async () => {
+      setFetchingIntake(true);
+      setIntakeChecked(false);
+      try {
+        const res = await fetch(
+          `/api/mentor/pre-mentoring?studentMentorId=${encodeURIComponent(studentMentorId)}`,
+          { cache: 'no-store' }
+        );
+        const data = await res.json();
+        if (cancelled) return;
+
+        if (res.ok && data.success && data.intake) {
+          const intake: PreMentoringIntake = data.intake;
+          setLoadedIntake(intake);
+          setFormData(prev => ({
+            ...prev,
+            MentoringMeetingAgenda: intake.MentoringMeetingAgenda || '',
+            IssuesDiscussed: intake.IssuesDiscussed || '',
+            StressLevel: intake.StressLevel || 'MEDIUM',
+            LearnerType: intake.LearnerType || 'AVERAGE',
+            Description: intake.StudentSummary || '',
+          }));
+          toast.info('Pre-recorded AI voice mentoring details loaded for review.');
+        } else {
+          setLoadedIntake(null);
+          setFormData(prev => ({
+            ...prev,
+            MentoringMeetingAgenda: '',
+            IssuesDiscussed: '',
+            StressLevel: 'MEDIUM',
+            LearnerType: 'AVERAGE',
+            Description: '',
+          }));
+        }
+      } catch (err) {
+        if (!cancelled) {
+          console.error('Failed to load pre-mentoring intake:', err);
+          setLoadedIntake(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setFetchingIntake(false);
+          setIntakeChecked(true);
+        }
+      }
+    };
+
+    loadPreMentoring();
+    return () => {
+      cancelled = true;
+    };
+  }, [formData.StudentMentorID]);
+
   const setAttendance = (status: string) => {
     setFormData(prev => ({
       ...prev,
@@ -106,7 +183,10 @@ const SessionRecordForm = () => {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          ...formData,
+          IntakeID: loadedIntake?.IntakeID ?? null,
+        }),
       });
 
       const data = await res.json();
@@ -217,6 +297,113 @@ const SessionRecordForm = () => {
               </div>
             </div>
           </div>
+
+          {/* Pre-Mentoring AI Voice Brief Card */}
+          {fetchingIntake && (
+            <div className="bg-card rounded-xl border border-border shadow-sm p-6 flex items-center gap-3 text-sm text-muted-foreground">
+              <Loader2 className="w-5 h-5 animate-spin text-primary shrink-0" />
+              <span className="font-medium">Checking for AI voice pre-mentoring details...</span>
+            </div>
+          )}
+
+          {!fetchingIntake && loadedIntake && (
+            <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden animate-in fade-in duration-200">
+              <div className="p-6 border-b border-border flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <Sparkles className="w-5 h-5 text-primary shrink-0" />
+                  <div>
+                    <h3 className="font-bold text-lg text-foreground">
+                      AI Voice Pre-Mentoring Brief
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Recorded {new Date(loadedIntake.CreatedAt).toLocaleString()} · Pre-filled below for review and editing
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {loadedIntake.StressLevel && (
+                    <Badge
+                      variant={
+                        loadedIntake.StressLevel === 'HIGH'
+                          ? 'destructive'
+                          : loadedIntake.StressLevel === 'MEDIUM'
+                            ? 'warning'
+                            : 'success'
+                      }
+                      className="whitespace-nowrap px-3 py-1 rounded-full"
+                    >
+                      Stress: {loadedIntake.StressLevel}
+                    </Badge>
+                  )}
+                  {loadedIntake.LearnerType && (
+                    <Badge
+                      variant="secondary"
+                      className="whitespace-nowrap px-3 py-1 rounded-full"
+                    >
+                      Learner: {loadedIntake.LearnerType}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+
+              <div className="p-6 space-y-4">
+                {loadedIntake.StudentSummary && (
+                  <div className="bg-muted/60 rounded-lg p-4 border border-border">
+                    <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1">
+                      AI Summary
+                    </p>
+                    <p className="text-sm text-foreground leading-relaxed">
+                      {loadedIntake.StudentSummary}
+                    </p>
+                  </div>
+                )}
+
+                <details className="rounded-lg border border-border bg-muted/30 overflow-hidden group">
+                  <summary className="px-4 py-3 text-xs font-bold text-foreground uppercase tracking-wider cursor-pointer flex items-center justify-between hover:bg-muted/50 transition-colors">
+                    <span className="flex items-center gap-2">
+                      <Mic className="w-4 h-4 text-primary" />
+                      Student Voice Transcript
+                    </span>
+                    <ChevronDown className="w-4 h-4 text-muted-foreground transition-transform group-open:rotate-180" />
+                  </summary>
+                  <div className="px-4 py-3 border-t border-border bg-card space-y-2.5 max-h-60 overflow-y-auto">
+                    {loadedIntake.Transcript.split('\n')
+                      .filter(Boolean)
+                      .map((line, idx) => {
+                        const colonIdx = line.indexOf(':');
+                        const speaker = colonIdx > 0 ? line.slice(0, colonIdx) : '';
+                        const content = colonIdx > 0 ? line.slice(colonIdx + 1).trim() : line;
+                        const isBot = speaker === 'Mentora AI';
+                        return (
+                          <div key={idx} className="text-xs leading-relaxed">
+                            {speaker && (
+                              <span
+                                className={`font-bold mr-1.5 ${
+                                  isBot ? 'text-primary' : 'text-foreground'
+                                }`}
+                              >
+                                {speaker}:
+                              </span>
+                            )}
+                            <span className="text-muted-foreground">{content}</span>
+                          </div>
+                        );
+                      })}
+                  </div>
+                </details>
+              </div>
+            </div>
+          )}
+
+          {!fetchingIntake && intakeChecked && !loadedIntake && formData.StudentMentorID && (
+            <div className="bg-card rounded-xl border border-border shadow-sm p-5 flex items-center gap-3 text-sm text-muted-foreground">
+              <Info className="w-5 h-5 text-primary shrink-0" />
+              <span>
+                No AI voice pre-mentoring round recorded for this student yet. You can conduct and save the physical mentoring session normally below.
+              </span>
+            </div>
+          )}
 
           {/* 2. Discussion Details */}
           <div className="bg-card rounded-xl border border-border shadow-sm">

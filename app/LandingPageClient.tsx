@@ -206,9 +206,9 @@ export default function LandingPageClient({
           >
             <div className="flex items-center justify-center size-8 rounded-lg bg-card shadow-sm overflow-hidden border border-border">
               <img
-                src="/mentora.jpg"
+                src="/favicon.svg"
                 alt="Mentora"
-                className="w-full h-full object-cover"
+                className="w-full h-full object-contain p-1"
               />
             </div>
             <h2 className="text-foreground text-lg font-bold leading-tight tracking-[-0.015em]">

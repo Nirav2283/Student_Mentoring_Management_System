@@ -17,10 +17,11 @@ model college {
   UpdatedAt     DateTime?       @default(now()) 
   Address       String?         
   Phone         String?         
-  mentor        mentor[]
-  student       student[]
-  studentmentor studentmentor[]
-  users         users[]
+  mentor             mentor[]
+  prementoringintake prementoringintake[]
+  student            student[]
+  studentmentor      studentmentor[]
+  users              users[]
 }
 
 model mentor {
@@ -66,9 +67,10 @@ model student {
   Status        Boolean?        @default(true)
   CurrentSem    Int?
   Department    String?         
-  college       college         @relation(fields: [CollegeID], references: [CollegeID], map: "fk_student_college")
-  users         users           @relation(fields: [UserID], references: [UserID], onDelete: Cascade, map: "fk_student_user")
-  studentmentor studentmentor[]
+  college            college              @relation(fields: [CollegeID], references: [CollegeID], map: "fk_student_college")
+  users              users                @relation(fields: [UserID], references: [UserID], onDelete: Cascade, map: "fk_student_user")
+  prementoringintake prementoringintake[]
+  studentmentor      studentmentor[]
 
   @@index([CollegeID], map: "fk_student_college_idx")
   @@index([UserID], map: "fk_student_user_idx")
@@ -84,14 +86,39 @@ model studentmentor {
   Description      String?            
   CreatedAt        DateTime?          @default(now()) 
   UpdatedAt        DateTime?          @default(now()) 
-  college          college            @relation(fields: [CollegeID], references: [CollegeID], map: "fk_sm_college")
-  mentor           mentor             @relation(fields: [MentorID], references: [MentorID], onDelete: Cascade, map: "fk_sm_mentor")
-  student          student            @relation(fields: [StudentID], references: [StudentID], onDelete: Cascade, map: "fk_sm_student")
-  studentmentoring studentmentoring[]
+  college            college              @relation(fields: [CollegeID], references: [CollegeID], map: "fk_sm_college")
+  mentor             mentor               @relation(fields: [MentorID], references: [MentorID], onDelete: Cascade, map: "fk_sm_mentor")
+  student            student              @relation(fields: [StudentID], references: [StudentID], onDelete: Cascade, map: "fk_sm_student")
+  prementoringintake prementoringintake[]
+  studentmentoring   studentmentoring[]
 
   @@index([CollegeID], map: "fk_sm_college_idx")
   @@index([MentorID], map: "fk_sm_mentor_idx")
   @@index([StudentID], map: "fk_sm_student_idx")
+}
+
+model prementoringintake {
+  IntakeID               Int                           @id @default(autoincrement())
+  StudentID              Int
+  CollegeID              Int
+  StudentMentorID        Int?
+  Transcript             String
+  MentoringMeetingAgenda String?
+  IssuesDiscussed        String?
+  StudentSummary         String?
+  StressLevel            studentmentoring_StressLevel?
+  LearnerType            studentmentoring_LearnerType?
+  IsConsumed             Boolean                       @default(false)
+  ConsumedSessionID      Int?
+  CreatedAt              DateTime                      @default(now())
+  UpdatedAt              DateTime                      @updatedAt
+  college                college                       @relation(fields: [CollegeID], references: [CollegeID], onDelete: Cascade, map: "fk_intake_college")
+  student                student                       @relation(fields: [StudentID], references: [StudentID], onDelete: Cascade, map: "fk_intake_student")
+  studentmentor          studentmentor?                @relation(fields: [StudentMentorID], references: [StudentMentorID], onDelete: SetNull, map: "fk_intake_sm")
+
+  @@index([CollegeID], map: "fk_intake_college_idx")
+  @@index([StudentID], map: "fk_intake_student_idx")
+  @@index([StudentMentorID], map: "fk_intake_sm_idx")
 }
 
 model studentmentoring {

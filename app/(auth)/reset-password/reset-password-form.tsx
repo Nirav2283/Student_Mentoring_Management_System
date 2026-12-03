@@ -64,7 +64,7 @@ export default function ResetPasswordForm() {
     <div className="font-sans bg-background min-h-screen flex flex-col items-center justify-center p-6">
       <div className="mb-8 flex flex-col items-center">
         <div className="flex items-center justify-center size-12 rounded-xl bg-card shadow-sm overflow-hidden border border-border mb-3">
-          <img src="/mentora.jpg" alt="Mentora" className="w-full h-full object-cover" />
+          <img src="/favicon.svg" alt="Mentora" className="w-full h-full object-contain p-1.5" />
         </div>
         <h1 className="text-lg font-bold text-foreground">Mentora</h1>
       </div>

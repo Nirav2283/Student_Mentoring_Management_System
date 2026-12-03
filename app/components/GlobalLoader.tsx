@@ -20,7 +20,8 @@ export function GlobalLoader() {
     <div className="global-loader-backdrop" aria-label="Loading" aria-busy="true">
       <div className="global-loader-spinner">
         <Image
-          src="/favicon.png"
+          src="/favicon.svg"
+          unoptimized
           alt=""
           width={44}
           height={44}

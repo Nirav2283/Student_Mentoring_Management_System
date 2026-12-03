@@ -62,7 +62,7 @@ export default function CollegeRegistration() {
         <div className="max-w-[1280px] mx-auto px-4 sm:px-10 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-3">
             <div className="flex items-center justify-center size-8 rounded-lg bg-card shadow-sm overflow-hidden border border-border">
-              <img src="/mentora.jpg" alt="Mentora" className="w-full h-full object-cover" />
+              <img src="/favicon.svg" alt="Mentora" className="w-full h-full object-contain p-1" />
             </div>
             <h2 className="text-lg font-bold tracking-tight">Mentora</h2>
           </Link>

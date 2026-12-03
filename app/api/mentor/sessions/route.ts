@@ -33,6 +33,7 @@ export async function POST(req: Request) {
             StressLevel,
             Description,
             NextMentoringDate,
+            IntakeID,
         } = body;
 
 
@@ -101,6 +102,21 @@ export async function POST(req: Request) {
                 NextMentoringDate: NextMentoringDate ? new Date(NextMentoringDate) : null,
             },
         });
+
+        if (IntakeID) {
+            await prisma.prementoringintake.updateMany({
+                where: {
+                    IntakeID: Number(IntakeID),
+                    StudentID: assignment.StudentID,
+                    CollegeID: assignment.CollegeID,
+                    IsConsumed: false,
+                },
+                data: {
+                    IsConsumed: true,
+                    ConsumedSessionID: session.StudentMentoringID,
+                },
+            });
+        }
 
         let alertResult = null;
         if (StressLevel === "HIGH" || AttendanceStatus === "ABSENT") {

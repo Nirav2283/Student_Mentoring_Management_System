@@ -7,7 +7,7 @@ import { Logout } from "../actions/logout";
 import { Button } from "@/app/components/ui/button";
 import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
 import {
-  LayoutDashboard, History, User, LogOut, Menu, X,
+  LayoutDashboard, History, User, LogOut, Menu, X, Mic,
 } from "lucide-react";
 
 const NavItem = ({ icon: Icon, label, href, onClick }: { icon: any; label: string; href: string; onClick?: () => void }) => {
@@ -39,7 +39,7 @@ function StudentLayoutContent({ children, user }: { children: React.ReactNode; u
         {/* Logo Section */}
         <div className="flex items-center gap-3 px-2">
           <div className="flex items-center justify-center size-10 rounded-xl bg-card shadow-sm overflow-hidden border border-border">
-            <img src="/mentora.jpg" alt="Mentora" className="w-full h-full object-cover" />
+            <img src="/favicon.svg" alt="Mentora" className="w-full h-full object-contain p-1.5" />
           </div>
           <div className="flex flex-col">
             <h1 className="text-lg font-bold leading-tight tracking-tight text-foreground">Mentora</h1>
@@ -52,6 +52,7 @@ function StudentLayoutContent({ children, user }: { children: React.ReactNode; u
         {/* Navigation Links */}
         <nav className="flex flex-col gap-1">
           <NavItem icon={LayoutDashboard} label="Dashboard" href="/student/dashboard" onClick={closeMobileMenu} />
+          <NavItem icon={Mic} label="Pre-Mentoring Voice" href="/student/pre-mentoring" onClick={closeMobileMenu} />
           <NavItem icon={History} label="Mentoring History" href="/student/mentoringhistory" onClick={closeMobileMenu} />
           <NavItem icon={User} label="Your Profile" href="/student/profile" onClick={closeMobileMenu} />
         </nav>

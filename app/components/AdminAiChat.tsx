@@ -5,7 +5,6 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import {
   AlertCircle,
-  Bot,
   ChevronDown,
   Loader2,
   Maximize2,
@@ -263,8 +262,12 @@ export default function AdminAiChat({ collegeName }: { collegeName?: string }) {
           {/* Top Colored Curved Header */}
           <div className="bg-primary text-primary-foreground px-4 py-3.5 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="size-9 rounded-full bg-black/10 flex items-center justify-center shrink-0">
-                <Bot className="size-5" />
+              <div className="size-9 rounded-full bg-white p-1.5 flex items-center justify-center shrink-0 shadow-xs">
+                <img
+                  src="/favicon.svg"
+                  alt="Mentora AI"
+                  className="w-full h-full object-contain"
+                />
               </div>
               <div className="min-w-0">
                 <h3 className="text-sm font-bold leading-tight truncate">
@@ -361,8 +364,12 @@ export default function AdminAiChat({ collegeName }: { collegeName?: string }) {
                     className={`flex gap-2 ${isUser ? "justify-end" : "justify-start"}`}
                   >
                     {!isUser && (
-                      <div className="size-7 rounded-full bg-primary/15 text-foreground flex items-center justify-center shrink-0 mt-0.5">
-                        <Bot className="size-3.5" />
+                      <div className="size-7 rounded-full bg-card border border-border p-1 flex items-center justify-center shrink-0 mt-0.5">
+                        <img
+                          src="/favicon.svg"
+                          alt="Mentora AI"
+                          className="w-full h-full object-contain"
+                        />
                       </div>
                     )}
 
@@ -470,7 +477,13 @@ export default function AdminAiChat({ collegeName }: { collegeName?: string }) {
         {open ? (
           <ChevronDown className="size-6" />
         ) : (
-          <Bot className="size-6" />
+          <div className="size-10 rounded-full bg-white p-1.5 flex items-center justify-center shadow-xs">
+            <img
+              src="/favicon.svg"
+              alt="Mentora AI"
+              className="w-full h-full object-contain"
+            />
+          </div>
         )}
       </button>
     </>

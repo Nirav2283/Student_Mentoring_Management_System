@@ -90,7 +90,7 @@ export default function LoginPage() {
             {/* Logo */}
             <Link href="/" className="flex items-center gap-3">
               <div className="flex items-center justify-center size-10 rounded-xl bg-card shadow-sm overflow-hidden border border-border">
-                <img src="/mentora.jpg" alt="Mentora" className="w-full h-full object-cover" />
+                <img src="/favicon.svg" alt="Mentora" className="w-full h-full object-contain p-1.5" />
               </div>
               <span className="text-foreground text-xl font-bold tracking-tight">
                 Mentora

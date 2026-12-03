@@ -1,13 +1,15 @@
 import React from "react";
+import Link from "next/link";
 import {
   Mail, GraduationCap, MessageSquare, CalendarDays,
-  BarChart3, CheckCircle2, Brain,
+  BarChart3, CheckCircle2, Brain, Mic,
 } from "lucide-react";
 import { getSessionUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/components/ui/card";
 import { Badge } from "@/app/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
+import { Button } from "@/app/components/ui/button";
 
 const StudentDashboard = async () => {
   const sessionUser = await getSessionUser();
@@ -55,6 +57,17 @@ const StudentDashboard = async () => {
         take: 3,
       }) : [];
 
+  const pendingIntake = studentData
+    ? await prisma.prementoringintake.findFirst({
+        where: {
+          StudentID: studentData.StudentID,
+          IsConsumed: false,
+        },
+        orderBy: { CreatedAt: "desc" },
+        select: { IntakeID: true, CreatedAt: true, StressLevel: true },
+      })
+    : null;
+
   const getInitials = (name?: string) => {
     if (!name) return "A";
     return name.trim().split(" ").map((n) => n[0]).filter(Boolean).join("").toUpperCase().substring(0, 2);
@@ -76,6 +89,35 @@ const StudentDashboard = async () => {
           Here's an overview of your mentoring progress.
         </p>
       </header>
+
+      {/* Pre-Mentoring Voice Check-In Banner */}
+      <Card className="border-primary/30 bg-primary/5">
+        <CardContent className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="size-11 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0">
+              <Mic className="size-5" />
+            </div>
+            <div>
+              <h3 className="font-bold text-foreground text-sm sm:text-base">
+                {pendingIntake
+                  ? "Pre-Mentoring Voice Brief Submitted"
+                  : "Optional: Pre-Mentoring AI Voice Check-In"}
+              </h3>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {pendingIntake
+                  ? "Your voice summary is ready for your mentor to review during your physical session."
+                  : "Share your goals, stress level, and challenges in a 2-minute voice chat before meeting your mentor."}
+              </p>
+            </div>
+          </div>
+          <Link href="/student/pre-mentoring">
+            <Button size="sm" variant={pendingIntake ? "outline" : "default"} className="gap-2 shrink-0">
+              <Mic className="size-4" />
+              {pendingIntake ? "View / Retake Brief" : "Start Voice Check-In"}
+            </Button>
+          </Link>
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-12 gap-6">
         {/* Mentor Profile Card */}

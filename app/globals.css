@@ -131,8 +131,8 @@ body {
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  border: 4px solid rgba(148, 163, 184, 0.35);
-  border-top-color: #2866de;
+  border: 4px solid hsl(var(--primary) / 0.25);
+  border-top-color: hsl(var(--primary));
   animation: global-loader-spin 1s linear infinite;
 }
 
