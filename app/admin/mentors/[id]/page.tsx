@@ -1,4 +1,6 @@
 import { prisma } from "@/app/lib/prisma";
+import { getSessionUser } from "@/app/lib/auth";
+import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import React from "react";
 import { Users, Clock, Phone, Mail, Edit, GraduationCap } from "lucide-react";
@@ -12,9 +14,17 @@ export default async function MentorProfileView({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const user = await getSessionUser();
+  if (!user || user.Role !== "ADMIN") redirect("/login");
+
   const { id } = await params;
   const MentorID = Number(id);
-  const mentor = await prisma.mentor.findUnique({ where: { MentorID } });
+  if (!Number.isInteger(MentorID) || MentorID <= 0) notFound();
+
+  const mentor = await prisma.mentor.findFirst({
+    where: { MentorID, CollegeID: user.CollegeID },
+  });
+  if (!mentor) notFound();
 
   const totalStudentsUnderMentor = MentorID
     ? await prisma.studentmentor.count({ where: { MentorID } })

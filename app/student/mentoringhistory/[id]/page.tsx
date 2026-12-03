@@ -1,6 +1,8 @@
 import React from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { prisma } from "@/app/lib/prisma";
+import { getSessionUser } from "@/app/lib/auth";
 import { ArrowLeft, Calendar, UserCheck, UserX, Rocket, FileText, MessageCircle, Clock } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/components/ui/card";
 import { Badge } from "@/app/components/ui/badge";
@@ -11,6 +13,9 @@ export default async function MentoringSessionDetail({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const user = await getSessionUser();
+  if (!user || user.Role !== "STUDENT") redirect("/login");
+
   const { id } = await params;
   const sessionId = parseInt(id);
 
@@ -18,8 +23,11 @@ export default async function MentoringSessionDetail({
     return <div>Invalid Session ID</div>;
   }
 
-  const session = await prisma.studentmentoring.findUnique({
-    where: { StudentMentoringID: sessionId },
+  const session = await prisma.studentmentoring.findFirst({
+    where: {
+      StudentMentoringID: sessionId,
+      studentmentor: { student: { UserID: user.UserID } },
+    },
     include: { studentmentor: { include: { student: true, mentor: true } } },
   });
 

@@ -1,85 +1,78 @@
 import { prisma } from "@/app/lib/prisma";
-import { cookies } from "next/headers";
+import { getSessionUser } from "@/app/lib/auth";
 import { NextResponse } from "next/server";
 
-export async function GET(req: Request) {
+export async function GET() {
   const now = new Date();
-  //   const body = await req.json();
+  const user = await getSessionUser();
 
-  const cookieStore = await cookies();
-  const token = cookieStore.get("session")?.value;
-
-  if (!token) {
+  if (!user) {
     return NextResponse.json(
-      { success: false, message: "Unauthorized: No session token" },
-      { status: 401 },
+      { success: false, message: "Unauthorized" },
+      { status: 401 }
+    );
+  }
+  if (user.Role !== "ADMIN") {
+    return NextResponse.json(
+      { success: false, message: "Forbidden: Admin access required" },
+      { status: 403 }
     );
   }
 
-  const session = await prisma.usersession.findUnique({
-    where: { token },
-    include: { users: true },
-  });
+  const CollegeID = user.CollegeID;
 
-  if (!session || !session.users) {
-    return NextResponse.json(
-      { success: false, message: "Unauthorized: Invalid session" },
-      { status: 401 },
-    );
-  }
-
-  const CollegeID = session.users.CollegeID;
-  const activemappings = await prisma.studentmentor.findMany({
-    where: {
-      CollegeID,
-      AND: [
-
-        {
-          OR: [{ ToDate: null }, { ToDate: { gt: now } }],
-        },
-      ],
-    },
-    include: {
-      student: true,
-      mentor: true,
-      college: true,
-    },
-  });
-
-  const unassignedStudents = await prisma.student.findMany({
-    where: {
-      CollegeID,
-      NOT: {
-        studentmentor: {
-          some: {
-
-            OR: [{ ToDate: null }, { ToDate: { gt: now } }],
+  const [activemappings, unassignedStudents, mentors] = await Promise.all([
+    prisma.studentmentor.findMany({
+      where: {
+        CollegeID,
+        OR: [{ ToDate: null }, { ToDate: { gt: now } }],
+      },
+      include: {
+        student: true,
+        mentor: true,
+        college: true,
+      },
+    }),
+    prisma.student.findMany({
+      where: {
+        CollegeID,
+        NOT: {
+          studentmentor: {
+            some: {
+              OR: [{ ToDate: null }, { ToDate: { gt: now } }],
+            },
           },
         },
       },
-    },
-    include: {
-      college: true,
-    },
-  });
-
-  const mentors = await prisma.mentor.findMany({
-    where: { CollegeID },
-    select: { MentorID: true, MentorName: true, Department: true },
-  });
+      include: {
+        college: true,
+      },
+    }),
+    prisma.mentor.findMany({
+      where: { CollegeID },
+      select: { MentorID: true, MentorName: true, Department: true },
+    }),
+  ]);
 
   return NextResponse.json({ unassignedStudents, activemappings, mentors });
 }
 
 export async function POST(req: Request) {
   try {
-    const { collegeId, mentorId, studentId, fromDate, toDate, description } =
-      await req.json();
+    const user = await getSessionUser();
+    if (!user) {
+      return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
+    }
+    if (user.Role !== "ADMIN") {
+      return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
+    }
 
-    if (!collegeId || !mentorId || !studentId || !fromDate) {
+    const { mentorId, studentId, fromDate, toDate, description } = await req.json();
+
+    if (!mentorId || !studentId || !fromDate) {
       return NextResponse.json(
-        { success: false, message: "Missing required fields: collegeId, mentorId, studentId, or fromDate" },
-        { status: 400 },
+        { success: false, message: "Missing required fields: mentorId, studentId, or fromDate" },
+        { status: 400 }
       );
     }
 
@@ -89,54 +82,92 @@ export async function POST(req: Request) {
     if (isNaN(parsedFromDate.getTime()) || (parsedToDate && isNaN(parsedToDate.getTime()))) {
       return NextResponse.json(
         { success: false, message: "Invalid date format" },
-        { status: 400 },
+        { status: 400 }
+      );
+    }
+
+    const [student, mentor] = await Promise.all([
+      prisma.student.findFirst({
+        where: { StudentID: Number(studentId), CollegeID: user.CollegeID },
+        select: { StudentID: true },
+      }),
+      prisma.mentor.findFirst({
+        where: { MentorID: Number(mentorId), CollegeID: user.CollegeID },
+        select: { MentorID: true },
+      }),
+    ]);
+
+    if (!student || !mentor) {
+      return NextResponse.json(
+        { success: false, message: "Student or Mentor not found in your college" },
+        { status: 404 }
       );
     }
 
     const newAssignment = await prisma.studentmentor.create({
       data: {
-        CollegeID: Number(collegeId),
-        MentorID: Number(mentorId),
-        StudentID: Number(studentId),
-        Description: description,
+        CollegeID: user.CollegeID,
+        MentorID: mentor.MentorID,
+        StudentID: student.StudentID,
+        Description: description || null,
         FromDate: parsedFromDate,
         ToDate: parsedToDate,
       },
     });
 
-    return NextResponse.json({ newAssignment });
+    return NextResponse.json({ success: true, newAssignment });
   } catch (err) {
     console.error("Assignment error:", err);
-    return NextResponse.json({ success: false, message: "Assignment failed. Ensure Student/Mentor IDs are valid." }, { status: 500 });
+    return NextResponse.json(
+      { success: false, message: "Assignment failed. Ensure Student/Mentor IDs are valid." },
+      { status: 500 }
+    );
   }
 }
 
 export async function DELETE(req: Request) {
   try {
+    const user = await getSessionUser();
+    if (!user) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
+    if (user.Role !== "ADMIN") {
+      return NextResponse.json({ message: "Forbidden" }, { status: 403 });
+    }
+
     const body = await req.json();
+    const studentMentorId = Number(body?.studentMentorId);
 
-    const { studentMentorId } = body;
-
-    if (!studentMentorId) {
+    if (!Number.isInteger(studentMentorId) || studentMentorId <= 0) {
       return NextResponse.json(
-        { message: "StudentMentorID is required" },
+        { message: "Valid StudentMentorID is required" },
         { status: 400 }
       );
     }
 
-    await prisma.studentmentor.update({
+    const existing = await prisma.studentmentor.findFirst({
       where: {
-        StudentMentorID: Number(studentMentorId),
+        StudentMentorID: studentMentorId,
+        CollegeID: user.CollegeID,
       },
-      data: {
-        ToDate: new Date(),
-      }
+      select: { StudentMentorID: true },
+    });
+
+    if (!existing) {
+      return NextResponse.json(
+        { message: "Mentorship assignment not found" },
+        { status: 404 }
+      );
+    }
+
+    await prisma.studentmentor.update({
+      where: { StudentMentorID: studentMentorId },
+      data: { ToDate: new Date() },
     });
 
     return NextResponse.json({ message: "Mentorship ended successfully" });
-
   } catch (error) {
-    console.log("DELETE ERROR:", error);
+    console.error("DELETE mentorship error:", error);
     return NextResponse.json(
       { message: "Failed to end mentorship" },
       { status: 500 }

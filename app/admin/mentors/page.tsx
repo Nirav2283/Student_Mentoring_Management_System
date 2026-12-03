@@ -26,9 +26,9 @@ export default async function MentorListPage(props: {
     where: {
       CollegeID,
       OR: [
-        { MentorName: { contains: query } },
-        { EmailAddress: { contains: query } },
-        { Department: { contains: query } },
+        { MentorName: { contains: query, mode: "insensitive" } },
+        { EmailAddress: { contains: query, mode: "insensitive" } },
+        { Department: { contains: query, mode: "insensitive" } },
         ...(isNaN(Number(query)) || query === "" ? [] : [{ MentorID: Number(query) }]),
       ],
     },

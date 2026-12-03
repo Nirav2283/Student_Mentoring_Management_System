@@ -1,4 +1,6 @@
 import { prisma } from "@/app/lib/prisma";
+import { getSessionUser } from "@/app/lib/auth";
+import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { Brain, CheckCircle, UserCheck, AlertCircle, Edit } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/components/ui/card";
@@ -12,10 +14,15 @@ export default async function StudentProfile({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const user = await getSessionUser();
+  if (!user || user.Role !== "ADMIN") redirect("/login");
+
   const { id } = await params;
   const StudentID = Number(id);
-  const student = await prisma.student.findUnique({
-    where: { StudentID },
+  if (!Number.isInteger(StudentID) || StudentID <= 0) notFound();
+
+  const student = await prisma.student.findFirst({
+    where: { StudentID, CollegeID: user.CollegeID },
     include: {
       studentmentor: {
         orderBy: { CreatedAt: "desc" },
@@ -23,6 +30,8 @@ export default async function StudentProfile({
       },
     },
   });
+
+  if (!student) notFound();
 
   const sessions = student?.studentmentor?.flatMap((sm: any) => sm.studentmentoring) ?? [];
   sessions.sort((a: any, b: any) => {

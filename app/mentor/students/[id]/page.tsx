@@ -1,4 +1,6 @@
 import { prisma } from "@/app/lib/prisma";
+import { getSessionUser } from "@/app/lib/auth";
+import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { Brain, CheckCircle, UserCheck, X, AlertCircle } from "lucide-react";
 
@@ -7,10 +9,21 @@ export default async function StudentProfile({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const user = await getSessionUser();
+  if (!user || user.Role !== "MENTOR") redirect("/login");
+
   const { id } = await params;
   const StudentID = Number(id);
-  const student = await prisma.student.findUnique({
-    where: { StudentID },
+  if (!Number.isInteger(StudentID) || StudentID <= 0) notFound();
+
+  const student = await prisma.student.findFirst({
+    where: {
+      StudentID,
+      CollegeID: user.CollegeID,
+      studentmentor: {
+        some: { mentor: { UserID: user.UserID } },
+      },
+    },
     include: {
       studentmentor: {
         orderBy: { CreatedAt: "desc" },
@@ -22,6 +35,8 @@ export default async function StudentProfile({
       },
     },
   });
+
+  if (!student) notFound();
 
   // FlatMap to collect all sessions from all mentors the student has had
   const sessions = student?.studentmentor?.flatMap((sm: any) => sm.studentmentoring) ?? [];

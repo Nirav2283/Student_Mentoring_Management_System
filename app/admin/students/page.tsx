@@ -15,15 +15,21 @@ import { UserPlus, Eye, Pencil, User } from "lucide-react";
 
 async function deleteStudent(formData: FormData) {
   "use server";
+  const user = await getSessionUser();
+  if (!user || user.Role !== "ADMIN") return;
+
   const id = Number(formData.get("studentId"));
-  const student = await prisma.student.findUnique({
-    where: { StudentID: id },
+  if (!Number.isInteger(id) || id <= 0) return;
+
+  const student = await prisma.student.findFirst({
+    where: { StudentID: id, CollegeID: user.CollegeID },
     select: { UserID: true },
   });
   if (student) {
     await prisma.users.delete({ where: { UserID: student.UserID } });
   }
   revalidatePath("/admin/students");
+  revalidatePath("/admin/dashboard");
 }
 
 export default async function StudentListPage(props: {
@@ -41,10 +47,10 @@ export default async function StudentListPage(props: {
     where: {
       CollegeID,
       OR: [
-        { StudentName: { contains: query } },
-        { EmailAddress: { contains: query } },
-        { Department: { contains: query } },
-        { EnrollmentNo: { contains: query } },
+        { StudentName: { contains: query, mode: "insensitive" } },
+        { EmailAddress: { contains: query, mode: "insensitive" } },
+        { Department: { contains: query, mode: "insensitive" } },
+        { EnrollmentNo: { contains: query, mode: "insensitive" } },
         ...(isNaN(Number(query)) || query === "" ? [] : [{ StudentID: Number(query) }]),
       ],
     },

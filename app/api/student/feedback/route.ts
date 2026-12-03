@@ -1,61 +1,69 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
+import { getSessionUser } from "@/app/lib/auth";
 
-export async function POST(
-  req: Request
-) {
+export async function POST(req: Request) {
   try {
-    const { sessionId, rating, comments } = await req.json();
+    const user = await getSessionUser();
+    if (!user) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
+    if (user.Role !== "STUDENT") {
+      return NextResponse.json({ message: "Forbidden" }, { status: 403 });
+    }
 
-    if (!sessionId || typeof rating !== 'number') {
+    const { sessionId, rating, comments } = await req.json();
+    const parsedSessionId = Number(sessionId);
+
+    if (
+      !Number.isInteger(parsedSessionId) ||
+      parsedSessionId <= 0 ||
+      typeof rating !== "number" ||
+      rating < 1 ||
+      rating > 5
+    ) {
       return NextResponse.json(
-        { message: "Missing required fields" },
+        { message: "Valid sessionId and rating (1-5) are required" },
         { status: 400 }
       );
     }
 
-    // Find the session and its related mentor
     const session = await prisma.studentmentoring.findUnique({
-      where: { StudentMentoringID: Number(sessionId) },
+      where: { StudentMentoringID: parsedSessionId },
       include: {
         studentmentor: {
           include: {
-            mentor: true
-          }
-        }
-      }
+            student: { select: { UserID: true } },
+            mentor: { select: { MentorID: true, Feedback: true } },
+          },
+        },
+      },
     });
 
-    if (!session) {
+    if (!session || session.studentmentor.student.UserID !== user.UserID) {
       return NextResponse.json({ message: "Session not found" }, { status: 404 });
     }
 
     const mentorId = session.studentmentor.MentorID;
     const currentMentorFeedback = session.studentmentor.mentor.Feedback;
 
-    // 1. Update the studentmentoring session with the comments
-    await prisma.studentmentoring.update({
-      where: { StudentMentoringID: Number(sessionId) },
-      data: {
-        StudentsOpinion: comments || null,
-      }
-    });
-
-    // 2. Calculate new average rating for mentor and update mentor record
-    // Using a simple moving average: (current_rating + new_rating) / 2
-    // If it's the first rating, just use the new rating
-    let newAverageFeedback = rating;
-    
+    let newAverageFeedback = Math.round(rating);
     if (currentMentorFeedback !== null && currentMentorFeedback !== undefined) {
       newAverageFeedback = Math.round((currentMentorFeedback + rating) / 2);
     }
 
-    await prisma.mentor.update({
-      where: { MentorID: mentorId },
-      data: {
-        Feedback: newAverageFeedback
-      }
-    });
+    await prisma.$transaction([
+      prisma.studentmentoring.update({
+        where: { StudentMentoringID: parsedSessionId },
+        data: {
+          StudentsOpinion: typeof comments === "string" && comments.trim() ? comments.trim() : null,
+        },
+      }),
+      prisma.mentor.update({
+        where: { MentorID: mentorId },
+        data: { Feedback: newAverageFeedback },
+      }),
+    ]);
 
     return NextResponse.json(
       { message: "Feedback submitted successfully" },
