@@ -13,16 +13,22 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@
 export default async function StudentListPage() {
   const session = await getSessionUser();
 
-  const mentor = await prisma.mentor.findFirst({
-    where: { UserID: session?.UserID },
-  });
-
   const assignedStudents = await prisma.studentmentor.findMany({
     where: {
-      MentorID: mentor?.MentorID,
+      mentor: { UserID: session?.UserID },
       OR: [{ ToDate: null }, { ToDate: { gt: new Date() } }],
     },
-    include: { student: true },
+    select: {
+      student: {
+        select: {
+          StudentID: true,
+          StudentName: true,
+          EnrollmentNo: true,
+          Department: true,
+          CurrentSem: true,
+        },
+      },
+    },
   });
 
   const getInitials = (name: string) => {

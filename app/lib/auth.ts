@@ -1,33 +1,40 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { prisma } from "@/app/lib/prisma";
 
-export async function getSessionUser() {
+export const getSessionUser = cache(async () => {
   const token = (await cookies()).get("session")?.value;
 
   if (!token) return null;
 
   const session = await prisma.usersession.findFirst({
-    where: { token },
-    include: {
+    where: {
+      token,
+      expiresAt: { gt: new Date() },
+    },
+    select: {
       users: {
-        include: {
-          college: true,
+        select: {
+          UserID: true,
+          CollegeID: true,
+          Name: true,
+          Email: true,
+          Role: true,
+          IsActive: true,
+          college: {
+            select: {
+              CollegeID: true,
+              CollegeName: true,
+            },
+          },
         },
       },
     },
   });
 
-  return session?.users ?? null;
-}
+  if (!session?.users || session.users.IsActive === false) {
+    return null;
+  }
 
-//use it in another component
-
-// import { getSessionUser } from "@/app/lib/auth";
-
-// const user = await getSessionUser();
-
-// if (!user) {
-//   redirect("/login"); // optional
-// }
-
-// const CollegeID = user.CollegeID;
+  return session.users;
+});

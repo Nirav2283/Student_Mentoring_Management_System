@@ -1,8 +1,8 @@
 import React from "react";
 import Link from "next/link";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/app/lib/prisma";
+import { getSessionUser } from "@/app/lib/auth";
 import DeleteButton from "@/app/ui/DeleteButton";
 import { revalidatePath } from "next/cache";
 import Search from "@/app/ui/Search";
@@ -31,18 +31,11 @@ export default async function StudentListPage(props: {
 }) {
   const searchParams = await props.searchParams;
   const query = searchParams?.query || "";
-  const token = (await cookies()).get("session")?.value;
+  const user = await getSessionUser();
 
-  if (!token) redirect("/login/admin");
+  if (!user) redirect("/login");
 
-  const session = await prisma.usersession.findFirst({
-    where: { token },
-    include: { users: true },
-  });
-
-  if (!session) return <p>Unauthorized</p>;
-
-  const CollegeID = session.users.CollegeID;
+  const CollegeID = user.CollegeID;
 
   const students = await prisma.student.findMany({
     where: {

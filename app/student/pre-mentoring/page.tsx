@@ -28,15 +28,43 @@ interface Turn {
   text: string;
 }
 
+interface TranscriptEntry {
+  role: "user" | "assistant";
+  speaker: string;
+  text: string;
+}
+
 interface SavedIntake {
   IntakeID: number;
-  Transcript: string;
+  Transcript: TranscriptEntry[] | string;
   MentoringMeetingAgenda: string | null;
   IssuesDiscussed: string | null;
   StudentSummary: string | null;
   StressLevel: "LOW" | "MEDIUM" | "HIGH" | null;
   LearnerType: "FAST" | "AVERAGE" | "ADVANCED" | null;
   CreatedAt: string;
+}
+
+function normalizeTranscript(raw: SavedIntake["Transcript"]): TranscriptEntry[] {
+  if (Array.isArray(raw)) {
+    return raw.filter((item) => item && typeof item.text === "string");
+  }
+  if (typeof raw === "string") {
+    return raw
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => {
+        const colonIdx = line.indexOf(":");
+        const speaker = colonIdx > 0 ? line.slice(0, colonIdx).trim() : "Speaker";
+        const text = colonIdx > 0 ? line.slice(colonIdx + 1).trim() : line.trim();
+        return {
+          role: speaker === "Mentora AI" ? "assistant" : "user",
+          speaker,
+          text,
+        };
+      });
+  }
+  return [];
 }
 
 type CallStatus = "idle" | "ai_speaking" | "listening" | "processing" | "saving";
@@ -803,27 +831,22 @@ export default function PreMentoringVoicePage() {
                 View Full Voice Transcript
               </summary>
               <div className="px-4 py-3 border-t border-border bg-card space-y-2.5 max-h-64 overflow-y-auto">
-                {savedIntake.Transcript.split("\n")
-                  .filter(Boolean)
-                  .map((line, idx) => {
-                    const colonIdx = line.indexOf(":");
-                    const speaker = colonIdx > 0 ? line.slice(0, colonIdx) : "";
-                    const content = colonIdx > 0 ? line.slice(colonIdx + 1).trim() : line;
-                    const isBot = speaker === "Mentora AI";
-                    return (
-                      <div key={idx} className="text-xs leading-relaxed">
-                        {speaker && (
-                          <span
-                            className={`font-bold mr-1.5 ${isBot ? "text-primary" : "text-foreground"
-                              }`}
-                          >
-                            {speaker}:
-                          </span>
-                        )}
-                        <span className="text-muted-foreground">{content}</span>
-                      </div>
-                    );
-                  })}
+                {normalizeTranscript(savedIntake.Transcript).map((entry, idx) => {
+                  const isBot = entry.role === "assistant" || entry.speaker === "Mentora AI";
+                  return (
+                    <div key={idx} className="text-xs leading-relaxed">
+                      {entry.speaker && (
+                        <span
+                          className={`font-bold mr-1.5 ${isBot ? "text-primary" : "text-foreground"
+                            }`}
+                        >
+                          {entry.speaker}:
+                        </span>
+                      )}
+                      <span className="text-muted-foreground">{entry.text}</span>
+                    </div>
+                  );
+                })}
               </div>
             </details>
           </CardContent>

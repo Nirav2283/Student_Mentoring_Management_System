@@ -8,8 +8,29 @@ export function GlobalLoader() {
   const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = subscribeLoading(setIsVisible);
-    return () => unsubscribe();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const unsubscribe = subscribeLoading((active) => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+
+      if (!active) {
+        setIsVisible(false);
+        return;
+      }
+
+      // Avoid flashing the full-screen backdrop on instant prefetched transitions
+      timer = setTimeout(() => {
+        setIsVisible(true);
+      }, 120);
+    });
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsubscribe();
+    };
   }, []);
 
   if (!isVisible) {
@@ -32,4 +53,3 @@ export function GlobalLoader() {
     </div>
   );
 }
- 

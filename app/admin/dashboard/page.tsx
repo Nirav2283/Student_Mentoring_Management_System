@@ -35,42 +35,6 @@ export default async function DashboardPage() {
 
   const CollegeID = user.CollegeID;
 
-  const studentCount = await prisma.student.count({ where: { CollegeID } });
-  const mentorCount = await prisma.mentor.count({ where: { CollegeID } });
-  const mentors = await prisma.mentor.findMany({ where: { CollegeID } });
-
-  const sessions = await prisma.studentmentoring.count({
-    where: { studentmentor: { CollegeID } },
-  });
-
-  // Fetch sessions grouped by department
-  const sessionsByDeptRaw = await prisma.studentmentoring.findMany({
-    where: { studentmentor: { CollegeID } },
-    include: {
-      studentmentor: {
-        include: { mentor: { select: { Department: true } } },
-      },
-    },
-  });
-
-  const deptCounts: Record<string, number> = {};
-  sessionsByDeptRaw.forEach((s) => {
-    const dept = s.studentmentor.mentor?.Department || "General";
-    deptCounts[dept] = (deptCounts[dept] || 0) + 1;
-  });
-
-  const chartData = Object.entries(deptCounts).map(([name, count]) => ({ name, count }));
-
-  const studentsWithSessions = await prisma.student.count({
-    where: {
-      CollegeID,
-      studentmentor: { some: { studentmentoring: { some: {} } } },
-    },
-  });
-
-  const participationRate = studentCount > 0
-    ? Math.round((studentsWithSessions / studentCount) * 100) : 0;
-
   const now = new Date();
   const windowStart = new Date(now);
   windowStart.setHours(0, 0, 0, 0);
@@ -83,7 +47,33 @@ export default async function DashboardPage() {
   sevenDaysEnd.setDate(sevenDaysEnd.getDate() + 7);
   sevenDaysEnd.setHours(23, 59, 59, 999);
 
-  const [upcomingCountTwoDays, upcomingCountSevenDays] = await Promise.all([
+  const [
+    studentCount,
+    mentors,
+    sessionsByDeptRaw,
+    studentsWithSessions,
+    upcomingCountTwoDays,
+    upcomingCountSevenDays,
+  ] = await Promise.all([
+    prisma.student.count({ where: { CollegeID } }),
+    prisma.mentor.findMany({
+      where: { CollegeID },
+      select: { MentorID: true, MentorName: true, Department: true },
+    }),
+    prisma.studentmentoring.findMany({
+      where: { studentmentor: { CollegeID } },
+      select: {
+        studentmentor: {
+          select: { mentor: { select: { Department: true } } },
+        },
+      },
+    }),
+    prisma.student.count({
+      where: {
+        CollegeID,
+        studentmentor: { some: { studentmentoring: { some: {} } } },
+      },
+    }),
     prisma.studentmentoring.count({
       where: {
         studentmentor: {
@@ -109,6 +99,20 @@ export default async function DashboardPage() {
       },
     }),
   ]);
+
+  const mentorCount = mentors.length;
+  const sessions = sessionsByDeptRaw.length;
+
+  const deptCounts: Record<string, number> = {};
+  sessionsByDeptRaw.forEach((s) => {
+    const dept = s.studentmentor.mentor?.Department || "General";
+    deptCounts[dept] = (deptCounts[dept] || 0) + 1;
+  });
+
+  const chartData = Object.entries(deptCounts).map(([name, count]) => ({ name, count }));
+
+  const participationRate = studentCount > 0
+    ? Math.round((studentsWithSessions / studentCount) * 100) : 0;
 
   return (
     <div className="space-y-8 animate-fade-in">

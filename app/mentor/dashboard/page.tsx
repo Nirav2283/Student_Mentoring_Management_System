@@ -29,22 +29,31 @@ const StatCard = ({ label, value, trend, isAlert = false }: any) => (
 
 const MentorshipDashboard = async () => {
   const sessionUser = await getSessionUser();
-  const mentor = await prisma.mentor.findFirst({ where: { UserID: sessionUser?.UserID } });
+  const now = new Date();
+  const [mentor, activeStudentMentors] = await Promise.all([
+    prisma.mentor.findFirst({
+      where: { UserID: sessionUser?.UserID },
+      select: { MentorID: true, MentorName: true },
+    }),
+    prisma.studentmentor.findMany({
+      where: {
+        mentor: { UserID: sessionUser?.UserID },
+        OR: [{ ToDate: null }, { ToDate: { gt: now } }],
+      },
+      select: {
+        StudentMentorID: true,
+        student: { select: { StudentName: true } },
+        studentmentoring: {
+          orderBy: { CreatedAt: "desc" },
+          take: 1,
+          select: { NextMentoringDate: true, AttendanceStatus: true },
+        },
+      },
+    }),
+  ]);
 
   if (!mentor) return <div>Mentor not found</div>;
 
-  const activeStudentMentors = await prisma.studentmentor.findMany({
-    where: {
-      MentorID: mentor.MentorID,
-      OR: [{ ToDate: null }, { ToDate: { gt: new Date() } }],
-    },
-    include: {
-      student: true,
-      studentmentoring: { orderBy: { CreatedAt: "desc" } },
-    },
-  });
-
-  const now = new Date();
   const upcomingList = activeStudentMentors.filter((sm) => {
     const lastSession = sm.studentmentoring[0];
     return !lastSession || (lastSession.NextMentoringDate && lastSession.NextMentoringDate >= now);

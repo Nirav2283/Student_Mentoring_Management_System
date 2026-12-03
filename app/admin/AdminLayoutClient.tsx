@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useNavProgress } from "@/app/components/NavigationProgress";
 import AdminAiChat from "@/app/components/AdminAiChat";
@@ -14,11 +15,10 @@ import {
 
 const NavItem = ({ icon: Icon, label, href, onClick }: { icon: any; label: string; href: string; onClick?: () => void }) => {
   const pathname = usePathname();
-  const { navigate } = useNavProgress();
   const isActive = pathname === href;
 
   return (
-    <button onClick={() => { navigate(href); onClick?.(); }} className="w-full text-left">
+    <Link href={href} prefetch={true} onClick={onClick} className="block w-full">
       <Button
         variant={isActive ? "default" : "ghost"}
         className={`w-full justify-start gap-3 h-10 ${isActive ? "" : "text-muted-foreground hover:text-foreground"}`}
@@ -26,7 +26,7 @@ const NavItem = ({ icon: Icon, label, href, onClick }: { icon: any; label: strin
         <Icon className="size-[18px]" />
         <span>{label}</span>
       </Button>
-    </button>
+    </Link>
   );
 };
 

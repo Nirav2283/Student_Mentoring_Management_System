@@ -15,6 +15,8 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+export const preferredRegion = "bom1";
+
 export const metadata: Metadata = {
   title: "Mentora",
   description: "Mentoring Management System",

@@ -1,8 +1,8 @@
 import React from "react";
 import Link from "next/link";
 import { prisma } from "@/app/lib/prisma";
+import { getSessionUser } from "@/app/lib/auth";
 import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
 import Search from "@/app/ui/Search";
 import DeleteMentorButton from "./DeleteMentorButton";
 import { Card, CardContent } from "@/app/components/ui/card";
@@ -16,18 +16,11 @@ export default async function MentorListPage(props: {
 }) {
   const searchParams = await props.searchParams;
   const query = searchParams?.query || "";
-  const token = (await cookies()).get("session")?.value;
+  const user = await getSessionUser();
 
-  if (!token) redirect("/login/admin");
+  if (!user) redirect("/login");
 
-  const session = await prisma.usersession.findFirst({
-    where: { token },
-    include: { users: true },
-  });
-
-  if (!session) return <p>Unauthorized</p>;
-
-  const CollegeID = session.users.CollegeID;
+  const CollegeID = user.CollegeID;
 
   const mentors = await prisma.mentor.findMany({
     where: {

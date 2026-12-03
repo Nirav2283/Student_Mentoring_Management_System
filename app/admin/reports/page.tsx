@@ -1,91 +1,85 @@
-
 import React from 'react';
-import { prisma } from "@/app/lib/prisma";
+import { redirect } from 'next/navigation';
+import { prisma } from '@/app/lib/prisma';
+import { getSessionUser } from '@/app/lib/auth';
 import ReportsClient from '../../ui/ReportsClient';
 
 export const dynamic = 'force-dynamic';
 
 const ReportsPage = async () => {
-  // 1. Total Students
-  const totalStudents = await prisma.student.count({
-    where: { Status: true } // Assuming 'Status' true means active
-  });
+  const user = await getSessionUser();
+  if (!user) redirect('/login');
 
-  // 2. Total Mentors
-  // Using 'users' table with Role 'MENTOR' or 'mentor' table?
-  // Schema has 'mentor' table. Let's count that.
-  const totalMentors = await prisma.mentor.count();
+  const CollegeID = user.CollegeID;
 
-  // 3. Total Sessions
-  const totalSessions = await prisma.studentmentoring.count();
-
-  // 4. Pending Sessions
-  // Assuming pending means DateOfMentoring is null or in the future?
-  // Or maybe AttendanceStatus is null?
-  // Let's assume DateOfMentoring is NULL means it's not done yet.
-  const pendingSessions = await prisma.studentmentoring.count({
-    where: {
-      AttendanceStatus: null
-    }
-  });
-
-  // 5. Monthly Sessions (Current Month)
   const now = new Date();
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-
-  const monthlySessions = await prisma.studentmentoring.count({
-    where: {
-      DateOfMentoring: {
-        gte: startOfMonth,
-        lte: endOfMonth
-      }
-    }
-  });
-
-  // 6. Attendance Stats (% Present)
-  // We need count of Present / Total * 100
-  // Total for attendance is sessions that are NOT pending (have a status)
-  const sessionsWithStatus = await prisma.studentmentoring.count({
-    where: {
-      AttendanceStatus: {
-        not: null
-      }
-    }
-  });
-
-  const presentSessions = await prisma.studentmentoring.count({
-    where: {
-      AttendanceStatus: 'PRESENT'
-    }
-  });
-
-  const attendanceStats = sessionsWithStatus > 0 ? (presentSessions / sessionsWithStatus) * 100 : 0;
-
-  // 7. Chart Data (Sessions per month for current year)
-  // We'll fetch all sessions for the current year and group them in JS
+  const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
   const startOfYear = new Date(now.getFullYear(), 0, 1);
-  const endOfYear = new Date(now.getFullYear(), 11, 31);
+  const endOfYear = new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999);
 
-  const yearSessions = await prisma.studentmentoring.findMany({
-    where: {
-      DateOfMentoring: {
-        gte: startOfYear,
-        lte: endOfYear
-      }
-    },
-    select: {
-      DateOfMentoring: true
-    }
-  });
+  const [
+    totalStudents,
+    totalMentors,
+    totalSessions,
+    pendingSessions,
+    monthlySessions,
+    sessionsWithStatus,
+    presentSessions,
+    yearSessions,
+    mentorFeedbackAgg,
+  ] = await Promise.all([
+    prisma.student.count({ where: { CollegeID, Status: true } }),
+    prisma.mentor.count({ where: { CollegeID } }),
+    prisma.studentmentoring.count({ where: { studentmentor: { CollegeID } } }),
+    prisma.studentmentoring.count({
+      where: { studentmentor: { CollegeID }, AttendanceStatus: null },
+    }),
+    prisma.studentmentoring.count({
+      where: {
+        studentmentor: { CollegeID },
+        DateOfMentoring: { gte: startOfMonth, lte: endOfMonth },
+      },
+    }),
+    prisma.studentmentoring.count({
+      where: {
+        studentmentor: { CollegeID },
+        AttendanceStatus: { not: null },
+      },
+    }),
+    prisma.studentmentoring.count({
+      where: {
+        studentmentor: { CollegeID },
+        AttendanceStatus: 'PRESENT',
+      },
+    }),
+    prisma.studentmentoring.findMany({
+      where: {
+        studentmentor: { CollegeID },
+        DateOfMentoring: { gte: startOfYear, lte: endOfYear },
+      },
+      select: { DateOfMentoring: true },
+    }),
+    prisma.mentor.aggregate({
+      where: { CollegeID, Feedback: { not: null } },
+      _avg: { Feedback: true },
+    }),
+  ]);
+
+  const attendanceStats =
+    sessionsWithStatus > 0 ? (presentSessions / sessionsWithStatus) * 100 : 0;
 
   const chartData = new Array(12).fill(0);
-  yearSessions.forEach(session => {
+  yearSessions.forEach((session) => {
     if (session.DateOfMentoring) {
       const month = new Date(session.DateOfMentoring).getMonth();
       chartData[month]++;
     }
   });
+
+  const avgRatingMentor = mentorFeedbackAgg._avg.Feedback
+    ? mentorFeedbackAgg._avg.Feedback.toFixed(1)
+    : 'N/A';
 
   return (
     <ReportsClient
@@ -93,8 +87,8 @@ const ReportsPage = async () => {
       totalMentors={totalMentors}
       totalSessions={totalSessions}
       pendingSessions={pendingSessions}
-      avgRatingMentor="4.8" // Hardcoded for now
-      avgRatingStudent="4.2" // Hardcoded for now
+      avgRatingMentor={avgRatingMentor}
+      avgRatingStudent="4.2"
       monthlySessions={monthlySessions}
       attendanceStats={attendanceStats}
       chartData={chartData}

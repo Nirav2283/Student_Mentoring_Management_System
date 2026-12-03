@@ -102,7 +102,7 @@ model prementoringintake {
   StudentID              Int
   CollegeID              Int
   StudentMentorID        Int?
-  Transcript             String
+  Transcript             Json
   MentoringMeetingAgenda String?
   IssuesDiscussed        String?
   StudentSummary         String?

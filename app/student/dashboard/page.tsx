@@ -15,58 +15,57 @@ const StudentDashboard = async () => {
   const sessionUser = await getSessionUser();
   const now = new Date();
 
-  const activeAssignment = await prisma.studentmentor.findFirst({
-    where: {
-      student: { UserID: sessionUser?.UserID },
-      OR: [{ ToDate: null }, { ToDate: { gt: now } }],
-    },
-    orderBy: { CreatedAt: "desc" },
-    include: { mentor: true },
-  });
-
-  const allAssignments = await prisma.studentmentor.findMany({
-    where: { student: { UserID: sessionUser?.UserID } },
-    select: { StudentMentorID: true },
-  });
+  const [activeAssignment, allAssignments, studentData] = await Promise.all([
+    prisma.studentmentor.findFirst({
+      where: {
+        student: { UserID: sessionUser?.UserID },
+        OR: [{ ToDate: null }, { ToDate: { gt: now } }],
+      },
+      orderBy: { CreatedAt: "desc" },
+      include: { mentor: true },
+    }),
+    prisma.studentmentor.findMany({
+      where: { student: { UserID: sessionUser?.UserID } },
+      select: { StudentMentorID: true },
+    }),
+    prisma.student.findFirst({
+      where: { UserID: sessionUser?.UserID },
+    }),
+  ]);
 
   const assignmentIds = allAssignments.map((a) => a.StudentMentorID);
-
-  const studentData = await prisma.student.findFirst({
-    where: { UserID: sessionUser?.UserID },
-  });
-
   const mentorData = activeAssignment?.mentor ?? null;
 
-  const sessionCount = assignmentIds.length > 0
-    ? await prisma.studentmentoring.count({ where: { StudentMentorID: { in: assignmentIds } } }) : 0;
+  const [sessionCount, recentSessions, pendingIntake] = await Promise.all([
+    assignmentIds.length > 0
+      ? prisma.studentmentoring.count({
+          where: { StudentMentorID: { in: assignmentIds } },
+        })
+      : Promise.resolve(0),
+    assignmentIds.length > 0
+      ? prisma.studentmentoring.findMany({
+          where: { StudentMentorID: { in: assignmentIds } },
+          orderBy: { DateOfMentoring: "desc" },
+          take: 3,
+        })
+      : Promise.resolve([]),
+    studentData
+      ? prisma.prementoringintake.findFirst({
+          where: {
+            StudentID: studentData.StudentID,
+            IsConsumed: false,
+          },
+          orderBy: { CreatedAt: "desc" },
+          select: { IntakeID: true, CreatedAt: true, StressLevel: true },
+        })
+      : Promise.resolve(null),
+  ]);
 
-  const latestSession = assignmentIds.length > 0
-    ? await prisma.studentmentoring.findFirst({
-        where: { StudentMentorID: { in: assignmentIds } },
-        orderBy: { DateOfMentoring: "desc" },
-      }) : null;
+  const latestSession = recentSessions[0] ?? null;
 
   const displayNextDate = latestSession?.NextMentoringDate || null;
   const isFutureNextDate = displayNextDate && new Date(displayNextDate) >= new Date();
   const displayAgenda = isFutureNextDate ? "Scheduled follow-up session" : "No upcoming sessions scheduled";
-
-  const recentSessions = assignmentIds.length > 0
-    ? await prisma.studentmentoring.findMany({
-        where: { StudentMentorID: { in: assignmentIds } },
-        orderBy: { DateOfMentoring: "desc" },
-        take: 3,
-      }) : [];
-
-  const pendingIntake = studentData
-    ? await prisma.prementoringintake.findFirst({
-        where: {
-          StudentID: studentData.StudentID,
-          IsConsumed: false,
-        },
-        orderBy: { CreatedAt: "desc" },
-        select: { IntakeID: true, CreatedAt: true, StressLevel: true },
-      })
-    : null;
 
   const getInitials = (name?: string) => {
     if (!name) return "A";

@@ -148,11 +148,16 @@ export async function POST(req: Request) {
       );
     }
 
-    const transcript = messages
-      .map(
-        (m) =>
-          `${m.role === "assistant" ? "Mentora AI" : student.StudentName}: ${m.text.trim()}`
-      )
+    const transcriptJson = messages
+      .filter((m) => typeof m.text === "string" && m.text.trim().length > 0)
+      .map((m) => ({
+        role: m.role,
+        speaker: m.role === "assistant" ? "Mentora AI" : student.StudentName,
+        text: m.text.trim(),
+      }));
+
+    const transcriptText = transcriptJson
+      .map((t) => `${t.speaker}: ${t.text}`)
       .join("\n");
 
     const google = createGoogleGenerativeAI({ apiKey });
@@ -163,7 +168,7 @@ export async function POST(req: Request) {
 Student: ${student.StudentName} (${student.Department || "N/A"}, Semester ${student.CurrentSem ?? "N/A"})
 
 Transcript:
-${transcript}
+${transcriptText}
 
 Only extract facts stated by the student (do not invent details). If the student ended the call early on the 1st or 2nd question, summarize whatever information was collected so far and clearly note that the call ended early (use StressLevel "MEDIUM" and LearnerType "AVERAGE" if not mentioned). Keep fields concise and ready for a mentor to review before their physical session.`,
     });
@@ -175,7 +180,7 @@ Only extract facts stated by the student (do not invent details). If the student
         StudentID: student.StudentID,
         CollegeID: student.CollegeID,
         StudentMentorID: activeAssignmentId,
-        Transcript: transcript,
+        Transcript: transcriptJson,
         MentoringMeetingAgenda: object.MentoringMeetingAgenda,
         IssuesDiscussed: object.IssuesDiscussed,
         StudentSummary: object.StudentSummary,
