@@ -10,15 +10,19 @@ import {
   Edit3,
 } from "lucide-react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { getSessionUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
 const ProfileSettings = async () => {
   const sessionUser = await getSessionUser();
+  if (!sessionUser || sessionUser.Role !== "MENTOR") redirect("/login");
+
   const mentordata = await prisma.mentor.findFirst({
-    where:{
-      UserID : sessionUser?.UserID
-    }
-  })
+    where: {
+      UserID: sessionUser.UserID,
+      CollegeID: sessionUser.CollegeID,
+    },
+  });
 
   const getInitials = (name?: string) => {
     if (!name) return "A";

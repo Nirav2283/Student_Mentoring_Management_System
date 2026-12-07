@@ -1,5 +1,6 @@
 import { prisma } from "@/app/lib/prisma";
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import bcrypt from "bcrypt";
 import { getSessionUser } from "@/app/lib/auth";
 import { ChangePasswordSchema, formatZodErrorMessage } from "@/app/lib/validation";
@@ -49,9 +50,20 @@ export async function PUT(req: Request) {
     }
 
     const hashedPassword = await bcrypt.hash(newPassword, 10);
-    await prisma.users.update({
-      where: { Email: sessionUser.Email },
-      data: { PasswordHash: hashedPassword },
+    const currentToken = (await cookies()).get("session")?.value;
+
+    await prisma.$transaction(async (tx) => {
+      await tx.users.update({
+        where: { UserID: user.UserID },
+        data: { PasswordHash: hashedPassword },
+      });
+
+      await tx.usersession.deleteMany({
+        where: {
+          userId: user.UserID,
+          ...(currentToken ? { token: { not: currentToken } } : {}),
+        },
+      });
     });
 
     return NextResponse.json({

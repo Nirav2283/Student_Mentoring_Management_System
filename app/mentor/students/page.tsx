@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { prisma } from '@/app/lib/prisma';
 import { getSessionUser } from '@/app/lib/auth';
 import { Search, Filter, ChevronLeft, ChevronRight, Eye } from 'lucide-react';
@@ -12,10 +13,12 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@
 
 export default async function StudentListPage() {
   const session = await getSessionUser();
+  if (!session || session.Role !== "MENTOR") redirect("/login");
 
   const assignedStudents = await prisma.studentmentor.findMany({
     where: {
-      mentor: { UserID: session?.UserID },
+      CollegeID: session.CollegeID,
+      mentor: { UserID: session.UserID, CollegeID: session.CollegeID },
       OR: [{ ToDate: null }, { ToDate: { gt: new Date() } }],
     },
     select: {

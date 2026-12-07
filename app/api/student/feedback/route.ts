@@ -25,42 +25,72 @@ export async function POST(req: Request) {
 
     const { sessionId: parsedSessionId, rating, comments } = parsed.data;
 
-    const session = await prisma.studentmentoring.findUnique({
-      where: { StudentMentoringID: parsedSessionId },
+    const session = await prisma.studentmentoring.findFirst({
+      where: {
+        StudentMentoringID: parsedSessionId,
+        studentmentor: {
+          CollegeID: user.CollegeID,
+          student: { UserID: user.UserID, CollegeID: user.CollegeID },
+        },
+      },
       include: {
         studentmentor: {
           include: {
             student: { select: { UserID: true } },
-            mentor: { select: { MentorID: true, Feedback: true } },
+            mentor: { select: { MentorID: true } },
           },
         },
       },
     });
 
-    if (!session || session.studentmentor.student.UserID !== user.UserID) {
+    if (!session) {
       return NextResponse.json({ message: "Session not found" }, { status: 404 });
     }
 
     const mentorId = session.studentmentor.MentorID;
-    const currentMentorFeedback = session.studentmentor.mentor.Feedback;
 
-    let newAverageFeedback = Math.round(rating);
-    if (currentMentorFeedback !== null && currentMentorFeedback !== undefined) {
-      newAverageFeedback = Math.round((currentMentorFeedback + rating) / 2);
-    }
+    const txResult = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT "MentorID" FROM "mentor" WHERE "MentorID" = ${mentorId} AND "CollegeID" = ${user.CollegeID} FOR UPDATE`;
 
-    await prisma.$transaction([
-      prisma.studentmentoring.update({
-        where: { StudentMentoringID: parsedSessionId },
+      const claimed = await tx.studentmentoring.updateMany({
+        where: {
+          StudentMentoringID: parsedSessionId,
+          StudentsOpinion: null,
+        },
         data: {
           StudentsOpinion: comments,
         },
-      }),
-      prisma.mentor.update({
-        where: { MentorID: mentorId },
+      });
+
+      if (claimed.count !== 1) {
+        return { alreadySubmitted: true as const };
+      }
+
+      const currentMentor = await tx.mentor.findFirst({
+        where: { MentorID: mentorId, CollegeID: user.CollegeID },
+        select: { Feedback: true },
+      });
+
+      const currentMentorFeedback = currentMentor?.Feedback;
+      const newAverageFeedback =
+        currentMentorFeedback !== null && currentMentorFeedback !== undefined
+          ? Math.round((currentMentorFeedback + rating) / 2)
+          : Math.round(rating);
+
+      await tx.mentor.updateMany({
+        where: { MentorID: mentorId, CollegeID: user.CollegeID },
         data: { Feedback: newAverageFeedback },
-      }),
-    ]);
+      });
+
+      return { alreadySubmitted: false as const };
+    });
+
+    if (txResult.alreadySubmitted) {
+      return NextResponse.json(
+        { message: "Feedback has already been submitted for this session" },
+        { status: 409 }
+      );
+    }
 
     return NextResponse.json(
       { message: "Feedback submitted successfully" },

@@ -26,7 +26,13 @@ async function deleteStudent(formData: FormData) {
     select: { UserID: true },
   });
   if (student) {
-    await prisma.users.delete({ where: { UserID: student.UserID } });
+    await prisma.users.deleteMany({
+      where: {
+        UserID: student.UserID,
+        CollegeID: user.CollegeID,
+        Role: "STUDENT",
+      },
+    });
   }
   revalidatePath("/admin/students");
   revalidatePath("/admin/dashboard");
@@ -39,7 +45,7 @@ export default async function StudentListPage(props: {
   const query = searchParams?.query || "";
   const user = await getSessionUser();
 
-  if (!user) redirect("/login");
+  if (!user || user.Role !== "ADMIN") redirect("/login");
 
   const CollegeID = user.CollegeID;
 

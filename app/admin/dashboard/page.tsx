@@ -31,7 +31,7 @@ const StatCard = ({ icon: Icon, label, value, trend, subtext }: any) => (
 
 export default async function DashboardPage() {
   const user = await getSessionUser();
-  if (!user) redirect("/login");
+  if (!user || user.Role !== "ADMIN") redirect("/login");
 
   const CollegeID = user.CollegeID;
 

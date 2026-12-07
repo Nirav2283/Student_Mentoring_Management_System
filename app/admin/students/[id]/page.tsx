@@ -25,6 +25,7 @@ export default async function StudentProfile({
     where: { StudentID, CollegeID: user.CollegeID },
     include: {
       studentmentor: {
+        where: { CollegeID: user.CollegeID },
         orderBy: { CreatedAt: "desc" },
         include: { studentmentoring: { orderBy: { DateOfMentoring: "desc" } } },
       },
@@ -44,7 +45,9 @@ export default async function StudentProfile({
   const mentorId = latestStudentMentor?.MentorID;
   let mentor = null;
   if (mentorId) {
-    mentor = await prisma.mentor.findUnique({ where: { MentorID: mentorId } });
+    mentor = await prisma.mentor.findFirst({
+      where: { MentorID: mentorId, CollegeID: user.CollegeID },
+    });
   }
 
   const getInitials = (name = "") => {
@@ -77,7 +80,7 @@ export default async function StudentProfile({
     <div className="space-y-6 animate-fade-in">
       {/* Profile Section */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2">
+        <Card className="lg:col-span-2 min-w-0">
           <CardContent className="p-6">
             <div className="flex items-start justify-between mb-6">
               <div className="flex items-center gap-5">
@@ -134,12 +137,14 @@ export default async function StudentProfile({
 
             <div className="mt-6">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Description</p>
-              <p className="text-sm text-muted-foreground leading-relaxed">{student?.Description}</p>
+              <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                {student?.Description || "No description provided"}
+              </p>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="flex flex-col">
+        <Card className="flex flex-col min-w-0">
           <CardContent className="p-6 flex-1">
             <h3 className="font-semibold mb-6 flex items-center gap-2 text-foreground text-lg">
               <Brain className="size-5 text-muted-foreground" /> Behavioral Insights
@@ -164,8 +169,8 @@ export default async function StudentProfile({
               </div>
               <div className="p-4 bg-muted rounded-lg border border-border mt-auto">
                 <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-2">Staff Opinion Summary</p>
-                <p className="text-xs italic text-muted-foreground leading-relaxed">
-                  "{sessions[0]?.StaffOpinion || "No opinion recorded"}"
+                <p className="text-xs italic text-muted-foreground leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                  &quot;{sessions[0]?.StaffOpinion || "No opinion recorded"}&quot;
                 </p>
                 <div className="mt-4">
                   <span className="text-[11px] font-medium text-muted-foreground">

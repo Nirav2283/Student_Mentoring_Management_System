@@ -27,7 +27,10 @@ export default async function SessionFeedbackPage({
   const session = await prisma.studentmentoring.findFirst({
     where: {
       StudentMentoringID: sessionId,
-      studentmentor: { student: { UserID: user.UserID } },
+      studentmentor: {
+        CollegeID: user.CollegeID,
+        student: { UserID: user.UserID, CollegeID: user.CollegeID },
+      },
     },
     include: { studentmentor: { include: { mentor: true } } },
   });

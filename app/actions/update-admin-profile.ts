@@ -40,9 +40,11 @@ export async function updateAdminProfile(prevState: State, formData: FormData) {
     }
 
     try {
-        await prisma.users.update({
+        await prisma.users.updateMany({
             where: {
                 UserID: user.UserID,
+                CollegeID: user.CollegeID,
+                Role: 'ADMIN',
             },
             data: {
                 Name: name,

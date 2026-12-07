@@ -4,9 +4,19 @@ import bcrypt from "bcrypt";
 import { cookies } from "next/headers";
 import crypto from "crypto";
 import { LoginSchema, formatZodErrorMessage } from "@/app/lib/validation";
+import { checkRateLimit, getClientIp } from "@/app/lib/rateLimit";
 
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit(`login:${ip}`, 15, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many login attempts. Please try again later." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const parsed = LoginSchema.safeParse(body);
 
@@ -38,6 +48,20 @@ export async function POST(req: Request) {
       );
     }
 
+    if (user.IsActive === false) {
+      return NextResponse.json(
+        { error: "Your account is inactive. Please contact your administrator." },
+        { status: 403 },
+      );
+    }
+
+    if (!user.EmailVerified) {
+      return NextResponse.json(
+        { error: "Please verify your email before login" },
+        { status: 403 },
+      );
+    }
+
     const sessionToken = crypto.randomUUID();
 
     await prisma.usersession.create({
@@ -49,19 +73,22 @@ export async function POST(req: Request) {
     });
     (await cookies()).set("session", sessionToken, {
       httpOnly: true,
-      secure: false,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
       path: "/",
       maxAge: 60 * 60 * 24,
     });
 
-    if (!user.EmailVerified) {
-      return NextResponse.json(
-        { error: "Please verify your email before login" },
-        { status: 403 },
-      );
-    }
-
-    return NextResponse.json({ success: true, user });
+    return NextResponse.json({
+      success: true,
+      user: {
+        UserID: user.UserID,
+        Name: user.Name,
+        Email: user.Email,
+        Role: user.Role,
+        CollegeID: user.CollegeID,
+      },
+    });
   } catch (err: any) {
     return NextResponse.json(
       { error: err.message },

@@ -3,6 +3,7 @@ import { generateObject, generateText } from "ai";
 import { z } from "zod";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { checkRateLimit } from "@/app/lib/rateLimit";
 
 export const maxDuration = 30;
 
@@ -44,6 +45,14 @@ export async function POST(req: Request) {
       );
     }
 
+    const rl = checkRateLimit(`voice-chat:${user.UserID}`, 40, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return Response.json(
+        { success: false, message: "Too many voice chat requests. Please wait a few minutes." },
+        { status: 429 }
+      );
+    }
+
     const apiKey =
       process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
 
@@ -59,7 +68,7 @@ export async function POST(req: Request) {
     }
 
     const student = await prisma.student.findFirst({
-      where: { UserID: user.UserID },
+      where: { UserID: user.UserID, CollegeID: user.CollegeID },
       select: {
         StudentID: true,
         StudentName: true,

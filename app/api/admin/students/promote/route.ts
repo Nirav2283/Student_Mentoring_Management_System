@@ -230,25 +230,6 @@ export async function POST(req: Request) {
     const CollegeID = user.CollegeID;
     const uniqueStudentIds = Array.from(new Set(studentIds));
 
-    const students = await prisma.student.findMany({
-      where: {
-        CollegeID,
-        StudentID: { in: uniqueStudentIds },
-      },
-      select: {
-        StudentID: true,
-        CurrentSem: true,
-        Status: true,
-      },
-    });
-
-    if (students.length === 0) {
-      return NextResponse.json(
-        { success: false, message: "No matching students found in your college" },
-        { status: 404 },
-      );
-    }
-
     if (mentorAction === "REASSIGN" && newMentorId) {
       const mentorExists = await prisma.mentor.findFirst({
         where: { MentorID: newMentorId, CollegeID },
@@ -262,10 +243,26 @@ export async function POST(req: Request) {
       }
     }
 
-    const validIds = students.map((s) => s.StudentID);
     const archiveDate = effectiveFromDate <= now ? effectiveFromDate : now;
 
     const result = await prisma.$transaction(async (tx) => {
+      const students = await tx.student.findMany({
+        where: {
+          CollegeID,
+          StudentID: { in: uniqueStudentIds },
+        },
+        select: {
+          StudentID: true,
+          CurrentSem: true,
+          Status: true,
+        },
+      });
+
+      if (students.length === 0) {
+        return null;
+      }
+
+      const validIds = students.map((s) => s.StudentID);
       let promotedCount = 0;
       let demotedCount = 0;
       let setSemCount = 0;
@@ -384,6 +381,13 @@ export async function POST(req: Request) {
         createdMentorships,
       };
     });
+
+    if (!result) {
+      return NextResponse.json(
+        { success: false, message: "No matching students found in your college" },
+        { status: 404 },
+      );
+    }
 
     revalidatePath("/admin/students");
     revalidatePath("/admin/students/promote");

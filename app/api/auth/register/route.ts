@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import crypto from "crypto";
+import { cookies } from "next/headers";
 import { prisma } from "@/app/lib/prisma";
 import { CollegeRegisterSchema, formatZodErrorMessage } from "@/app/lib/validation";
 
@@ -32,20 +34,41 @@ export async function POST(req: Request) {
       );
     }
 
-    const college = await prisma.college.create({
-      data: {
-        CollegeName,
-        CollegeCode,
-        Email,
-        Address,
-        Phone,
-      },
+    const setupToken = crypto.randomBytes(32).toString("hex");
+
+    const college = await prisma.$transaction(async (tx) => {
+      const createdCollege = await tx.college.create({
+        data: {
+          CollegeName,
+          CollegeCode,
+          Email,
+          Address,
+          Phone,
+        },
+      });
+
+      await tx.passwordresettoken.create({
+        data: {
+          email: `setup-admin:${createdCollege.CollegeID}`,
+          token: setupToken,
+          expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        },
+      });
+
+      return createdCollege;
+    });
+
+    (await cookies()).set("setup_admin_token", setupToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60,
     });
 
     return NextResponse.json({
       success: true,
       college,
-      
     });
   } catch (err) {
     return NextResponse.json(

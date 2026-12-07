@@ -84,41 +84,61 @@ export async function POST(req: Request) {
             );
         }
 
-        const session = await prisma.studentmentoring.create({
-            data: {
-                StudentMentorID,
-                DateOfMentoring: new Date(DateOfMentoring),
-                ScheduledMeetingDate: ScheduledMeetingDate ? new Date(ScheduledMeetingDate) : null,
-                IssuesDiscussed: IssuesDiscussed ?? null,
-                MentoringMeetingAgenda: MentoringMeetingAgenda ?? null,
-                AttendanceStatus: AttendanceStatus as studentmentoring_AttendanceStatus,
-                AbsentRemarks: AbsentRemarks ?? null,
-                IsParentPresent: !!IsParentPresent,
-                ParentName: ParentName ?? null,
-                ParentMobileNo: ParentMobileNo ?? null,
-                ParentsOpinion: ParentsOpinion ?? null,
-                LearnerType: LearnerType as studentmentoring_LearnerType,
-                StaffOpinion: StaffOpinion ?? null,
-                StressLevel: StressLevel as studentmentoring_StressLevel,
-                Description: Description ?? null,
-                NextMentoringDate: NextMentoringDate ? new Date(NextMentoringDate) : null,
-            },
-        });
+        const session = await prisma.$transaction(async (tx) => {
+            if (IntakeID) {
+                const claimedIntake = await tx.prementoringintake.updateMany({
+                    where: {
+                        IntakeID,
+                        StudentID: assignment.StudentID,
+                        CollegeID: assignment.CollegeID,
+                        IsConsumed: false,
+                    },
+                    data: {
+                        IsConsumed: true,
+                    },
+                });
 
-        if (IntakeID) {
-            await prisma.prementoringintake.updateMany({
-                where: {
-                    IntakeID: Number(IntakeID),
-                    StudentID: assignment.StudentID,
-                    CollegeID: assignment.CollegeID,
-                    IsConsumed: false,
-                },
+                if (claimedIntake.count !== 1) {
+                    throw new Error("INTAKE_ALREADY_CONSUMED");
+                }
+            }
+
+            const createdSession = await tx.studentmentoring.create({
                 data: {
-                    IsConsumed: true,
-                    ConsumedSessionID: session.StudentMentoringID,
+                    StudentMentorID,
+                    DateOfMentoring: new Date(DateOfMentoring),
+                    ScheduledMeetingDate: ScheduledMeetingDate ? new Date(ScheduledMeetingDate) : null,
+                    IssuesDiscussed: IssuesDiscussed ?? null,
+                    MentoringMeetingAgenda: MentoringMeetingAgenda ?? null,
+                    AttendanceStatus: AttendanceStatus as studentmentoring_AttendanceStatus,
+                    AbsentRemarks: AbsentRemarks ?? null,
+                    IsParentPresent: !!IsParentPresent,
+                    ParentName: ParentName ?? null,
+                    ParentMobileNo: ParentMobileNo ?? null,
+                    ParentsOpinion: ParentsOpinion ?? null,
+                    LearnerType: LearnerType as studentmentoring_LearnerType,
+                    StaffOpinion: StaffOpinion ?? null,
+                    StressLevel: StressLevel as studentmentoring_StressLevel,
+                    Description: Description ?? null,
+                    NextMentoringDate: NextMentoringDate ? new Date(NextMentoringDate) : null,
                 },
             });
-        }
+
+            if (IntakeID) {
+                await tx.prementoringintake.updateMany({
+                    where: {
+                        IntakeID,
+                        StudentID: assignment.StudentID,
+                        CollegeID: assignment.CollegeID,
+                    },
+                    data: {
+                        ConsumedSessionID: createdSession.StudentMentoringID,
+                    },
+                });
+            }
+
+            return createdSession;
+        });
 
         let alertResult = null;
         if (StressLevel === "HIGH" || AttendanceStatus === "ABSENT") {
@@ -159,6 +179,12 @@ export async function POST(req: Request) {
 
         return NextResponse.json({ success: true, session, alertResult });
     } catch (error: any) {
+        if (error?.message === "INTAKE_ALREADY_CONSUMED") {
+            return NextResponse.json(
+                { success: false, message: "This pre-mentoring brief was already used for another session." },
+                { status: 409 }
+            );
+        }
         console.error("Error recording session:", error);
         return NextResponse.json(
             { success: false, message: "Failed to record session: " + error.message },

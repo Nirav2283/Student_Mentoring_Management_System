@@ -49,7 +49,7 @@ export async function GET() {
     }
 
     const student = await prisma.student.findFirst({
-      where: { UserID: user.UserID },
+      where: { UserID: user.UserID, CollegeID: user.CollegeID },
       select: { StudentID: true },
     });
 
@@ -123,7 +123,7 @@ export async function POST(req: Request) {
     }
 
     const student = await prisma.student.findFirst({
-      where: { UserID: user.UserID },
+      where: { UserID: user.UserID, CollegeID: user.CollegeID },
       select: {
         StudentID: true,
         CollegeID: true,
@@ -178,7 +178,7 @@ Only extract facts stated by the student (do not invent details). If the student
     const intake = await prisma.prementoringintake.create({
       data: {
         StudentID: student.StudentID,
-        CollegeID: student.CollegeID,
+        CollegeID: user.CollegeID,
         StudentMentorID: activeAssignmentId,
         Transcript: transcriptJson,
         MentoringMeetingAgenda: object.MentoringMeetingAgenda,

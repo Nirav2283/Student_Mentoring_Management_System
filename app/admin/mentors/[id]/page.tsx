@@ -27,18 +27,18 @@ export default async function MentorProfileView({
   if (!mentor) notFound();
 
   const totalStudentsUnderMentor = MentorID
-    ? await prisma.studentmentor.count({ where: { MentorID } })
+    ? await prisma.studentmentor.count({ where: { MentorID, CollegeID: user.CollegeID } })
     : 0;
 
   const pendingstudents = MentorID
     ? await prisma.studentmentor.count({
-        where: { MentorID, studentmentoring: { none: {} } },
+        where: { MentorID, CollegeID: user.CollegeID, studentmentoring: { none: {} } },
       })
     : 0;
 
   const studentslist = MentorID
     ? await prisma.studentmentor.findMany({
-        where: { MentorID },
+        where: { MentorID, CollegeID: user.CollegeID },
         include: {
           student: true,
           studentmentoring: { orderBy: { DateOfMentoring: "desc" } },

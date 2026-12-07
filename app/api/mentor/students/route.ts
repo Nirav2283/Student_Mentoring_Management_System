@@ -14,7 +14,7 @@ export async function GET() {
         }
 
         const mentor = await prisma.mentor.findFirst({
-            where: { UserID: user.UserID },
+            where: { UserID: user.UserID, CollegeID: user.CollegeID },
         });
 
         if (!mentor) {
@@ -27,6 +27,7 @@ export async function GET() {
         const assignedStudents = await prisma.studentmentor.findMany({
             where: {
                 MentorID: mentor.MentorID,
+                CollegeID: user.CollegeID,
                 OR: [
                     { ToDate: null },
                     { ToDate: { gt: new Date() } }

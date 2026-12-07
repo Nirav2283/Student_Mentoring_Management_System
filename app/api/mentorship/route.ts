@@ -82,36 +82,60 @@ export async function POST(req: Request) {
     const parsedFromDate = new Date(fromDate);
     const parsedToDate = toDate ? new Date(toDate) : null;
 
-    const [student, mentor] = await Promise.all([
-      prisma.student.findFirst({
-        where: { StudentID: studentId, CollegeID: user.CollegeID },
-        select: { StudentID: true },
-      }),
-      prisma.mentor.findFirst({
-        where: { MentorID: mentorId, CollegeID: user.CollegeID },
-        select: { MentorID: true },
-      }),
-    ]);
+    const now = new Date();
+    const txResult = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT "StudentID" FROM "student" WHERE "StudentID" = ${studentId} AND "CollegeID" = ${user.CollegeID} FOR UPDATE`;
 
-    if (!student || !mentor) {
+      const [student, mentor] = await Promise.all([
+        tx.student.findFirst({
+          where: { StudentID: studentId, CollegeID: user.CollegeID },
+          select: { StudentID: true },
+        }),
+        tx.mentor.findFirst({
+          where: { MentorID: mentorId, CollegeID: user.CollegeID },
+          select: { MentorID: true },
+        }),
+      ]);
+
+      if (!student || !mentor) {
+        return { error: "Student or Mentor not found in your college", status: 404 as const };
+      }
+
+      const existingActive = await tx.studentmentor.findFirst({
+        where: {
+          StudentID: student.StudentID,
+          CollegeID: user.CollegeID,
+          OR: [{ ToDate: null }, { ToDate: { gt: now } }],
+        },
+        select: { StudentMentorID: true },
+      });
+
+      if (existingActive) {
+        return { error: "Student already has an active mentor assignment", status: 409 as const };
+      }
+
+      const created = await tx.studentmentor.create({
+        data: {
+          CollegeID: user.CollegeID,
+          MentorID: mentor.MentorID,
+          StudentID: student.StudentID,
+          Description: description || null,
+          FromDate: parsedFromDate,
+          ToDate: parsedToDate,
+        },
+      });
+
+      return { newAssignment: created };
+    });
+
+    if ("error" in txResult) {
       return NextResponse.json(
-        { success: false, message: "Student or Mentor not found in your college" },
-        { status: 404 }
+        { success: false, message: txResult.error },
+        { status: txResult.status }
       );
     }
 
-    const newAssignment = await prisma.studentmentor.create({
-      data: {
-        CollegeID: user.CollegeID,
-        MentorID: mentor.MentorID,
-        StudentID: student.StudentID,
-        Description: description || null,
-        FromDate: parsedFromDate,
-        ToDate: parsedToDate,
-      },
-    });
-
-    return NextResponse.json({ success: true, newAssignment });
+    return NextResponse.json({ success: true, newAssignment: txResult.newAssignment });
   } catch (err) {
     console.error("Assignment error:", err);
     return NextResponse.json(

@@ -8,27 +8,21 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Token missing" }, { status: 400 });
   }
 
-  const user = await prisma.users.findFirst({
+  const updated = await prisma.users.updateMany({
     where: {
       EmailVerifyToken: token,
-      EmailVerifyExpiry: {
-        gt: new Date()
-      }
-    }
-  })
-
-  if (!user) {
-    return NextResponse.json({ error: "Invalid or expired token" }, { status: 400 });
-  }
-
-  await prisma.users.update({
-    where: { UserID: user.UserID },
+      EmailVerifyExpiry: { gt: new Date() },
+    },
     data: {
       EmailVerified: true,
       EmailVerifyToken: null,
       EmailVerifyExpiry: null,
     },
   });
+
+  if (updated.count === 0) {
+    return NextResponse.json({ error: "Invalid or expired token" }, { status: 400 });
+  }
 
   return NextResponse.redirect(`${process.env.WEB_URL}/login`);
 }

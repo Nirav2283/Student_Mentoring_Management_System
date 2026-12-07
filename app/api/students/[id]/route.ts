@@ -63,8 +63,8 @@ export async function PATCH(
     }
 
     const updatedStudent = await prisma.$transaction(async (tx) => {
-      await tx.users.update({
-        where: { UserID: student.UserID },
+      await tx.users.updateMany({
+        where: { UserID: student.UserID, CollegeID: sessionUser.CollegeID },
         data: {
           Name: StudentName,
           Email: EmailAddress,

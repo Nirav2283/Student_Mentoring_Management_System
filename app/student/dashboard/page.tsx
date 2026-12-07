@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import {
   Mail, GraduationCap, MessageSquare, CalendarDays,
   BarChart3, CheckCircle2, Brain, Mic,
@@ -13,23 +14,29 @@ import { Button } from "@/app/components/ui/button";
 
 const StudentDashboard = async () => {
   const sessionUser = await getSessionUser();
+  if (!sessionUser || sessionUser.Role !== "STUDENT") redirect("/login");
+
   const now = new Date();
 
   const [activeAssignment, allAssignments, studentData] = await Promise.all([
     prisma.studentmentor.findFirst({
       where: {
-        student: { UserID: sessionUser?.UserID },
+        CollegeID: sessionUser.CollegeID,
+        student: { UserID: sessionUser.UserID, CollegeID: sessionUser.CollegeID },
         OR: [{ ToDate: null }, { ToDate: { gt: now } }],
       },
       orderBy: { CreatedAt: "desc" },
       include: { mentor: true },
     }),
     prisma.studentmentor.findMany({
-      where: { student: { UserID: sessionUser?.UserID } },
+      where: {
+        CollegeID: sessionUser.CollegeID,
+        student: { UserID: sessionUser.UserID, CollegeID: sessionUser.CollegeID },
+      },
       select: { StudentMentorID: true },
     }),
     prisma.student.findFirst({
-      where: { UserID: sessionUser?.UserID },
+      where: { UserID: sessionUser.UserID, CollegeID: sessionUser.CollegeID },
     }),
   ]);
 
@@ -53,6 +60,7 @@ const StudentDashboard = async () => {
       ? prisma.prementoringintake.findFirst({
           where: {
             StudentID: studentData.StudentID,
+            CollegeID: sessionUser.CollegeID,
             IsConsumed: false,
           },
           orderBy: { CreatedAt: "desc" },

@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 
 const ReportsPage = async () => {
   const user = await getSessionUser();
-  if (!user) redirect('/login');
+  if (!user || user.Role !== 'ADMIN') redirect('/login');
 
   const CollegeID = user.CollegeID;
 

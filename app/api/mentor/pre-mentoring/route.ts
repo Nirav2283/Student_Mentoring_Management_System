@@ -23,7 +23,7 @@ export async function GET(req: Request) {
     }
 
     const mentor = await prisma.mentor.findFirst({
-      where: { UserID: user.UserID },
+      where: { UserID: user.UserID, CollegeID: user.CollegeID },
       select: { MentorID: true },
     });
 
@@ -37,7 +37,7 @@ export async function GET(req: Request) {
       },
     });
 
-    if (!assignment || assignment.MentorID !== mentor?.MentorID) {
+    if (!mentor || !assignment || assignment.MentorID !== mentor.MentorID || assignment.CollegeID !== user.CollegeID) {
       return NextResponse.json(
         { success: false, message: "Unauthorized access to student assignment" },
         { status: 403 }

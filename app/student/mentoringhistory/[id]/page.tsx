@@ -26,7 +26,10 @@ export default async function MentoringSessionDetail({
   const session = await prisma.studentmentoring.findFirst({
     where: {
       StudentMentoringID: sessionId,
-      studentmentor: { student: { UserID: user.UserID } },
+      studentmentor: {
+        CollegeID: user.CollegeID,
+        student: { UserID: user.UserID, CollegeID: user.CollegeID },
+      },
     },
     include: { studentmentor: { include: { student: true, mentor: true } } },
   });

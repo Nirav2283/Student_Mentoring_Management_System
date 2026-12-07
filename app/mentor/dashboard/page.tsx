@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Users, Calendar, TrendingUp } from "lucide-react";
 import { getSessionUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
@@ -29,15 +30,18 @@ const StatCard = ({ label, value, trend, isAlert = false }: any) => (
 
 const MentorshipDashboard = async () => {
   const sessionUser = await getSessionUser();
+  if (!sessionUser || sessionUser.Role !== "MENTOR") redirect("/login");
+
   const now = new Date();
   const [mentor, activeStudentMentors] = await Promise.all([
     prisma.mentor.findFirst({
-      where: { UserID: sessionUser?.UserID },
+      where: { UserID: sessionUser.UserID, CollegeID: sessionUser.CollegeID },
       select: { MentorID: true, MentorName: true },
     }),
     prisma.studentmentor.findMany({
       where: {
-        mentor: { UserID: sessionUser?.UserID },
+        CollegeID: sessionUser.CollegeID,
+        mentor: { UserID: sessionUser.UserID, CollegeID: sessionUser.CollegeID },
         OR: [{ ToDate: null }, { ToDate: { gt: now } }],
       },
       select: {

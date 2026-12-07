@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { 
   User, 
   GraduationCap, 
@@ -15,13 +16,15 @@ import { getSessionUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
 
 export default async function StudentProfile() {
-  const sessionUser = await getSessionUser()
+  const sessionUser = await getSessionUser();
+  if (!sessionUser || sessionUser.Role !== "STUDENT") redirect("/login");
+
   const studata = await prisma.student.findFirst({
-    where:{
-      UserID:sessionUser?.UserID
-    }
-  })
-  console.log(studata)
+    where: {
+      UserID: sessionUser.UserID,
+      CollegeID: sessionUser.CollegeID,
+    },
+  });
   // const initials = "JD";
   const getInitials = (name?: string) => {
   if (!name) return "A";
@@ -72,7 +75,7 @@ export default async function StudentProfile() {
         {/* Main Content Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           
-          <div className="lg:col-span-2 space-y-8">
+          <div className="lg:col-span-2 min-w-0 space-y-8">
             {/* Personal Details */}
             <section className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
               <div className="px-6 py-4 border-b border-border bg-muted/50 flex items-center gap-2">
@@ -127,8 +130,8 @@ export default async function StudentProfile() {
                 <h2 className="font-bold text-foreground">Bio / Description</h2>
               </div>
               <div className="p-8">
-                <p className="text-muted-foreground leading-relaxed font-medium">
-                  {studata?.Description}
+                <p className="text-muted-foreground leading-relaxed font-medium whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                  {studata?.Description || "No description provided"}
                 </p>
               </div>
             </section>

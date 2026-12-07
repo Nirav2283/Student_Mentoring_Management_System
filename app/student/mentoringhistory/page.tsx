@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { getSessionUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
 import { Calendar, CheckCircle2, TrendingUp, Eye, MessageSquare, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -11,9 +12,13 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@
 
 export default async function MentoringHistoryPage() {
   const sessionUser = await getSessionUser();
+  if (!sessionUser || sessionUser.Role !== "STUDENT") redirect("/login");
 
   const mentoringData = await prisma.studentmentor.findMany({
-    where: { student: { UserID: sessionUser?.UserID } },
+    where: {
+      CollegeID: sessionUser.CollegeID,
+      student: { UserID: sessionUser.UserID, CollegeID: sessionUser.CollegeID },
+    },
     include: {
       mentor: true,
       studentmentoring: { orderBy: { DateOfMentoring: 'desc' } },
