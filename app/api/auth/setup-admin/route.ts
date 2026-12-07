@@ -2,22 +2,26 @@ import { prisma } from "@/app/lib/prisma";
 import { NextResponse } from "next/server";
 import bcrypt from "bcrypt";
 import { sendAdminWelcomeEmail } from "@/app/lib/adminmail";
-import crypto from "crypto"
+import crypto from "crypto";
+import { SetupAdminSchema, formatZodErrorMessage } from "@/app/lib/validation";
 
 export async function POST(req: Request) {
   try {
-    const { Name, Email, Password, CollegeID } = await req.json();
+    const body = await req.json();
+    const parsed = SetupAdminSchema.safeParse(body);
 
-    if (!Name || !Email || !Password || !CollegeID) {
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: "All fields required" },
+        { error: formatZodErrorMessage(parsed.error) },
         { status: 400 },
       );
     }
 
+    const { Name, Email, Password, CollegeID } = parsed.data;
+
     const college = await prisma.college.findUnique({
       where: {
-        CollegeID: Number(CollegeID),
+        CollegeID,
       },
     });
     if (!college) {
@@ -26,7 +30,7 @@ export async function POST(req: Request) {
 
     const existingAdmin = await prisma.users.findFirst({
       where: {
-        CollegeID: Number(CollegeID),
+        CollegeID,
         Role: "ADMIN",
       },
     });
@@ -57,7 +61,7 @@ export async function POST(req: Request) {
         Email,
         PasswordHash,
         Role: "ADMIN",
-        CollegeID: Number(CollegeID),
+        CollegeID,
         EmailVerified:false,
         EmailVerifyToken : verifyToken,
         EmailVerifyExpiry : new Date(Date.now() + 60 * 60 * 1000) // 1 hour

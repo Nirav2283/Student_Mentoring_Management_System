@@ -1,8 +1,19 @@
 import { prisma } from "@/app/lib/prisma";
 import { NextResponse } from "next/server";
 import bcrypt from "bcrypt";
+import { ResetPasswordSchema, formatZodErrorMessage } from "@/app/lib/validation";
+
 export async function POST(req: Request) {
-  const { token, newPassword } = await req.json();
+  const body = await req.json().catch(() => null);
+  const parsed = ResetPasswordSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: formatZodErrorMessage(parsed.error) },
+      { status: 400 },
+    );
+  }
+
+  const { token, newPassword } = parsed.data;
   const record = await prisma.passwordresettoken.findUnique({
     where: {
       token,

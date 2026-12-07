@@ -10,6 +10,7 @@ import { Card, CardContent, CardTitle, CardDescription } from "@/app/components/
 import { Eye, EyeOff, CheckCircle2, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
+import { ResetPasswordSchema, getZodFieldErrors } from "@/app/lib/validation";
 
 export default function ResetPasswordForm() {
   const params = useSearchParams();
@@ -22,23 +23,38 @@ export default function ResetPasswordForm() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [success, setSuccess] = useState("");
 
   const passwordsMatch = password.length > 0 && password === confirmPassword;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token) { setError("Invalid or missing reset token."); return; }
-    if (password.length < 6) { setError("Password must be at least 6 characters."); return; }
-    if (password !== confirmPassword) { setError("Passwords do not match."); return; }
+    setError("");
+    setFieldErrors({});
+
+    if (!token) {
+      setError("Invalid or missing reset token.");
+      return;
+    }
+
+    const parsed = ResetPasswordSchema.safeParse({ token, newPassword: password });
+    if (!parsed.success) {
+      setFieldErrors(getZodFieldErrors(parsed.error));
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setFieldErrors({ confirmPassword: "Passwords do not match." });
+      return;
+    }
 
     try {
       setLoading(true);
-      setError("");
       const res = await trackedFetch("/api/auth/reset-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, newPassword: password }),
+        body: JSON.stringify(parsed.data),
       });
 
       const data = await res.json();
@@ -81,13 +97,15 @@ export default function ResetPasswordForm() {
             {success && <p className="text-emerald-600 text-sm font-semibold mt-3">{success}</p>}
           </div>
 
-          <form className="space-y-5" onSubmit={handleSubmit}>
+          <form noValidate className="space-y-5" onSubmit={handleSubmit}>
             <div className="space-y-2">
               <Label>New Password</Label>
               <div className="relative">
                 <Input
-                  className="h-12 pr-12"
+                  className={`h-12 pr-12 ${fieldErrors.newPassword ? "border-destructive" : ""}`}
                   type={showPassword ? "text" : "password"}
+                  maxLength={128}
+                  placeholder="At least 8 characters with letters & numbers"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
@@ -96,14 +114,16 @@ export default function ResetPasswordForm() {
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
+              {fieldErrors.newPassword && <p className="text-xs text-destructive font-medium">{fieldErrors.newPassword}</p>}
             </div>
 
             <div className="space-y-2">
               <Label>Confirm Password</Label>
               <div className="relative">
                 <Input
-                  className="h-12 pr-12"
+                  className={`h-12 pr-12 ${fieldErrors.confirmPassword ? "border-destructive" : ""}`}
                   type={showConfirmPassword ? "text" : "password"}
+                  maxLength={128}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                 />
@@ -112,6 +132,7 @@ export default function ResetPasswordForm() {
                   {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
+              {fieldErrors.confirmPassword && <p className="text-xs text-destructive font-medium">{fieldErrors.confirmPassword}</p>}
             </div>
 
             {passwordsMatch && (

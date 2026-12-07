@@ -10,7 +10,7 @@ import { Button } from "@/app/components/ui/button";
 import { Separator } from "@/app/components/ui/separator";
 import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
 import {
-  LayoutDashboard, Users, UserPlus, UserCheck, BarChart3, Settings, LogOut, Menu, X,
+  LayoutDashboard, Users, UserPlus, UserCheck, BarChart3, Settings, LogOut, Menu, X, GraduationCap,
 } from "lucide-react";
 
 const NavItem = ({ icon: Icon, label, href, onClick }: { icon: any; label: string; href: string; onClick?: () => void }) => {
@@ -66,6 +66,7 @@ function AdminLayoutContent({
           </p>
           <NavItem icon={Users} label="Student List" href="/admin/students" onClick={closeMobileMenu} />
           <NavItem icon={UserPlus} label="Add New Student" href="/admin/students/add" onClick={closeMobileMenu} />
+          <NavItem icon={GraduationCap} label="Batch Promotion" href="/admin/students/promote" onClick={closeMobileMenu} />
 
           <p className="px-3 mt-6 mb-2 text-xs font-bold text-muted-foreground uppercase tracking-wider">
             Mentor Management

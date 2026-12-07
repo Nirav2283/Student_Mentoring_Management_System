@@ -1,169 +1,194 @@
 "use client";
-import { useRouter, useParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useState, useEffect, use } from "react";
 import AddStudentMentor from "@/app/ui/AddStudentMentor";
 import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
+import {
+  DEPARTMENT_OPTIONS,
+  DESCRIPTION_MAX_LENGTH,
+  MentorFormSchema,
+  getZodFieldErrors,
+} from "@/app/lib/validation";
+
+const MENTOR_FIELD_MAP: Record<string, string> = {
+  MentorName: "mentor-name",
+  Department: "mentor-id",
+  Education: "designation",
+  EmailAddress: "email",
+  MobileNo: "phone",
+  Description: "notes",
+};
 
 export default function EditMentorPage({ params }: { params: Promise<{ id: string }> }) {
-    const router = useRouter();
-    const { id } = use(params);
-    const [errors, setErrors] = useState<string[]>([]);
-    const [loading, setLoading] = useState(false);
-    const [initialData, setInitialData] = useState<any>(null);
-    const [fetching, setFetching] = useState(true);
+  const router = useRouter();
+  const { id } = use(params);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(false);
+  const [initialData, setInitialData] = useState<any>(null);
+  const [fetching, setFetching] = useState(true);
 
-    const mentorSections = [
+  const departmentOptions =
+    initialData?.["mentor-id"] &&
+    !DEPARTMENT_OPTIONS.includes(initialData["mentor-id"])
+      ? [initialData["mentor-id"], ...DEPARTMENT_OPTIONS]
+      : [...DEPARTMENT_OPTIONS];
+
+  const mentorSections = [
+    {
+      sectionTitle: "Employment Profile",
+      fields: [
         {
-            sectionTitle: "Employment Profile",
-            fields: [
-                {
-                    id: "mentor-name",
-                    label: "Full Name",
-                    icon: "person",
-                    placeholder: "e.g. Dr. Sarah Smith",
-                },
-                {
-                    id: "mentor-id",
-                    label: "Department",
-                    icon: "badge",
-                    placeholder: "e.g. CSE,Mechanical",
-                },
-                {
-                    id: "designation",
-                    label: "Education",
-                    icon: "work",
-                    placeholder: "e.g. B.tech , M.tech",
-                },
-            ],
+          id: "mentor-name",
+          label: "Full Name",
+          icon: "person",
+          placeholder: "e.g. Dr. Sarah Smith",
+          maxLength: 100,
         },
         {
-            sectionTitle: "Contact Info",
-            fields: [
-                {
-                    id: "email",
-                    label: "Work Email",
-                    icon: "mail",
-                    placeholder: "sarah@college.edu",
-                    type: "email",
-                },
-                {
-                    id: "phone",
-                    label: "Personal Mobile",
-                    icon: "call",
-                    placeholder: "+91 00000 00000",
-                    type: "tel",
-                },
-                {
-                    id: "notes",
-                    label: "Additional Notes",
-                    icon: "description",
-                    placeholder: "Description(optional)...",
-                    isTextArea: true,
-                },
-            ],
+          id: "mentor-id",
+          label: "Department",
+          icon: "badge",
+          placeholder: "Select department...",
+          options: departmentOptions,
         },
-    ];
+        {
+          id: "designation",
+          label: "Education",
+          icon: "work",
+          placeholder: "e.g. B.Tech, M.Tech",
+          maxLength: 200,
+        },
+      ],
+    },
+    {
+      sectionTitle: "Contact Info",
+      fields: [
+        {
+          id: "email",
+          label: "Work Email",
+          icon: "mail",
+          placeholder: "sarah@college.edu",
+          type: "email",
+          maxLength: 255,
+        },
+        {
+          id: "phone",
+          label: "Personal Mobile (10 digits)",
+          icon: "call",
+          placeholder: "e.g. 9876543210",
+          type: "tel",
+          inputMode: "numeric" as const,
+        },
+        {
+          id: "notes",
+          label: "Additional Notes",
+          icon: "description",
+          placeholder: "Description (optional, max 4000 characters)...",
+          isTextArea: true,
+          maxLength: DESCRIPTION_MAX_LENGTH,
+          showCharCount: true,
+        },
+      ],
+    },
+  ];
 
-    useEffect(() => {
-        const fetchMentor = async () => {
-            try {
-                const response = await trackedFetch(`/api/mentors-details?id=${id}`);
-                const data = await response.json();
-                if (data.success) {
-                    const m = data.mentor;
-                    setInitialData({
-                        "mentor-name": m.MentorName,
-                        "mentor-id": m.Department,
-                        "designation": m.Education,
-                        "email": m.EmailAddress,
-                        "phone": m.MobileNo,
-                        "notes": m.Description,
-                    });
-                }
-            } catch (err) {
-                console.error(err);
-                toast.error("Failed to load mentor data.");
-            } finally {
-                setFetching(false);
-            }
-        };
-        fetchMentor();
-    }, [id]);
-
-    const handleSubmit = async (formData: any) => {
-        try {
-            setLoading(true);
-            setErrors([]);
-
-            const newErrors: string[] = [];
-            mentorSections.forEach((section) => {
-                section.fields.forEach((field) => {
-                    const value = formData[field.id];
-                    if (field.id !== "notes" && (!value || String(value).trim() === "")) {
-                        newErrors.push(field.id);
-                    }
-                });
-            });
-
-            if (newErrors.length > 0) {
-                setErrors(newErrors);
-                setLoading(false);
-                return;
-            }
-
-            const res = await trackedFetch(`/api/mentors/${id}`, {
-                method: "PATCH",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    MentorName: formData["mentor-name"],
-                    Department: formData["mentor-id"],
-                    Education: formData["designation"],
-                    EmailAddress: formData["email"],
-                    MobileNo: formData["phone"],
-                    Description: formData["notes"],
-                }),
-            });
-
-            const data = await res.json();
-
-            if (!res.ok) {
-                toast.error(data.message || "Failed to update mentor.");
-                setErrors([data.message || "Failed to update mentor"]);
-                return;
-            }
-
-            toast.success("Mentor updated successfully!");
-            router.refresh();
-            router.push(`/admin/mentors/${id}`);
-        } catch (err) {
-            console.error(err);
-            toast.error("Something went wrong. Please try again.");
-            setErrors(["Something went wrong"]);
-        } finally {
-            setLoading(false);
+  useEffect(() => {
+    const fetchMentor = async () => {
+      try {
+        const response = await trackedFetch(`/api/mentors-details?id=${id}`);
+        const data = await response.json();
+        if (data.success) {
+          const m = data.mentor;
+          setInitialData({
+            "mentor-name": m.MentorName ?? "",
+            "mentor-id": m.Department ?? "",
+            "designation": m.Education ?? "",
+            "email": m.EmailAddress ?? "",
+            "phone": m.MobileNo ?? "",
+            "notes": m.Description ?? "",
+          });
         }
+      } catch (err) {
+        console.error(err);
+        toast.error("Failed to load mentor data.");
+      } finally {
+        setFetching(false);
+      }
     };
+    fetchMentor();
+  }, [id]);
 
-    if (fetching) return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
+  const handleSubmit = async (formData: any) => {
+    try {
+      setLoading(true);
+      setFieldErrors({});
 
-    return (
-        <AddStudentMentor
-            title="Edit Mentor"
-            subtitle="Update faculty or administrative member details."
-            breadcrumbLabel="Mentor Directory"
-            breadcrumbHref="/admin/mentors"
-            sidebarIcon="edit"
-            sidebarTitle="Mentor Update"
-            sidebarDesc="Modify the professional and contact details of the Mentor member."
-            sections={mentorSections}
-            submitLabel="Update Mentor"
-            onSubmit={handleSubmit}
-            isLoading={loading}
-            errors={errors}
-            initialData={initialData}
-        />
-    );
+      const payload = {
+        MentorName: String(formData["mentor-name"] ?? ""),
+        Department: String(formData["mentor-id"] ?? ""),
+        Education: String(formData["designation"] ?? ""),
+        EmailAddress: String(formData["email"] ?? ""),
+        MobileNo: String(formData["phone"] ?? ""),
+        Description: String(formData["notes"] ?? ""),
+      };
+
+      const parsed = MentorFormSchema.safeParse(payload);
+      if (!parsed.success) {
+        const zodErrors = getZodFieldErrors(parsed.error);
+        const mapped: Record<string, string> = {};
+        for (const [k, msg] of Object.entries(zodErrors)) {
+          mapped[MENTOR_FIELD_MAP[k] ?? k] = msg;
+        }
+        setFieldErrors(mapped);
+        toast.error(Object.values(mapped)[0] || "Please fix the highlighted errors.");
+        setLoading(false);
+        return;
+      }
+
+      const res = await trackedFetch(`/api/mentors/${id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(parsed.data),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        toast.error(data.message || "Failed to update mentor.");
+        return;
+      }
+
+      toast.success("Mentor updated successfully!");
+      router.refresh();
+      router.push(`/admin/mentors/${id}`);
+    } catch (err) {
+      console.error(err);
+      toast.error("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (fetching) return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
+
+  return (
+    <AddStudentMentor
+      title="Edit Mentor"
+      subtitle="Update faculty or administrative member details."
+      breadcrumbLabel="Mentor Directory"
+      breadcrumbHref="/admin/mentors"
+      sidebarIcon="edit"
+      sidebarTitle="Mentor Update"
+      sidebarDesc="Modify the professional and contact details of the Mentor member."
+      sections={mentorSections}
+      submitLabel="Update Mentor"
+      onSubmit={handleSubmit}
+      isLoading={loading}
+      fieldErrors={fieldErrors}
+      initialData={initialData}
+    />
+  );
 }

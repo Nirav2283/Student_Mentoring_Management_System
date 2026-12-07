@@ -3,6 +3,7 @@ import { getSessionUser } from "@/app/lib/auth";
 import { sendHighStressOrAbsentAlert } from "@/app/lib/mentoringAlertsMail";
 import { NextResponse } from "next/server";
 import { studentmentoring_AttendanceStatus, studentmentoring_LearnerType, studentmentoring_StressLevel } from "@/app/generated/prisma/client";
+import { MentoringSessionSchema, formatZodErrorMessage } from "@/app/lib/validation";
 
 export async function POST(req: Request) {
     try {
@@ -16,6 +17,15 @@ export async function POST(req: Request) {
         }
 
         const body = await req.json();
+        const parsed = MentoringSessionSchema.safeParse(body);
+
+        if (!parsed.success) {
+            return NextResponse.json(
+                { success: false, message: formatZodErrorMessage(parsed.error) },
+                { status: 400 }
+            );
+        }
+
         const {
             StudentMentorID,
             DateOfMentoring,
@@ -34,23 +44,15 @@ export async function POST(req: Request) {
             Description,
             NextMentoringDate,
             IntakeID,
-        } = body;
-
-
-        if (!StudentMentorID || !DateOfMentoring || !AttendanceStatus) {
-            return NextResponse.json(
-                { success: false, message: "Missing required fields" },
-                { status: 400 }
-            );
-        }
+        } = parsed.data;
 
 
         const mentor = await prisma.mentor.findFirst({
-            where: { UserID: user.UserID },
+            where: { UserID: user.UserID, CollegeID: user.CollegeID },
         });
 
         const assignment = await prisma.studentmentor.findUnique({
-            where: { StudentMentorID: Number(StudentMentorID) },
+            where: { StudentMentorID },
             include: {
                 student: {
                     select: {
@@ -75,7 +77,7 @@ export async function POST(req: Request) {
             },
         });
 
-        if (!assignment || assignment.MentorID !== mentor?.MentorID) {
+        if (!mentor || !assignment || assignment.MentorID !== mentor.MentorID || assignment.CollegeID !== user.CollegeID) {
             return NextResponse.json(
                 { success: false, message: "Unauthorized access to student assignment" },
                 { status: 403 }
@@ -84,21 +86,21 @@ export async function POST(req: Request) {
 
         const session = await prisma.studentmentoring.create({
             data: {
-                StudentMentorID: Number(StudentMentorID),
+                StudentMentorID,
                 DateOfMentoring: new Date(DateOfMentoring),
                 ScheduledMeetingDate: ScheduledMeetingDate ? new Date(ScheduledMeetingDate) : null,
-                IssuesDiscussed,
-                MentoringMeetingAgenda,
+                IssuesDiscussed: IssuesDiscussed ?? null,
+                MentoringMeetingAgenda: MentoringMeetingAgenda ?? null,
                 AttendanceStatus: AttendanceStatus as studentmentoring_AttendanceStatus,
-                AbsentRemarks,
+                AbsentRemarks: AbsentRemarks ?? null,
                 IsParentPresent: !!IsParentPresent,
-                ParentName,
-                ParentMobileNo,
-                ParentsOpinion,
+                ParentName: ParentName ?? null,
+                ParentMobileNo: ParentMobileNo ?? null,
+                ParentsOpinion: ParentsOpinion ?? null,
                 LearnerType: LearnerType as studentmentoring_LearnerType,
-                StaffOpinion,
+                StaffOpinion: StaffOpinion ?? null,
                 StressLevel: StressLevel as studentmentoring_StressLevel,
-                Description,
+                Description: Description ?? null,
                 NextMentoringDate: NextMentoringDate ? new Date(NextMentoringDate) : null,
             },
         });

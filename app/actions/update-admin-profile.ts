@@ -1,14 +1,9 @@
 'use server'
 
-import { z } from 'zod';
 import { prisma } from '@/app/lib/prisma';
 import { getSessionUser } from '@/app/lib/auth';
 import { revalidatePath } from 'next/cache';
-
-const UpdateProfileSchema = z.object({
-    name: z.string().min(1, 'Name is required'),
-    email: z.string().email('Invalid email address'),
-});
+import { AdminProfileSchema } from '@/app/lib/validation';
 
 export type State = {
     errors?: {
@@ -21,7 +16,7 @@ export type State = {
 };
 
 export async function updateAdminProfile(prevState: State, formData: FormData) {
-    const validatedFields = UpdateProfileSchema.safeParse({
+    const validatedFields = AdminProfileSchema.safeParse({
         name: formData.get('name'),
         email: formData.get('email'),
     });
@@ -29,7 +24,7 @@ export async function updateAdminProfile(prevState: State, formData: FormData) {
     if (!validatedFields.success) {
         return {
             errors: validatedFields.error.flatten().fieldErrors,
-            message: 'Missing Fields. Failed to Update Profile.',
+            message: 'Validation failed. Please check the highlighted fields.',
             success: false
         };
     }
@@ -37,7 +32,7 @@ export async function updateAdminProfile(prevState: State, formData: FormData) {
     const { name, email } = validatedFields.data;
     const user = await getSessionUser();
 
-    if (!user) {
+    if (!user || user.Role !== 'ADMIN') {
         return {
             message: 'Unauthorized.',
             success: false

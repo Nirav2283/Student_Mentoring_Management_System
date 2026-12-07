@@ -6,6 +6,11 @@ import { Loader2, CheckCircle2, AlertCircle, Smile, Meh, Frown, BadgeInfo, Clipb
 import { Badge } from '@/app/components/ui/badge';
 import { toast } from 'sonner';
 import { trackedFetch } from "@/app/lib/trackedFetch";
+import {
+  DESCRIPTION_MAX_LENGTH,
+  MentoringSessionSchema,
+  getZodFieldErrors,
+} from "@/app/lib/validation";
 
 interface Student {
   StudentID: number;
@@ -62,6 +67,7 @@ const SessionRecordForm = () => {
   const [loadedIntake, setLoadedIntake] = useState<PreMentoringIntake | null>(null);
   const [intakeChecked, setIntakeChecked] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const [formData, setFormData] = useState({
     StudentMentorID: '',
@@ -196,14 +202,24 @@ const SessionRecordForm = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.StudentMentorID) {
-      setMessage({ type: 'error', text: 'Please select a student' });
-      toast.warning('Please select a student');
+    setMessage(null);
+    setFieldErrors({});
+
+    const parsed = MentoringSessionSchema.safeParse({
+      ...formData,
+      IntakeID: loadedIntake?.IntakeID ?? null,
+    });
+
+    if (!parsed.success) {
+      const errs = getZodFieldErrors(parsed.error);
+      setFieldErrors(errs);
+      const firstErr = Object.values(errs)[0] || 'Please fix the highlighted fields';
+      setMessage({ type: 'error', text: firstErr });
+      toast.warning(firstErr);
       return;
     }
 
     setLoading(true);
-    setMessage(null);
 
     try {
       const res = await trackedFetch('/api/mentor/sessions', {
@@ -211,10 +227,7 @@ const SessionRecordForm = () => {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          ...formData,
-          IntakeID: loadedIntake?.IntakeID ?? null,
-        }),
+        body: JSON.stringify(parsed.data),
       });
 
       const data = await res.json();
@@ -264,7 +277,7 @@ const SessionRecordForm = () => {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-8 pb-12">
+        <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-8 pb-12">
 
           {/* 1. Student Identification */}
           <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
@@ -281,8 +294,7 @@ const SessionRecordForm = () => {
                     name="StudentMentorID"
                     value={formData.StudentMentorID}
                     onChange={handleChange}
-                    required
-                    className="w-full bg-muted border-none rounded-lg py-3 pl-11 pr-10 focus:ring-2 focus:ring-primary/20 appearance-none cursor-pointer text-sm font-medium"
+                    className={`w-full bg-muted rounded-lg py-3 pl-11 pr-10 focus:ring-2 focus:ring-primary/20 appearance-none cursor-pointer text-sm font-medium ${fieldErrors.StudentMentorID ? 'border border-red-500' : 'border-none'}`}
                   >
                     <option value="">{fetchingStudents ? 'Loading students...' : 'Select a mentee...'}</option>
                     {students.map(student => (
@@ -293,6 +305,7 @@ const SessionRecordForm = () => {
                   </select>
                   <ChevronDown className="absolute right-3 w-5 h-5 text-muted-foreground pointer-events-none" />
                 </div>
+                {fieldErrors.StudentMentorID && <p className="text-xs font-medium text-red-600">{fieldErrors.StudentMentorID}</p>}
               </div>
 
               <div className="flex flex-col gap-2">
@@ -317,11 +330,11 @@ const SessionRecordForm = () => {
                     name="DateOfMentoring"
                     value={formData.DateOfMentoring}
                     onChange={handleChange}
-                    required
-                    className="w-full bg-muted border-none rounded-lg py-3 pl-11 pr-4 focus:ring-2 focus:ring-primary/20 cursor-pointer text-sm font-medium"
+                    className={`w-full bg-muted rounded-lg py-3 pl-11 pr-4 focus:ring-2 focus:ring-primary/20 cursor-pointer text-sm font-medium ${fieldErrors.DateOfMentoring ? 'border border-red-500' : 'border-none'}`}
                     type="date"
                   />
                 </div>
+                {fieldErrors.DateOfMentoring && <p className="text-xs font-medium text-red-600">{fieldErrors.DateOfMentoring}</p>}
               </div>
             </div>
           </div>
@@ -436,26 +449,36 @@ const SessionRecordForm = () => {
             </div>
             <div className="p-6 flex flex-col gap-6">
               <div className="flex flex-col gap-2">
-                <label className="text-sm font-bold">Session Agenda</label>
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-bold">Session Agenda</label>
+                  <span className="text-[11px] text-muted-foreground">{formData.MentoringMeetingAgenda.length} / 500</span>
+                </div>
                 <input
                   name="MentoringMeetingAgenda"
                   value={formData.MentoringMeetingAgenda}
                   onChange={handleChange}
-                  className="w-full bg-muted border-none rounded-lg py-3 px-4 focus:ring-2 focus:ring-primary/20 text-sm font-medium"
+                  maxLength={500}
+                  className={`w-full bg-muted rounded-lg py-3 px-4 focus:ring-2 focus:ring-primary/20 text-sm font-medium ${fieldErrors.MentoringMeetingAgenda ? 'border border-red-500' : 'border-none'}`}
                   placeholder="E.g., Academic progress review and internship planning"
                   type="text"
                 />
+                {fieldErrors.MentoringMeetingAgenda && <p className="text-xs font-medium text-red-600">{fieldErrors.MentoringMeetingAgenda}</p>}
               </div>
               <div className="flex flex-col gap-2">
-                <label className="text-sm font-bold">Issues Discussed & Key Outcomes</label>
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-bold">Issues Discussed & Key Outcomes</label>
+                  <span className="text-[11px] text-muted-foreground">{formData.IssuesDiscussed.length} / {DESCRIPTION_MAX_LENGTH}</span>
+                </div>
                 <textarea
                   name="IssuesDiscussed"
                   value={formData.IssuesDiscussed}
                   onChange={handleChange}
-                  className="w-full bg-muted border-none rounded-lg py-3 px-4 focus:ring-2 focus:ring-primary/20 resize-none text-sm font-medium"
+                  maxLength={DESCRIPTION_MAX_LENGTH}
+                  className={`w-full bg-muted rounded-lg py-3 px-4 focus:ring-2 focus:ring-primary/20 resize-none text-sm font-medium ${fieldErrors.IssuesDiscussed ? 'border border-red-500' : 'border-none'}`}
                   placeholder="Provide a detailed summary of the conversation..."
                   rows={4}
                 ></textarea>
+                {fieldErrors.IssuesDiscussed && <p className="text-xs font-medium text-red-600">{fieldErrors.IssuesDiscussed}</p>}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
                 <div className="flex flex-col gap-2">
@@ -480,16 +503,20 @@ const SessionRecordForm = () => {
 
                 {formData.AttendanceStatus === 'ABSENT' && (
                   <div className="flex flex-col gap-2">
-                    <label className="text-sm font-bold text-red-600">Absent Remarks</label>
+                    <div className="flex items-center justify-between">
+                      <label className="text-sm font-bold text-red-600">Absent Remarks</label>
+                      <span className="text-[11px] text-muted-foreground">{formData.AbsentRemarks.length} / {DESCRIPTION_MAX_LENGTH}</span>
+                    </div>
                     <textarea
                       name="AbsentRemarks"
                       value={formData.AbsentRemarks}
                       onChange={handleChange}
-                      required={formData.AttendanceStatus === 'ABSENT'}
-                      className="w-full bg-red-50/50 border border-red-100 rounded-lg py-3 px-4 focus:ring-2 focus:ring-red-200 resize-none text-sm font-medium"
+                      maxLength={DESCRIPTION_MAX_LENGTH}
+                      className={`w-full bg-red-50/50 border rounded-lg py-3 px-4 focus:ring-2 focus:ring-red-200 resize-none text-sm font-medium ${fieldErrors.AbsentRemarks ? 'border-red-500' : 'border-red-100'}`}
                       placeholder="Reason for absence..."
                       rows={2}
                     ></textarea>
+                    {fieldErrors.AbsentRemarks && <p className="text-xs font-medium text-red-600">{fieldErrors.AbsentRemarks}</p>}
                   </div>
                 )}
 
@@ -503,7 +530,6 @@ const SessionRecordForm = () => {
                       className="w-full bg-muted border-none rounded-lg py-3 px-4 focus:ring-2 focus:ring-primary/20 cursor-pointer text-sm font-medium appearance-none"
                     >
                       <option value="AVERAGE">Average</option>
-                      <option value="SLOW">Slow</option>
                       <option value="FAST">Fast</option>
                       <option value="ADVANCED">Advanced</option>
                     </select>
@@ -544,33 +570,42 @@ const SessionRecordForm = () => {
                       name="ParentName"
                       value={formData.ParentName}
                       onChange={handleChange}
-                      className="w-full bg-muted border-none rounded-lg py-3 px-4 focus:ring-2 focus:ring-indigo-500/20 text-sm font-medium"
+                      maxLength={100}
+                      className={`w-full bg-muted rounded-lg py-3 px-4 focus:ring-2 focus:ring-indigo-500/20 text-sm font-medium ${fieldErrors.ParentName ? 'border border-red-500' : 'border-none'}`}
                       placeholder="Enter parent's name..."
                       type="text"
                     />
+                    {fieldErrors.ParentName && <p className="text-xs font-medium text-red-600">{fieldErrors.ParentName}</p>}
                   </div>
                   <div className="flex flex-col gap-2">
-                    <label className="text-sm font-bold">Parent Mobile Number</label>
+                    <label className="text-sm font-bold">Parent Mobile Number (10 digits)</label>
                     <input
                       name="ParentMobileNo"
                       value={formData.ParentMobileNo}
                       onChange={handleChange}
-                      className="w-full bg-muted border-none rounded-lg py-3 px-4 focus:ring-2 focus:ring-indigo-500/20 text-sm font-medium"
-                      placeholder="Enter mobile number..."
+                      inputMode="numeric"
+                      className={`w-full bg-muted rounded-lg py-3 px-4 focus:ring-2 focus:ring-indigo-500/20 text-sm font-medium ${fieldErrors.ParentMobileNo ? 'border border-red-500' : 'border-none'}`}
+                      placeholder="e.g. 9876543210"
                       type="tel"
                     />
+                    {fieldErrors.ParentMobileNo && <p className="text-xs font-medium text-red-600">{fieldErrors.ParentMobileNo}</p>}
                   </div>
                 </div>
                 <div className="flex flex-col gap-2">
-                  <label className="text-sm font-bold">Parent's Opinion / Feedback</label>
+                  <div className="flex items-center justify-between">
+                    <label className="text-sm font-bold">Parent&apos;s Opinion / Feedback</label>
+                    <span className="text-[11px] text-muted-foreground">{formData.ParentsOpinion.length} / {DESCRIPTION_MAX_LENGTH}</span>
+                  </div>
                   <textarea
                     name="ParentsOpinion"
                     value={formData.ParentsOpinion}
                     onChange={handleChange}
-                    className="w-full bg-muted border-none rounded-lg py-3 px-4 focus:ring-2 focus:ring-indigo-500/20 resize-none text-sm font-medium"
+                    maxLength={DESCRIPTION_MAX_LENGTH}
+                    className={`w-full bg-muted rounded-lg py-3 px-4 focus:ring-2 focus:ring-indigo-500/20 resize-none text-sm font-medium ${fieldErrors.ParentsOpinion ? 'border border-red-500' : 'border-none'}`}
                     placeholder="Capture parent's perspective or concerns..."
                     rows={3}
                   ></textarea>
+                  {fieldErrors.ParentsOpinion && <p className="text-xs font-medium text-red-600">{fieldErrors.ParentsOpinion}</p>}
                 </div>
               </div>
             )}
@@ -589,27 +624,36 @@ const SessionRecordForm = () => {
             </div>
             <div className="p-6 flex flex-col gap-6">
               <div className="flex flex-col gap-2">
-                <label className="text-sm font-bold">Mentor Feedback on Progress (Description)</label>
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-bold">Mentor Feedback on Progress (Description)</label>
+                  <span className="text-[11px] text-muted-foreground">{formData.Description.length} / {DESCRIPTION_MAX_LENGTH}</span>
+                </div>
                 <textarea
                   name="Description"
                   value={formData.Description}
                   onChange={handleChange}
-                  className="w-full bg-muted border-none rounded-lg py-3 px-4 focus:ring-2 focus:ring-primary/20 resize-none text-sm font-medium"
+                  maxLength={DESCRIPTION_MAX_LENGTH}
+                  className={`w-full bg-muted rounded-lg py-3 px-4 focus:ring-2 focus:ring-primary/20 resize-none text-sm font-medium ${fieldErrors.Description ? 'border border-red-500' : 'border-none'}`}
                   placeholder="Assess achievements since last session..."
                   rows={3}
                 ></textarea>
+                {fieldErrors.Description && <p className="text-xs font-medium text-red-600">{fieldErrors.Description}</p>}
               </div>
               <div className="flex flex-col gap-2">
-                <label className="text-sm font-bold text-primary flex items-center gap-2">
-                  <UserCheck className="w-5 h-5" />
-                  Staff Opinion (Internal Remarks)
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-bold text-primary flex items-center gap-2">
+                    <UserCheck className="w-5 h-5" />
+                    Staff Opinion (Internal Remarks)
+                  </label>
+                  <span className="text-[11px] text-muted-foreground">{formData.StaffOpinion.length} / {DESCRIPTION_MAX_LENGTH}</span>
+                </div>
                 <div className="relative">
                   <textarea
                     name="StaffOpinion"
                     value={formData.StaffOpinion}
                     onChange={handleChange}
-                    className="w-full bg-primary/5 border-2 border-primary/10 rounded-xl py-3 px-4 focus:ring-2 focus:ring-primary/20 focus:border-primary/30 outline-none transition-all resize-none text-sm font-medium"
+                    maxLength={DESCRIPTION_MAX_LENGTH}
+                    className={`w-full bg-primary/5 border-2 rounded-xl py-3 px-4 focus:ring-2 focus:ring-primary/20 focus:border-primary/30 outline-none transition-all resize-none text-sm font-medium ${fieldErrors.StaffOpinion ? 'border-red-500' : 'border-primary/10'}`}
                     placeholder="Restricted verdict for department review..."
                     rows={4}
                   ></textarea>
@@ -617,6 +661,7 @@ const SessionRecordForm = () => {
                     <MessageSquare className="w-12 h-12" />
                   </div>
                 </div>
+                {fieldErrors.StaffOpinion && <p className="text-xs font-medium text-red-600">{fieldErrors.StaffOpinion}</p>}
                 <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest mt-1 italic">Internal staff field - confidential.</p>
               </div>
             </div>
@@ -675,10 +720,11 @@ const SessionRecordForm = () => {
                   name="NextMentoringDate"
                   value={formData.NextMentoringDate}
                   onChange={handleChange}
-                  className="w-full bg-muted border-none rounded-lg py-3 pl-11 focus:ring-2 focus:ring-primary/20 cursor-pointer text-sm font-medium"
+                  className={`w-full bg-muted rounded-lg py-3 pl-11 focus:ring-2 focus:ring-primary/20 cursor-pointer text-sm font-medium ${fieldErrors.NextMentoringDate ? 'border border-red-500' : 'border-none'}`}
                   type="date"
                 />
               </div>
+              {fieldErrors.NextMentoringDate && <p className="text-xs font-medium text-red-600">{fieldErrors.NextMentoringDate}</p>}
             </div>
             {/* <div className="p-4 bg-primary/5 rounded-xl flex gap-4 w-full md:w-1/2">
               <Info className="w-6 h-6 text-primary" />

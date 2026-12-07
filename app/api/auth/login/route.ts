@@ -3,14 +3,21 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcrypt";
 import { cookies } from "next/headers";
 import crypto from "crypto";
+import { LoginSchema, formatZodErrorMessage } from "@/app/lib/validation";
 
 export async function POST(req: Request) {
   try {
-    const { Email, Password } = await req.json();
+    const body = await req.json();
+    const parsed = LoginSchema.safeParse(body);
 
-    if (!Email || !Password) {
-      return NextResponse.json({ error: "Missing fields" }, { status: 400 });
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: formatZodErrorMessage(parsed.error) },
+        { status: 400 }
+      );
     }
+
+    const { Email, Password } = parsed.data;
 
     const user = await prisma.users.findFirst({
       where: {

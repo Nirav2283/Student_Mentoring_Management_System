@@ -11,7 +11,7 @@ import { Button } from "@/app/components/ui/button";
 import { Badge } from "@/app/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/app/components/ui/table";
-import { UserPlus, Eye, Pencil, User } from "lucide-react";
+import { UserPlus, Eye, Pencil, User, GraduationCap } from "lucide-react";
 
 async function deleteStudent(formData: FormData) {
   "use server";
@@ -74,12 +74,20 @@ export default async function StudentListPage(props: {
           <div className="flex flex-col sm:flex-row gap-3 flex-1">
             <Search placeholder="Search by name, email, or ID..." />
           </div>
-          <Link href="/admin/students/add">
-            <Button className="gap-2">
-              <UserPlus className="size-4" />
-              Add Student
-            </Button>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/admin/students/promote">
+              <Button variant="outline" className="gap-2">
+                <GraduationCap className="size-4" />
+                Batch Promotion
+              </Button>
+            </Link>
+            <Link href="/admin/students/add">
+              <Button className="gap-2">
+                <UserPlus className="size-4" />
+                Add Student
+              </Button>
+            </Link>
+          </div>
         </CardContent>
       </Card>
 
@@ -111,6 +119,9 @@ export default async function StudentListPage(props: {
                 </TableCell>
                 <TableCell>
                   <div className="text-sm text-foreground font-medium">{student.Department}</div>
+                  {student.CurrentSem ? (
+                    <div className="text-xs text-muted-foreground">Sem {student.CurrentSem}</div>
+                  ) : null}
                 </TableCell>
                 <TableCell>
                   <div className="flex items-center gap-2 text-sm text-foreground">

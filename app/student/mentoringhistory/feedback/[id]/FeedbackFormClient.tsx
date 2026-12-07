@@ -8,6 +8,11 @@ import { Button } from '@/app/components/ui/button';
 import { Textarea } from '@/app/components/ui/textarea';
 import { toast } from 'sonner';
 import { trackedFetch } from "@/app/lib/trackedFetch";
+import {
+  DESCRIPTION_MAX_LENGTH,
+  StudentFeedbackSchema,
+  formatZodErrorMessage,
+} from "@/app/lib/validation";
 
 export default function FeedbackFormClient({ sessionId }: { sessionId: number }) {
   const [rating, setRating] = useState(4);
@@ -26,18 +31,28 @@ export default function FeedbackFormClient({ sessionId }: { sessionId: number })
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
     setError(null);
+
+    const parsed = StudentFeedbackSchema.safeParse({ sessionId, rating, comments });
+    if (!parsed.success) {
+      const msg = formatZodErrorMessage(parsed.error);
+      setError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    setIsSubmitting(true);
 
     try {
       const response = await trackedFetch('/api/student/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId, rating, comments }),
+        body: JSON.stringify(parsed.data),
       });
 
+      const data = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new Error('Failed to submit feedback');
+        throw new Error(data?.message || 'Failed to submit feedback');
       }
 
       toast.success('Feedback submitted successfully!');
@@ -56,7 +71,7 @@ export default function FeedbackFormClient({ sessionId }: { sessionId: number })
   return (
     <Card>
       <CardContent className="p-8">
-        <form onSubmit={handleSubmit} className="space-y-10">
+        <form noValidate onSubmit={handleSubmit} className="space-y-10">
           {/* Rating */}
           <section className="space-y-6">
             <div className="space-y-1">
@@ -91,16 +106,21 @@ export default function FeedbackFormClient({ sessionId }: { sessionId: number })
 
           {/* Text Area */}
           <section className="space-y-4">
-            <div className="space-y-1">
-              <label className="text-foreground text-lg font-black tracking-tight">Comments & Suggestions</label>
-              <p className="text-sm text-muted-foreground font-medium">Share your thoughts on what went well or what could be improved.</p>
+            <div className="flex items-end justify-between gap-4">
+              <div className="space-y-1">
+                <label className="text-foreground text-lg font-black tracking-tight">Comments & Suggestions</label>
+                <p className="text-sm text-muted-foreground font-medium">Share your thoughts on what went well or what could be improved.</p>
+              </div>
+              <span className="text-xs text-muted-foreground font-medium shrink-0">
+                {comments.length} / {DESCRIPTION_MAX_LENGTH}
+              </span>
             </div>
             <Textarea
               placeholder="The methodology discussion was very clear, though I would like more time on Chapter 3 next time..."
               rows={5}
+              maxLength={DESCRIPTION_MAX_LENGTH}
               value={comments}
               onChange={(e) => setComments(e.target.value)}
-              required
             />
           </section>
 

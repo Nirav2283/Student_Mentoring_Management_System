@@ -1,50 +1,74 @@
-"use client"
+"use client";
 import AddStudentMentor from "@/app/ui/AddStudentMentor";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
+import {
+  DEPARTMENT_OPTIONS,
+  DESCRIPTION_MAX_LENGTH,
+  StudentFormSchema,
+  getZodFieldErrors,
+} from "@/app/lib/validation";
+
+const STUDENT_FIELD_MAP: Record<string, string> = {
+  StudentName: "student-name",
+  EnrollmentNo: "enrollment",
+  Department: "department",
+  CurrentSem: "year",
+  EmailAddress: "email",
+  MobileNo: "phone",
+  Description: "notes",
+};
 
 export default function AddStudentPage() {
   const router = useRouter();
-  const [errors, setErrors] = useState<string[]>([]);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
 
   const studentSections = [
     {
       sectionTitle: "Academic Profile",
       fields: [
-        { id: "student-name", label: "Full Name", icon: "person", placeholder: "e.g. John Doe" },
-        { id: "enrollment", label: "Enrollment Number", icon: "id_card", placeholder: "e.g. BT2024001" },
-        { id: "department", label: "Department", icon: "account_tree", placeholder: "e.g. Computer Science" },
-        { id: "year", label: "Current Year/Sem", icon: "event_note", placeholder: "e.g. 3rd Year / 5th Sem" },
-      ]
+        { id: "student-name", label: "Full Name", icon: "person", placeholder: "e.g. John Doe", maxLength: 100 },
+        { id: "enrollment", label: "Enrollment Number", icon: "id_card", placeholder: "e.g. BT2024001", maxLength: 50 },
+        { id: "department", label: "Department", icon: "account_tree", placeholder: "Select department...", options: [...DEPARTMENT_OPTIONS] },
+        { id: "year", label: "Current Semester (1-12)", icon: "event_note", placeholder: "e.g. 5", type: "number", min: 1, max: 12 },
+      ],
     },
     {
       sectionTitle: "Communication",
       fields: [
-        { id: "email", label: "Student Email", icon: "mail", placeholder: "john.doe@college.edu", type: "email" },
-        { id: "phone", label: "Mobile Number", icon: "call", placeholder: "+91 00000 00000", type: "tel" },
-        { id: "notes", label: "Additional Notes", icon: "description", placeholder: "Description(optional)...", isTextArea: true },
-      ]
+        { id: "email", label: "Student Email", icon: "mail", placeholder: "john.doe@college.edu", type: "email", maxLength: 255 },
+        { id: "phone", label: "Mobile Number (10 digits)", icon: "call", placeholder: "e.g. 9876543210", type: "tel", inputMode: "numeric" as const },
+        { id: "notes", label: "Additional Notes", icon: "description", placeholder: "Description (optional, max 4000 characters)...", isTextArea: true, maxLength: DESCRIPTION_MAX_LENGTH, showCharCount: true },
+      ],
     },
   ];
 
   const handleSubmit = async (formData: any) => {
     setLoading(true);
-    setErrors([]);
-    const newErrors: string[] = [];
-    studentSections.forEach(section => {
-      section.fields.forEach(field => {
-        const value = formData[field.id];
-        if (field.id !== "notes" && (!value || String(value).trim() === "")) {
-          newErrors.push(field.id);
-        }
-      });
-    });
+    setFieldErrors({});
 
-    if (newErrors.length > 0) {
-      setErrors(newErrors);
+    const payload = {
+      StudentName: String(formData["student-name"] ?? ""),
+      EnrollmentNo: String(formData["enrollment"] ?? ""),
+      Department: String(formData["department"] ?? ""),
+      CurrentSem: formData["year"],
+      EmailAddress: String(formData["email"] ?? ""),
+      MobileNo: String(formData["phone"] ?? ""),
+      Description: String(formData["notes"] ?? ""),
+    };
+
+    const parsed = StudentFormSchema.safeParse(payload);
+    if (!parsed.success) {
+      const zodErrors = getZodFieldErrors(parsed.error);
+      const mapped: Record<string, string> = {};
+      for (const [k, msg] of Object.entries(zodErrors)) {
+        mapped[STUDENT_FIELD_MAP[k] ?? k] = msg;
+      }
+      setFieldErrors(mapped);
+      toast.error(Object.values(mapped)[0] || "Please fix the highlighted errors.");
       setLoading(false);
       return;
     }
@@ -53,15 +77,7 @@ export default function AddStudentPage() {
       const res = await trackedFetch("/api/students", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          StudentName: formData["student-name"],
-          EnrollmentNo: formData["enrollment"],
-          Department: formData["department"],
-          CurrentSem: parseInt(formData["year"]),
-          EmailAddress: formData["email"],
-          MobileNo: formData["phone"],
-          Description: formData["notes"],
-        }),
+        body: JSON.stringify(parsed.data),
       });
 
       const data = await res.json();
@@ -69,7 +85,7 @@ export default function AddStudentPage() {
       if (data.success) {
         toast.success("Student added successfully!");
         router.refresh();
-        router.push('/admin/students');
+        router.push("/admin/students");
       } else {
         toast.error(data.message || "Failed to add student.");
         setLoading(false);
@@ -86,15 +102,15 @@ export default function AddStudentPage() {
       title="Add New Student"
       subtitle="Please fill in the personal and academic details below."
       breadcrumbLabel="Student Directory"
-      breadcrumbHref="/students"
+      breadcrumbHref="/admin/students"
       sidebarIcon="person_add"
       sidebarTitle="Onboard Student"
       sidebarDesc="Add a new student to your database to begin their journey."
       sections={studentSections}
       submitLabel="Confirm Registration"
       onSubmit={handleSubmit}
-      errors={errors}
-      isLoading={loading} 
+      fieldErrors={fieldErrors}
+      isLoading={loading}
     />
   );
 }

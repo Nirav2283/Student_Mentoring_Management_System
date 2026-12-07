@@ -2,8 +2,19 @@ import { prisma } from "@/app/lib/prisma";
 import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { sendResetEmail } from "@/app/lib/forgotpassmail";
+import { ForgotPasswordSchema, formatZodErrorMessage } from "@/app/lib/validation";
+
 export async function POST(req: Request) {
-  const { email } = await req.json();
+  const body = await req.json().catch(() => null);
+  const parsed = ForgotPasswordSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: formatZodErrorMessage(parsed.error) },
+      { status: 400 },
+    );
+  }
+
+  const { email } = parsed.data;
 
   const user = await prisma.users.findUnique({
     where: {

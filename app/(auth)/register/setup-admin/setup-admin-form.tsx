@@ -9,13 +9,17 @@ import { Label } from "@/app/components/ui/label";
 import { Card, CardContent } from "@/app/components/ui/card";
 import { Eye, EyeOff, ArrowLeft } from "lucide-react";
 import { trackedFetch } from "@/app/lib/trackedFetch";
+import { SetupAdminSchema, getZodFieldErrors } from "@/app/lib/validation";
 
 export default function SetupAdminForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const collegeidUrl = searchParams.get("CollegeID");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [agreedTerms, setAgreedTerms] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
     Name: "",
@@ -28,33 +32,55 @@ export default function SetupAdminForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    setLoading(true);
+    setFieldErrors({});
 
-    if (!form.Name || !form.Email || !form.Password || !form.ConfirmPassword) {
-      setError("All fields are required"); setLoading(false); return;
-    }
-    if (form.Password !== form.ConfirmPassword) {
-      setError("Passwords do not match"); setLoading(false); return;
-    }
-    if (!form.CollegeID) {
-      setError("Invalid registration link"); setLoading(false); return;
-    }
-
-    const res = await trackedFetch("/api/auth/setup-admin", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        Name: form.Name,
-        Email: form.Email,
-        Password: form.Password,
-        CollegeID: form.CollegeID,
-      }),
+    const parsed = SetupAdminSchema.safeParse({
+      Name: form.Name,
+      Email: form.Email,
+      Password: form.Password,
+      CollegeID: form.CollegeID,
     });
 
-    const data = await res.json();
-    if (!res.ok) { setError(data.error || "Account Creation failed"); setLoading(false); return; }
+    if (!parsed.success) {
+      const errs = getZodFieldErrors(parsed.error);
+      if (errs.CollegeID) {
+        setError("Invalid registration link");
+        delete errs.CollegeID;
+      }
+      setFieldErrors(errs);
+      return;
+    }
 
-    router.push("/success");
+    if (form.Password !== form.ConfirmPassword) {
+      setFieldErrors({ ConfirmPassword: "Passwords do not match" });
+      return;
+    }
+
+    if (!agreedTerms) {
+      setError("Please agree to the Terms and Privacy Policy.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await trackedFetch("/api/auth/setup-admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed.data),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Account Creation failed");
+        setLoading(false);
+        return;
+      }
+
+      router.push("/success");
+    } catch {
+      setError("Something went wrong. Please try again.");
+      setLoading(false);
+    }
   };
 
   return (
@@ -80,17 +106,18 @@ export default function SetupAdminForm() {
       <div className="mt-10 sm:mx-auto sm:w-full sm:max-w-[540px]">
         <Card>
           <CardContent className="p-6 sm:p-10">
-            <form className="space-y-6" onSubmit={handleSubmit}>
+            <form noValidate className="space-y-6" onSubmit={handleSubmit}>
               <div className="space-y-2">
                 <Label htmlFor="name">Full Name</Label>
                 <Input
                   id="name"
-                  className="h-12"
+                  maxLength={100}
+                  className={`h-12 ${fieldErrors.Name ? "border-destructive" : ""}`}
                   placeholder="Dr. John Doe"
-                  required
                   value={form.Name}
                   onChange={(e) => setForm({ ...form, Name: e.target.value })}
                 />
+                {fieldErrors.Name && <p className="text-xs text-destructive font-medium">{fieldErrors.Name}</p>}
               </div>
 
               <div className="space-y-2">
@@ -98,12 +125,13 @@ export default function SetupAdminForm() {
                 <Input
                   id="email"
                   type="email"
-                  className="h-12"
+                  maxLength={255}
+                  className={`h-12 ${fieldErrors.Email ? "border-destructive" : ""}`}
                   placeholder="admin@college.edu"
-                  required
                   value={form.Email}
                   onChange={(e) => setForm({ ...form, Email: e.target.value })}
                 />
+                {fieldErrors.Email && <p className="text-xs text-destructive font-medium">{fieldErrors.Email}</p>}
               </div>
 
               <div className="space-y-2">
@@ -112,9 +140,9 @@ export default function SetupAdminForm() {
                   <Input
                     id="password"
                     type={showPassword ? "text" : "password"}
-                    className="h-12 pr-12"
-                    placeholder="••••••••"
-                    required
+                    maxLength={128}
+                    className={`h-12 pr-12 ${fieldErrors.Password ? "border-destructive" : ""}`}
+                    placeholder="At least 8 characters with letters & numbers"
                     value={form.Password}
                     onChange={(e) => setForm({ ...form, Password: e.target.value })}
                   />
@@ -123,23 +151,32 @@ export default function SetupAdminForm() {
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
+                {fieldErrors.Password && <p className="text-xs text-destructive font-medium">{fieldErrors.Password}</p>}
               </div>
 
               <div className="space-y-2">
                 <Label htmlFor="confirm-password">Confirm Password</Label>
-                <Input
-                  id="confirm-password"
-                  type="text"
-                  className="h-12"
-                  placeholder="••••••••"
-                  required
-                  value={form.ConfirmPassword}
-                  onChange={(e) => setForm({ ...form, ConfirmPassword: e.target.value })}
-                />
+                <div className="relative">
+                  <Input
+                    id="confirm-password"
+                    type={showConfirmPassword ? "text" : "password"}
+                    maxLength={128}
+                    className={`h-12 pr-12 ${fieldErrors.ConfirmPassword ? "border-destructive" : ""}`}
+                    placeholder="••••••••"
+                    value={form.ConfirmPassword}
+                    onChange={(e) => setForm({ ...form, ConfirmPassword: e.target.value })}
+                  />
+                  <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    className="absolute right-3 top-3.5 text-muted-foreground hover:text-foreground">
+                    {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+                {fieldErrors.ConfirmPassword && <p className="text-xs text-destructive font-medium">{fieldErrors.ConfirmPassword}</p>}
               </div>
 
               <div className="flex items-start">
-                <input type="checkbox" className="h-4 w-4 rounded border-input mt-1" required />
+                <input type="checkbox" className="h-4 w-4 rounded border-input mt-1"
+                  checked={agreedTerms} onChange={(e) => setAgreedTerms(e.target.checked)} />
                 <label className="ml-3 text-sm text-muted-foreground">
                   I agree to the{" "}
                   <span className="font-semibold text-foreground">Terms</span>{" "}

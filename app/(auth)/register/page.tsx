@@ -11,6 +11,7 @@ import { Card, CardContent } from "@/app/components/ui/card";
 import { Separator } from "@/app/components/ui/separator";
 import { ArrowRight, CheckCircle, Building2, Users } from "lucide-react";
 import { trackedFetch } from "@/app/lib/trackedFetch";
+import { CollegeRegisterSchema, getZodFieldErrors } from "@/app/lib/validation";
 
 const SidebarFeature = ({ title, desc }: { title: string; desc: string }) => (
   <div className="flex items-start gap-3">
@@ -32,27 +33,46 @@ export default function CollegeRegistration() {
     Phone: "",
   });
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [agreedTerms, setAgreedTerms] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    setLoading(true);
+    setFieldErrors({});
 
-    if (!form.CollegeName || !form.CollegeCode || !form.Email) {
-      setError("All fields are required"); setLoading(false); return;
+    const parsed = CollegeRegisterSchema.safeParse(form);
+    if (!parsed.success) {
+      setFieldErrors(getZodFieldErrors(parsed.error));
+      return;
     }
 
-    const res = await trackedFetch("/api/auth/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
-    });
+    if (!agreedTerms) {
+      setError("Please agree to the Terms of Service and Privacy Policy.");
+      return;
+    }
 
-    const data = await res.json();
-    if (!res.ok) { setError(data.error || "Registration failed"); setLoading(false); return; }
+    setLoading(true);
+    try {
+      const res = await trackedFetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed.data),
+      });
 
-    router.push(`/register/setup-admin?CollegeID=${data.college.CollegeID}`);
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Registration failed");
+        setLoading(false);
+        return;
+      }
+
+      router.push(`/register/setup-admin?CollegeID=${data.college.CollegeID}`);
+    } catch {
+      setError("Something went wrong. Please try again.");
+      setLoading(false);
+    }
   };
 
   return (
@@ -125,7 +145,7 @@ export default function CollegeRegistration() {
                 </p>
               </div>
 
-              <form className="space-y-6" onSubmit={handleSubmit}>
+              <form noValidate className="space-y-6" onSubmit={handleSubmit}>
                 {/* Institution Details */}
                 <div className="space-y-4">
                   <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-2">
@@ -135,13 +155,17 @@ export default function CollegeRegistration() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label htmlFor="college-name">College Name</Label>
-                      <Input id="college-name" placeholder="e.g. Springfield University" className="h-11"
+                      <Input id="college-name" placeholder="e.g. Springfield University" maxLength={150}
+                        className={`h-11 ${fieldErrors.CollegeName ? "border-destructive" : ""}`}
                         value={form.CollegeName} onChange={(e) => setForm({ ...form, CollegeName: e.target.value })} />
+                      {fieldErrors.CollegeName && <p className="text-xs text-destructive font-medium">{fieldErrors.CollegeName}</p>}
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="college-code">Institution Code</Label>
-                      <Input id="college-code" placeholder="e.g. SU-2024" className="h-11"
+                      <Input id="college-code" placeholder="e.g. SU-2024" maxLength={30}
+                        className={`h-11 ${fieldErrors.CollegeCode ? "border-destructive" : ""}`}
                         value={form.CollegeCode} onChange={(e) => setForm({ ...form, CollegeCode: e.target.value })} />
+                      {fieldErrors.CollegeCode && <p className="text-xs text-destructive font-medium">{fieldErrors.CollegeCode}</p>}
                     </div>
                   </div>
                 </div>
@@ -157,24 +181,34 @@ export default function CollegeRegistration() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label htmlFor="college-email">College Email</Label>
-                      <Input id="college-email" type="email" placeholder="college@college.ac.in" className="h-11"
+                      <Input id="college-email" type="email" placeholder="college@college.ac.in" maxLength={255}
+                        className={`h-11 ${fieldErrors.Email ? "border-destructive" : ""}`}
                         value={form.Email} onChange={(e) => setForm({ ...form, Email: e.target.value })} />
+                      {fieldErrors.Email && <p className="text-xs text-destructive font-medium">{fieldErrors.Email}</p>}
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="phone">Phone Number</Label>
-                      <Input id="phone" type="tel" placeholder="+1 (555) 000-0000" className="h-11"
+                      <Label htmlFor="phone">Phone Number (10 digits)</Label>
+                      <Input id="phone" type="tel" inputMode="numeric" placeholder="e.g. 9876543210"
+                        className={`h-11 ${fieldErrors.Phone ? "border-destructive" : ""}`}
                         value={form.Phone} onChange={(e) => setForm({ ...form, Phone: e.target.value })} />
+                      {fieldErrors.Phone && <p className="text-xs text-destructive font-medium">{fieldErrors.Phone}</p>}
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="address">Campus Address</Label>
-                    <Textarea id="address" rows={3} placeholder="123 University Ave, City, State"
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="address">Campus Address (Optional)</Label>
+                      <span className="text-[11px] text-muted-foreground">{form.Address.length} / 500</span>
+                    </div>
+                    <Textarea id="address" rows={3} maxLength={500} placeholder="123 University Ave, City, State"
+                      className={fieldErrors.Address ? "border-destructive" : ""}
                       value={form.Address} onChange={(e) => setForm({ ...form, Address: e.target.value })} />
+                    {fieldErrors.Address && <p className="text-xs text-destructive font-medium">{fieldErrors.Address}</p>}
                   </div>
                 </div>
 
                 <div className="flex items-start pt-2">
-                  <input className="h-4 w-4 rounded border-input mt-1" id="terms" type="checkbox" required />
+                  <input className="h-4 w-4 rounded border-input mt-1" id="terms" type="checkbox"
+                    checked={agreedTerms} onChange={(e) => setAgreedTerms(e.target.checked)} />
                   <label className="ml-3 text-sm text-muted-foreground" htmlFor="terms">
                     I agree to the{" "}
                     <Link href="#" className="text-foreground font-medium hover:underline">Terms of Service</Link>{" "}

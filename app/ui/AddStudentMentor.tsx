@@ -1,5 +1,5 @@
 "use client";
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
@@ -7,7 +7,7 @@ import { Label } from "@/app/components/ui/label";
 import { Textarea } from "@/app/components/ui/textarea";
 import { Card, CardContent } from "@/app/components/ui/card";
 import { Separator } from "@/app/components/ui/separator";
-import { CheckCircle, Loader2 } from "lucide-react";
+import { CheckCircle, ChevronDown, Loader2 } from "lucide-react";
 
 interface Field {
   id: string;
@@ -16,6 +16,12 @@ interface Field {
   placeholder: string;
   type?: string;
   isTextArea?: boolean;
+  options?: string[];
+  maxLength?: number;
+  min?: number;
+  max?: number;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
+  showCharCount?: boolean;
 }
 
 interface FormSection {
@@ -35,40 +41,126 @@ interface UniversalFormProps {
   submitLabel: string;
   onSubmit: (data: any) => void;
   errors?: string[];
+  fieldErrors?: Record<string, string>;
   isLoading?: boolean;
   initialData?: any;
 }
 
-const InputField = ({ label, id, placeholder, type = "text", isTextArea, isError, defaultValue }: Field & { isError: boolean; defaultValue?: string }) => (
-  <div className="space-y-2">
-    <Label htmlFor={id} className={isError ? "text-destructive" : ""}>
-      {label}
-    </Label>
-    {isTextArea ? (
-      <Textarea
-        id={id}
-        name={id}
-        rows={3}
-        defaultValue={defaultValue}
-        className={isError ? "border-destructive focus-visible:ring-destructive bg-destructive/5" : ""}
-        placeholder={placeholder}
-      />
-    ) : (
-      <Input
-        id={id}
-        name={id}
-        placeholder={placeholder}
-        type={type}
-        defaultValue={defaultValue}
-        className={`h-11 ${isError ? "border-destructive focus-visible:ring-destructive bg-destructive/5" : ""}`}
-      />
-    )}
-  </div>
-);
+const InputField = ({
+  label,
+  id,
+  placeholder,
+  type = "text",
+  isTextArea,
+  options,
+  isError,
+  errorMessage,
+  defaultValue,
+  maxLength,
+  min,
+  max,
+  inputMode,
+  showCharCount,
+}: Field & {
+  isError: boolean;
+  errorMessage?: string;
+  defaultValue?: string;
+}) => {
+  const [editedCount, setEditedCount] = useState<number | null>(null);
+  const charCount = editedCount ?? (defaultValue ?? "").length;
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor={id} className={isError ? "text-destructive" : ""}>
+          {label}
+        </Label>
+        {isTextArea && showCharCount && maxLength && (
+          <span
+            className={`text-[11px] font-medium ${
+              charCount > maxLength ? "text-destructive" : "text-muted-foreground"
+            }`}
+          >
+            {charCount} / {maxLength}
+          </span>
+        )}
+      </div>
+      {isTextArea ? (
+        <Textarea
+          id={id}
+          name={id}
+          rows={3}
+          defaultValue={defaultValue}
+          maxLength={maxLength}
+          onChange={(e) => setEditedCount(e.target.value.length)}
+          className={
+            isError
+              ? "border-destructive focus-visible:ring-destructive bg-destructive/5"
+              : ""
+          }
+          placeholder={placeholder}
+        />
+      ) : options ? (
+        <div className="relative">
+          <select
+            id={id}
+            name={id}
+            defaultValue={defaultValue ?? ""}
+            className={`flex h-11 w-full appearance-none rounded-md border bg-background px-3 pr-9 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+              isError
+                ? "border-destructive focus-visible:ring-destructive bg-destructive/5"
+                : "border-input"
+            }`}
+          >
+            <option value="">{placeholder}</option>
+            {options.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+        </div>
+      ) : (
+        <Input
+          id={id}
+          name={id}
+          placeholder={placeholder}
+          type={type}
+          inputMode={inputMode}
+          min={min}
+          max={max}
+          maxLength={maxLength}
+          defaultValue={defaultValue}
+          className={`h-11 ${
+            isError
+              ? "border-destructive focus-visible:ring-destructive bg-destructive/5"
+              : ""
+          }`}
+        />
+      )}
+      {errorMessage && (
+        <p className="text-xs font-medium text-destructive">{errorMessage}</p>
+      )}
+    </div>
+  );
+};
 
 export default function AddStudentMentor({
-  title, subtitle, breadcrumbLabel, breadcrumbHref, sidebarIcon, sidebarTitle, sidebarDesc,
-  sections, submitLabel, onSubmit, errors = [], isLoading = false, initialData = {},
+  title,
+  subtitle,
+  breadcrumbLabel,
+  breadcrumbHref,
+  sidebarIcon,
+  sidebarTitle,
+  sidebarDesc,
+  sections,
+  submitLabel,
+  onSubmit,
+  errors = [],
+  fieldErrors = {},
+  isLoading = false,
+  initialData = {},
 }: UniversalFormProps) {
   return (
     <div className="bg-background text-foreground font-sans min-h-screen flex flex-col">
@@ -109,6 +201,7 @@ export default function AddStudentMentor({
               </div>
 
               <form
+                noValidate
                 className="space-y-6"
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -126,15 +219,20 @@ export default function AddStudentMentor({
                       {section.sectionTitle}
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {section.fields.map((field) => (
-                        <div key={field.id} className={field.isTextArea ? "md:col-span-2" : ""}>
-                          <InputField
-                            {...field}
-                            isError={errors.includes(field.id)}
-                            defaultValue={initialData[field.id]}
-                          />
-                        </div>
-                      ))}
+                      {section.fields.map((field) => {
+                        const errMsg = fieldErrors[field.id];
+                        const hasErr = Boolean(errMsg) || errors.includes(field.id);
+                        return (
+                          <div key={field.id} className={field.isTextArea ? "md:col-span-2" : ""}>
+                            <InputField
+                              {...field}
+                              isError={hasErr}
+                              errorMessage={errMsg}
+                              defaultValue={initialData[field.id]}
+                            />
+                          </div>
+                        );
+                      })}
                     </div>
                     {idx !== sections.length - 1 && <Separator />}
                   </div>

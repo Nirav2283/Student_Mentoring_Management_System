@@ -4,10 +4,27 @@ import { useState } from "react";
 import AddStudentMentor from "@/app/ui/AddStudentMentor";
 import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
+import {
+  DEPARTMENT_OPTIONS,
+  DESCRIPTION_MAX_LENGTH,
+  MentorFormSchema,
+  getZodFieldErrors,
+} from "@/app/lib/validation";
+
+const MENTOR_FIELD_MAP: Record<string, string> = {
+  MentorName: "mentor-name",
+  Department: "mentor-id",
+  Education: "designation",
+  EmailAddress: "email",
+  MobileNo: "phone",
+  Description: "notes",
+};
+
 export default function AddMentorPage() {
   const router = useRouter();
-  const [errors, setErrors] = useState<string[]>([]);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
+
   const mentorSections = [
     {
       sectionTitle: "Employment Profile",
@@ -17,18 +34,21 @@ export default function AddMentorPage() {
           label: "Full Name",
           icon: "person",
           placeholder: "e.g. Dr. Sarah Smith",
+          maxLength: 100,
         },
         {
           id: "mentor-id",
           label: "Department",
           icon: "badge",
-          placeholder: "e.g. CSE,Mechanical",
+          placeholder: "Select department...",
+          options: [...DEPARTMENT_OPTIONS],
         },
         {
           id: "designation",
           label: "Education",
           icon: "work",
-          placeholder: "e.g. B.tech , M.tech",
+          placeholder: "e.g. B.Tech, M.Tech",
+          maxLength: 200,
         },
       ],
     },
@@ -41,20 +61,24 @@ export default function AddMentorPage() {
           icon: "mail",
           placeholder: "sarah@college.edu",
           type: "email",
+          maxLength: 255,
         },
         {
           id: "phone",
-          label: "Personal Mobile",
+          label: "Personal Mobile (10 digits)",
           icon: "call",
-          placeholder: "+91 00000 00000",
+          placeholder: "e.g. 9876543210",
           type: "tel",
+          inputMode: "numeric" as const,
         },
         {
           id: "notes",
           label: "Additional Notes",
           icon: "description",
-          placeholder: "Description(optional)...",
+          placeholder: "Description (optional, max 4000 characters)...",
           isTextArea: true,
+          maxLength: DESCRIPTION_MAX_LENGTH,
+          showCharCount: true,
         },
       ],
     },
@@ -63,20 +87,26 @@ export default function AddMentorPage() {
   const handleSubmit = async (formData: any) => {
     try {
       setLoading(true);
-      setErrors([]);
+      setFieldErrors({});
 
-      const newErrors: string[] = [];
-      mentorSections.forEach((section) => {
-        section.fields.forEach((field) => {
-          const value = formData[field.id];
-          if (field.id !== "notes" && (!value || String(value).trim() === "")) {
-            newErrors.push(field.id);
-          }
-        });
-      });
+      const payload = {
+        MentorName: String(formData["mentor-name"] ?? ""),
+        Department: String(formData["mentor-id"] ?? ""),
+        Education: String(formData["designation"] ?? ""),
+        EmailAddress: String(formData["email"] ?? ""),
+        MobileNo: String(formData["phone"] ?? ""),
+        Description: String(formData["notes"] ?? ""),
+      };
 
-      if (newErrors.length > 0) {
-        setErrors(newErrors);
+      const parsed = MentorFormSchema.safeParse(payload);
+      if (!parsed.success) {
+        const zodErrors = getZodFieldErrors(parsed.error);
+        const mapped: Record<string, string> = {};
+        for (const [k, msg] of Object.entries(zodErrors)) {
+          mapped[MENTOR_FIELD_MAP[k] ?? k] = msg;
+        }
+        setFieldErrors(mapped);
+        toast.error(Object.values(mapped)[0] || "Please fix the highlighted errors.");
         setLoading(false);
         return;
       }
@@ -86,21 +116,13 @@ export default function AddMentorPage() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          MentorName: formData["mentor-name"],
-          Department: formData["mentor-id"],
-          Education: formData["designation"],
-          EmailAddress: formData["email"],
-          MobileNo: formData["phone"],
-          Description: formData["notes"],
-        }),
+        body: JSON.stringify(parsed.data),
       });
 
       const data = await res.json();
 
       if (!res.ok) {
         toast.error(data.message || "Failed to add mentor.");
-        setErrors([data.message || "Failed to add mentor"]);
         return;
       }
 
@@ -109,7 +131,6 @@ export default function AddMentorPage() {
     } catch (err) {
       console.error(err);
       toast.error("Something went wrong. Please try again.");
-      setErrors(["Something went wrong"]);
     } finally {
       setLoading(false);
     }
@@ -128,7 +149,7 @@ export default function AddMentorPage() {
       submitLabel="Register Mentor"
       onSubmit={handleSubmit}
       isLoading={loading}
-      errors={errors}
+      fieldErrors={fieldErrors}
     />
   );
 }

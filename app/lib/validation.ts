@@ -1,0 +1,358 @@
+import { z } from "zod";
+
+export const DESCRIPTION_MAX_LENGTH = 4000;
+
+export const DEPARTMENT_OPTIONS = [
+  "Computer Science & Engineering",
+  "Information Technology",
+  "Artificial Intelligence & Data Science",
+  "Electronics & Communication",
+  "Electrical Engineering",
+  "Mechanical Engineering",
+  "Civil Engineering",
+  "Chemical Engineering",
+  "Biotechnology",
+  "Computer Applications",
+  "Business Administration",
+  "Science & Humanities",
+] as const;
+
+/**
+ * Normalizes optional string inputs so empty/whitespace-only values become undefined.
+ */
+export function emptyToUndefined(val: unknown): string | undefined {
+  if (typeof val !== "string") return undefined;
+  const trimmed = val.trim();
+  return trimmed === "" ? undefined : trimmed;
+}
+
+/**
+ * Extracts first error message per field from a ZodError.
+ */
+export function getZodFieldErrors(error: z.ZodError): Record<string, string> {
+  const fieldErrors: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const key = issue.path[0] ? String(issue.path[0]) : "_form";
+    if (!fieldErrors[key]) {
+      fieldErrors[key] = issue.message;
+    }
+  }
+  return fieldErrors;
+}
+
+/**
+ * Formats Zod validation issues into a single user-friendly message.
+ */
+export function formatZodErrorMessage(error: z.ZodError): string {
+  return error.issues.map((issue) => issue.message).join("; ");
+}
+
+export const nameSchema = z
+  .string()
+  .trim()
+  .min(2, "Name must be at least 2 characters")
+  .max(100, "Name must not exceed 100 characters")
+  .regex(
+    /^[a-zA-Z\s.'-]+$/,
+    "Name can only contain letters, spaces, dots, hyphens, and apostrophes"
+  );
+
+export const emailSchema = z
+  .string()
+  .trim()
+  .min(1, "Email address is required")
+  .max(255, "Email address must not exceed 255 characters")
+  .email("Please enter a valid email address");
+
+export const phoneSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{10}$/, "Phone number must be exactly 10 digits (numbers only)");
+
+export const optionalPhoneSchema = z.preprocess(
+  emptyToUndefined,
+  phoneSchema.optional()
+);
+
+export const optionalDescriptionSchema = z.preprocess(
+  emptyToUndefined,
+  z
+    .string()
+    .max(
+      DESCRIPTION_MAX_LENGTH,
+      `Description must not exceed ${DESCRIPTION_MAX_LENGTH} characters`
+    )
+    .optional()
+);
+
+export const departmentSchema = z
+  .string()
+  .trim()
+  .min(1, "Please select a department")
+  .min(2, "Department must be at least 2 characters")
+  .max(100, "Department must not exceed 100 characters")
+  .regex(
+    /^[a-zA-Z\s&.,()/-]+$/,
+    "Department can only contain letters, spaces, and standard punctuation"
+  );
+
+export const enrollmentNoSchema = z
+  .string()
+  .trim()
+  .min(3, "Enrollment number must be at least 3 characters")
+  .max(50, "Enrollment number must not exceed 50 characters")
+  .regex(
+    /^[a-zA-Z0-9/_-]+$/,
+    "Enrollment number can only contain letters, numbers, hyphens, underscores, or slashes"
+  );
+
+export const semesterSchema = z.coerce
+  .number({ message: "Current semester must be a valid number" })
+  .int("Current semester must be a whole number")
+  .min(1, "Current semester must be between 1 and 12")
+  .max(12, "Current semester must be between 1 and 12");
+
+export const educationSchema = z
+  .string()
+  .trim()
+  .min(2, "Education must be at least 2 characters")
+  .max(200, "Education must not exceed 200 characters");
+
+export const strongPasswordSchema = z
+  .string()
+  .min(8, "Password must be at least 8 characters")
+  .max(128, "Password must not exceed 128 characters")
+  .regex(/[a-zA-Z]/, "Password must contain at least one letter")
+  .regex(/\d/, "Password must contain at least one number");
+
+// --- Student Schemas ---
+export const StudentFormSchema = z.object({
+  StudentName: nameSchema,
+  EnrollmentNo: enrollmentNoSchema,
+  Department: departmentSchema,
+  CurrentSem: semesterSchema,
+  EmailAddress: emailSchema,
+  MobileNo: phoneSchema,
+  Description: optionalDescriptionSchema,
+});
+
+// --- Mentor Schemas ---
+export const MentorFormSchema = z.object({
+  MentorName: nameSchema,
+  Department: departmentSchema,
+  Education: educationSchema,
+  EmailAddress: emailSchema,
+  MobileNo: phoneSchema,
+  Description: optionalDescriptionSchema,
+});
+
+// --- College Registration & Auth Schemas ---
+export const CollegeRegisterSchema = z.object({
+  CollegeName: z
+    .string()
+    .trim()
+    .min(3, "College name must be at least 3 characters")
+    .max(150, "College name must not exceed 150 characters"),
+  CollegeCode: z
+    .string()
+    .trim()
+    .min(2, "Institution code must be at least 2 characters")
+    .max(30, "Institution code must not exceed 30 characters")
+    .regex(
+      /^[a-zA-Z0-9_-]+$/,
+      "Institution code can only contain letters, numbers, hyphens, and underscores"
+    ),
+  Email: emailSchema,
+  Phone: phoneSchema,
+  Address: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .min(10, "Campus address must be at least 10 characters")
+      .max(500, "Campus address must not exceed 500 characters")
+      .optional()
+  ),
+});
+
+export const SetupAdminSchema = z.object({
+  Name: nameSchema,
+  Email: emailSchema,
+  Password: strongPasswordSchema,
+  CollegeID: z.coerce
+    .number({ message: "Invalid college ID" })
+    .int("Invalid college ID")
+    .positive("Invalid college ID"),
+});
+
+export const LoginSchema = z.object({
+  Email: emailSchema,
+  Password: z
+    .string()
+    .min(1, "Password is required")
+    .max(128, "Password must not exceed 128 characters"),
+});
+
+export const ForgotPasswordSchema = z.object({
+  email: emailSchema,
+});
+
+export const ResetPasswordSchema = z.object({
+  token: z.string().trim().min(1, "Invalid or missing reset token"),
+  newPassword: strongPasswordSchema,
+});
+
+export const ChangePasswordSchema = z
+  .object({
+    oldPassword: z
+      .string()
+      .min(1, "Current password is required")
+      .max(128, "Password must not exceed 128 characters"),
+    newPassword: strongPasswordSchema,
+  })
+  .refine((data) => data.oldPassword !== data.newPassword, {
+    message: "New password must be different from your current password",
+    path: ["newPassword"],
+  });
+
+export const AdminProfileSchema = z.object({
+  name: nameSchema,
+  email: emailSchema,
+});
+
+// --- Mentorship & Sessions & Feedback Schemas ---
+export const MentorshipAssignmentSchema = z
+  .object({
+    studentId: z.coerce.number().int().positive("Valid student is required"),
+    mentorId: z.coerce.number().int().positive("Valid mentor is required"),
+    fromDate: z
+      .string()
+      .trim()
+      .min(1, "Start date is required")
+      .refine((v) => !Number.isNaN(new Date(v).getTime()), "Invalid start date"),
+    toDate: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .refine((v) => !Number.isNaN(new Date(v).getTime()), "Invalid end date")
+        .optional()
+    ),
+    description: optionalDescriptionSchema,
+  })
+  .refine(
+    (data) => {
+      if (!data.toDate) return true;
+      return new Date(data.toDate) > new Date(data.fromDate);
+    },
+    {
+      message: "End date must be after start date",
+      path: ["toDate"],
+    }
+  );
+
+export const MentoringSessionSchema = z
+  .object({
+    StudentMentorID: z.coerce
+      .number({ message: "Please select a student" })
+      .int("Please select a valid student")
+      .positive("Please select a student"),
+    DateOfMentoring: z
+      .string()
+      .trim()
+      .min(1, "Session date is required")
+      .refine((v) => !Number.isNaN(new Date(v).getTime()), "Invalid session date"),
+    ScheduledMeetingDate: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .refine((v) => !Number.isNaN(new Date(v).getTime()), "Invalid scheduled date")
+        .optional()
+    ),
+    NextMentoringDate: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .refine((v) => !Number.isNaN(new Date(v).getTime()), "Invalid next mentoring date")
+        .optional()
+    ),
+    MentoringMeetingAgenda: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .max(500, "Session agenda must not exceed 500 characters")
+        .optional()
+    ),
+    IssuesDiscussed: optionalDescriptionSchema,
+    AttendanceStatus: z.enum(["PRESENT", "ABSENT"], {
+      message: "Attendance status must be PRESENT or ABSENT",
+    }),
+    AbsentRemarks: optionalDescriptionSchema,
+    IsParentPresent: z.boolean().default(false),
+    ParentName: z.preprocess(emptyToUndefined, nameSchema.optional()),
+    ParentMobileNo: optionalPhoneSchema,
+    ParentsOpinion: optionalDescriptionSchema,
+    LearnerType: z.enum(["FAST", "AVERAGE", "ADVANCED"], {
+      message: "Learner type must be FAST, AVERAGE, or ADVANCED",
+    }),
+    Description: optionalDescriptionSchema,
+    StaffOpinion: optionalDescriptionSchema,
+    StressLevel: z.enum(["LOW", "MEDIUM", "HIGH"], {
+      message: "Stress level must be LOW, MEDIUM, or HIGH",
+    }),
+    IntakeID: z.coerce.number().int().positive().nullable().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.AttendanceStatus === "ABSENT" && !data.AbsentRemarks) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Absent remarks are required when attendance is Absent",
+        path: ["AbsentRemarks"],
+      });
+    }
+    if (data.IsParentPresent) {
+      if (!data.ParentName) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Parent name is required when parent is present",
+          path: ["ParentName"],
+        });
+      }
+      if (!data.ParentMobileNo) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message:
+            "Parent mobile number is required and must be exactly 10 digits",
+          path: ["ParentMobileNo"],
+        });
+      }
+    }
+    if (
+      data.NextMentoringDate &&
+      new Date(data.NextMentoringDate) < new Date(data.DateOfMentoring)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Next mentoring date cannot be earlier than session date",
+        path: ["NextMentoringDate"],
+      });
+    }
+  });
+
+export const StudentFeedbackSchema = z.object({
+  sessionId: z.coerce
+    .number({ message: "Valid session ID is required" })
+    .int()
+    .positive("Valid session ID is required"),
+  rating: z
+    .number({ message: "Rating must be a number between 1 and 5" })
+    .int("Rating must be a whole number")
+    .min(1, "Rating must be at least 1")
+    .max(5, "Rating must be at most 5"),
+  comments: z
+    .string()
+    .trim()
+    .min(5, "Feedback comments must be at least 5 characters")
+    .max(
+      DESCRIPTION_MAX_LENGTH,
+      `Feedback comments must not exceed ${DESCRIPTION_MAX_LENGTH} characters`
+    ),
+});

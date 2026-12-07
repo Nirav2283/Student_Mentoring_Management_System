@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { users_Role } from "@/app/generated/prisma/client";
 import { revalidatePath } from "next/cache";
 import { sendMentorEmail } from "@/app/lib/mentormail";
+import { MentorFormSchema, formatZodErrorMessage } from "@/app/lib/validation";
 
 export async function POST(req: Request) {
   try {
@@ -24,6 +25,14 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
+    const parsed = MentorFormSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, message: formatZodErrorMessage(parsed.error) },
+        { status: 400 }
+      );
+    }
+
     const {
       MentorName,
       MobileNo,
@@ -31,14 +40,7 @@ export async function POST(req: Request) {
       Department,
       Description,
       Education,
-    } = body;
-
-    if (!MentorName?.trim() || !EmailAddress?.trim()) {
-      return NextResponse.json(
-        { success: false, message: "MentorName and EmailAddress are required" },
-        { status: 400 }
-      );
-    }
+    } = parsed.data;
 
     const CollegeID = sessionUser.CollegeID;
     const password = generatePassword();
@@ -47,8 +49,8 @@ export async function POST(req: Request) {
     const mentor = await prisma.$transaction(async (tx) => {
       const user = await tx.users.create({
         data: {
-          Name: MentorName.trim(),
-          Email: EmailAddress.trim(),
+          Name: MentorName,
+          Email: EmailAddress,
           PasswordHash: hashedpassword,
           Role: users_Role.MENTOR,
           CollegeID,
@@ -60,18 +62,18 @@ export async function POST(req: Request) {
         data: {
           UserID: user.UserID,
           CollegeID,
-          MentorName: MentorName.trim(),
-          EmailAddress: EmailAddress.trim(),
-          Department: Department?.trim() || null,
-          Education: Education?.trim() || null,
-          MobileNo: MobileNo?.trim() || null,
-          Description: Description?.trim() || null,
+          MentorName,
+          EmailAddress,
+          Department,
+          Education,
+          MobileNo,
+          Description: Description ?? null,
         },
       });
     });
 
     try {
-      await sendMentorEmail(MentorName.trim(), password, EmailAddress.trim());
+      await sendMentorEmail(MentorName, password, EmailAddress);
     } catch (mailError) {
       console.error("Email service failed:", mailError);
     }

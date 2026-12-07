@@ -8,6 +8,7 @@ import { Input } from "@/app/components/ui/input";
 import { Label } from "@/app/components/ui/label";
 import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
+import { ChangePasswordSchema, getZodFieldErrors } from "@/app/lib/validation";
 
 type Props = {
   email: string;
@@ -17,24 +18,35 @@ const ChangePasswordClient = ({ email }: Props) => {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState<"success" | "error" | "">("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [showOldPassword, setShowOldPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [formData, setFormData] = useState({ oldPassword: "", newPassword: "" });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setMessage("");
+    setMessageType("");
+    setFieldErrors({});
+
+    const parsed = ChangePasswordSchema.safeParse(formData);
+    if (!parsed.success) {
+      const errs = getZodFieldErrors(parsed.error);
+      setFieldErrors(errs);
+      const firstErr = Object.values(errs)[0] || "Invalid input";
+      setMessage(firstErr);
+      setMessageType("error");
+      toast.error(firstErr);
+      return;
+    }
+
     try {
       setLoading(true);
-      setMessage("");
-      setMessageType("");
 
       const res = await trackedFetch("/api/auth/change-password", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          oldPassword: formData.oldPassword,
-          newPassword: formData.newPassword,
-        }),
+        body: JSON.stringify(parsed.data),
       });
 
       const data = await res.json();
@@ -79,7 +91,7 @@ const ChangePasswordClient = ({ email }: Props) => {
               )}
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form noValidate onSubmit={handleSubmit} className="space-y-6">
               {/* Email */}
               <div className="flex flex-col gap-2">
                 <Label>Email Address</Label>
@@ -96,14 +108,16 @@ const ChangePasswordClient = ({ email }: Props) => {
                   <Input
                     type={showOldPassword ? "text" : "password"}
                     value={formData.oldPassword}
+                    maxLength={128}
+                    className={fieldErrors.oldPassword ? "border-destructive" : ""}
                     onChange={(e) => setFormData({ ...formData, oldPassword: e.target.value })}
                     placeholder="Enter current password"
-                    required
                   />
                   <button type="button" onClick={() => setShowOldPassword(!showOldPassword)} className="absolute right-0 top-0 h-full px-3 flex items-center text-muted-foreground">
                     {showOldPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                   </button>
                 </div>
+                {fieldErrors.oldPassword && <p className="text-xs text-destructive font-medium">{fieldErrors.oldPassword}</p>}
               </div>
 
               {/* New Password */}
@@ -113,14 +127,16 @@ const ChangePasswordClient = ({ email }: Props) => {
                   <Input
                     type={showNewPassword ? "text" : "password"}
                     value={formData.newPassword}
+                    maxLength={128}
+                    className={fieldErrors.newPassword ? "border-destructive" : ""}
                     onChange={(e) => setFormData({ ...formData, newPassword: e.target.value })}
-                    placeholder="Create a strong password"
-                    required
+                    placeholder="At least 8 characters with letters & numbers"
                   />
                   <button type="button" onClick={() => setShowNewPassword(!showNewPassword)} className="absolute right-0 top-0 h-full px-3 flex items-center text-muted-foreground">
                     {showNewPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                   </button>
                 </div>
+                {fieldErrors.newPassword && <p className="text-xs text-destructive font-medium">{fieldErrors.newPassword}</p>}
                 <div className="flex gap-1.5 mt-2">
                   {[1, 2, 3, 4].map((step) => (
                     <div key={step} className={`h-1 flex-1 rounded-full ${formData.newPassword.length >= step * 2 ? "bg-primary" : "bg-muted"}`} />

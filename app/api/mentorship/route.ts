@@ -1,6 +1,7 @@
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
 import { NextResponse } from "next/server";
+import { MentorshipAssignmentSchema, formatZodErrorMessage } from "@/app/lib/validation";
 
 export async function GET() {
   const now = new Date();
@@ -67,32 +68,27 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
     }
 
-    const { mentorId, studentId, fromDate, toDate, description } = await req.json();
+    const body = await req.json();
+    const parsed = MentorshipAssignmentSchema.safeParse(body);
 
-    if (!mentorId || !studentId || !fromDate) {
+    if (!parsed.success) {
       return NextResponse.json(
-        { success: false, message: "Missing required fields: mentorId, studentId, or fromDate" },
+        { success: false, message: formatZodErrorMessage(parsed.error) },
         { status: 400 }
       );
     }
 
+    const { mentorId, studentId, fromDate, toDate, description } = parsed.data;
     const parsedFromDate = new Date(fromDate);
     const parsedToDate = toDate ? new Date(toDate) : null;
 
-    if (isNaN(parsedFromDate.getTime()) || (parsedToDate && isNaN(parsedToDate.getTime()))) {
-      return NextResponse.json(
-        { success: false, message: "Invalid date format" },
-        { status: 400 }
-      );
-    }
-
     const [student, mentor] = await Promise.all([
       prisma.student.findFirst({
-        where: { StudentID: Number(studentId), CollegeID: user.CollegeID },
+        where: { StudentID: studentId, CollegeID: user.CollegeID },
         select: { StudentID: true },
       }),
       prisma.mentor.findFirst({
-        where: { MentorID: Number(mentorId), CollegeID: user.CollegeID },
+        where: { MentorID: mentorId, CollegeID: user.CollegeID },
         select: { MentorID: true },
       }),
     ]);

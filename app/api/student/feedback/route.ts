@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { StudentFeedbackSchema, formatZodErrorMessage } from "@/app/lib/validation";
 
 export async function POST(req: Request) {
   try {
@@ -12,21 +13,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: "Forbidden" }, { status: 403 });
     }
 
-    const { sessionId, rating, comments } = await req.json();
-    const parsedSessionId = Number(sessionId);
+    const body = await req.json();
+    const parsed = StudentFeedbackSchema.safeParse(body);
 
-    if (
-      !Number.isInteger(parsedSessionId) ||
-      parsedSessionId <= 0 ||
-      typeof rating !== "number" ||
-      rating < 1 ||
-      rating > 5
-    ) {
+    if (!parsed.success) {
       return NextResponse.json(
-        { message: "Valid sessionId and rating (1-5) are required" },
+        { message: formatZodErrorMessage(parsed.error) },
         { status: 400 }
       );
     }
+
+    const { sessionId: parsedSessionId, rating, comments } = parsed.data;
 
     const session = await prisma.studentmentoring.findUnique({
       where: { StudentMentoringID: parsedSessionId },
@@ -56,7 +53,7 @@ export async function POST(req: Request) {
       prisma.studentmentoring.update({
         where: { StudentMentoringID: parsedSessionId },
         data: {
-          StudentsOpinion: typeof comments === "string" && comments.trim() ? comments.trim() : null,
+          StudentsOpinion: comments,
         },
       }),
       prisma.mentor.update({

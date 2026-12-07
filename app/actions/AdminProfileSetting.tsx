@@ -33,7 +33,7 @@ const AdminProfileSetting = ({ initialData }: Props) => {
 
   useEffect(() => {
     if (state.message) {
-      if (state.errors && Object.keys(state.errors).length > 0) {
+      if (!state.success || (state.errors && Object.keys(state.errors).length > 0)) {
         toast.error(state.message);
       } else {
         toast.success(state.message);
@@ -90,6 +90,7 @@ const AdminProfileSetting = ({ initialData }: Props) => {
                   <Label className="mb-2">Display Name</Label>
                   <Input
                     name="name"
+                    maxLength={100}
                     value={adminName}
                     onChange={(e) => setAdminName(e.target.value)}
                     className={state.errors?.name ? 'border-red-500' : ''}
@@ -102,6 +103,8 @@ const AdminProfileSetting = ({ initialData }: Props) => {
                   <Label className="mb-2">Email</Label>
                   <Input
                     name="email"
+                    type="email"
+                    maxLength={255}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className={state.errors?.email ? 'border-red-500' : ''}

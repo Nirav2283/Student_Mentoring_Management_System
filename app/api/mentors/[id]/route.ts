@@ -2,6 +2,7 @@ import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { MentorFormSchema, formatZodErrorMessage } from "@/app/lib/validation";
 
 export async function PATCH(
   req: Request,
@@ -32,6 +33,14 @@ export async function PATCH(
     }
 
     const body = await req.json();
+    const parsed = MentorFormSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, message: formatZodErrorMessage(parsed.error) },
+        { status: 400 }
+      );
+    }
+
     const {
       MentorName,
       MobileNo,
@@ -39,7 +48,7 @@ export async function PATCH(
       Department,
       Description,
       Education,
-    } = body;
+    } = parsed.data;
 
     const mentor = await prisma.mentor.findFirst({
       where: { MentorID: mentorId, CollegeID: sessionUser.CollegeID },
@@ -69,7 +78,7 @@ export async function PATCH(
           Department,
           Education,
           MobileNo,
-          Description,
+          Description: Description ?? null,
         },
       });
     });

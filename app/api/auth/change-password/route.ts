@@ -2,6 +2,7 @@ import { prisma } from "@/app/lib/prisma";
 import { NextResponse } from "next/server";
 import bcrypt from "bcrypt";
 import { getSessionUser } from "@/app/lib/auth";
+import { ChangePasswordSchema, formatZodErrorMessage } from "@/app/lib/validation";
 
 export async function PUT(req: Request) {
   try {
@@ -13,14 +14,17 @@ export async function PUT(req: Request) {
         { status: 401 }
       );
     }
-    const { oldPassword, newPassword } = await req.json();
+    const body = await req.json();
+    const parsed = ChangePasswordSchema.safeParse(body);
 
-    if (!oldPassword || !newPassword) {
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: "All fields required" },
+        { error: formatZodErrorMessage(parsed.error) },
         { status: 400 }
       );
     }
+
+    const { oldPassword, newPassword } = parsed.data;
     const user = await prisma.users.findUnique({
       where: { Email: sessionUser.Email },
     });

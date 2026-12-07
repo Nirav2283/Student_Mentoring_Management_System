@@ -4,6 +4,11 @@ import React, { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
 import {
+  DESCRIPTION_MAX_LENGTH,
+  MentorshipAssignmentSchema,
+  formatZodErrorMessage,
+} from "@/app/lib/validation";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -59,8 +64,16 @@ const MentorshipManager = () => {
   const handleAssign = async (studentId: number, collegeId: number) => {
     const data = formData[studentId];
 
-    if (!data?.mentorId || !data?.fromDate) {
-      toast.warning("Please select a Mentor and Start Date.");
+    const parsed = MentorshipAssignmentSchema.safeParse({
+      studentId,
+      mentorId: data?.mentorId,
+      fromDate: data?.fromDate ?? "",
+      toDate: data?.toDate ?? "",
+      description: data?.description ?? "",
+    });
+
+    if (!parsed.success) {
+      toast.warning(formatZodErrorMessage(parsed.error));
       return;
     }
 
@@ -69,12 +82,8 @@ const MentorshipManager = () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          studentId,
-          mentorId: data.mentorId,
+          ...parsed.data,
           collegeId,
-          fromDate: data.fromDate,
-          toDate: data.toDate || null,
-          description: data.description || "",
         }),
       });
 
@@ -304,7 +313,9 @@ const MentorshipManager = () => {
                           </select>
                           <input
                             type="text"
-                            placeholder="Mentorship description..."
+                            maxLength={DESCRIPTION_MAX_LENGTH}
+                            value={formData[student.StudentID]?.description || ""}
+                            placeholder="Mentorship description (max 4000 chars)..."
                             className="w-full bg-muted border border-border rounded-lg text-xs py-2 px-3 outline-none"
                             onChange={(e) =>
                               handleInputChange(

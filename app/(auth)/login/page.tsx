@@ -10,23 +10,33 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/app
 import { Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
+import { LoginSchema, getZodFieldErrors } from "@/app/lib/validation";
 
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
   const handleLogin = async () => {
+    setError("");
+    setFieldErrors({});
+
+    const parsed = LoginSchema.safeParse({ Email: email, Password: password });
+    if (!parsed.success) {
+      setFieldErrors(getZodFieldErrors(parsed.error));
+      return;
+    }
+
     try {
       setLoading(true);
-      setError("");
       const res = await trackedFetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ Email: email, Password: password }),
+        body: JSON.stringify(parsed.data),
       });
 
       const data = await res.json();
@@ -109,6 +119,7 @@ export default function LoginPage() {
 
               <CardContent className="px-0">
                 <form
+                  noValidate
                   className="flex flex-col gap-5 w-full"
                   onSubmit={(e) => { e.preventDefault(); handleLogin(); }}
                 >
@@ -116,13 +127,14 @@ export default function LoginPage() {
                     <Label htmlFor="email">Email Address</Label>
                     <Input
                       id="email"
-                      className="h-12"
+                      className={`h-12 ${fieldErrors.Email ? "border-destructive" : ""}`}
                       placeholder="name@college.edu"
                       type="email"
+                      maxLength={255}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      required
                     />
+                    {fieldErrors.Email && <p className="text-xs text-destructive font-medium">{fieldErrors.Email}</p>}
                   </div>
 
                   <div className="space-y-2">
@@ -130,10 +142,10 @@ export default function LoginPage() {
                     <div className="relative">
                       <Input
                         id="password"
-                        className="h-12 pr-12"
+                        className={`h-12 pr-12 ${fieldErrors.Password ? "border-destructive" : ""}`}
                         placeholder="Enter your password"
                         type={showPassword ? "text" : "password"}
-                        required
+                        maxLength={128}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                       />
@@ -145,6 +157,7 @@ export default function LoginPage() {
                         {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                       </button>
                     </div>
+                    {fieldErrors.Password && <p className="text-xs text-destructive font-medium">{fieldErrors.Password}</p>}
                   </div>
 
                   <div className="flex justify-end">

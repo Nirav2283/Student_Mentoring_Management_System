@@ -1,34 +1,14 @@
-import {z} from "zod";
 import { NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
+import { CollegeRegisterSchema, formatZodErrorMessage } from "@/app/lib/validation";
 
-const CollegeSchema = z.object({
-  CollegeName: z.string().min(3, "College Name required"),
-  CollegeCode: z.string().min(2, "College code required"),
-  Email: z.email("Valid email required"),
-  Address: z
-    .string()
-    .min(10, "Address must be at least 10 characters")
-    .max(200, "Too long")
-    .optional(),
-  Phone: z
-    .string()
-    .min(10, "Phone number must be at least 10 digits")
-    .max(20, "Phone number too long")
-    .regex(/^[0-9+\-()\s]+$/, "Invalid phone number format"),
-});
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const validated = CollegeSchema.safeParse(body);
+    const validated = CollegeRegisterSchema.safeParse(body);
     if (!validated.success) {
-      // Flatten Zod errors into a readable string for the UI
-      const fieldErrors = validated.error.flatten().fieldErrors;
-      const messages = Object.entries(fieldErrors)
-        .map(([field, errs]) => `${field}: ${(errs as string[]).join(", ")}`)
-        .join("; ");
       return NextResponse.json(
-        { error: messages || "Validation failed" },
+        { error: formatZodErrorMessage(validated.error) || "Validation failed" },
         { status: 400 }
       );
     }

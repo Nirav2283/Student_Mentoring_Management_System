@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { users_Role } from "@/app/generated/prisma/client";
 import { sendStudentEmail } from "@/app/lib/studentmail";
 import { revalidatePath } from "next/cache";
+import { StudentFormSchema, formatZodErrorMessage } from "@/app/lib/validation";
 
 export async function POST(req: Request) {
   try {
@@ -24,6 +25,17 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
+    const parsed = StudentFormSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: formatZodErrorMessage(parsed.error),
+        },
+        { status: 400 }
+      );
+    }
+
     const {
       StudentName,
       EnrollmentNo,
@@ -32,31 +44,17 @@ export async function POST(req: Request) {
       CurrentSem,
       MobileNo,
       Department,
-    } = body;
-
-    if (!StudentName?.trim() || !EnrollmentNo?.trim() || !EmailAddress?.trim()) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "StudentName, EnrollmentNo, and EmailAddress are required",
-        },
-        { status: 400 }
-      );
-    }
+    } = parsed.data;
 
     const CollegeID = sessionUser.CollegeID;
     const password = generatePassword();
     const hashedpassword = await bcrypt.hash(password, 10);
-    const parsedSem =
-      CurrentSem !== undefined && CurrentSem !== null && CurrentSem !== ""
-        ? Number(CurrentSem)
-        : null;
 
     const student = await prisma.$transaction(async (tx) => {
       const user = await tx.users.create({
         data: {
-          Name: StudentName.trim(),
-          Email: EmailAddress.trim(),
+          Name: StudentName,
+          Email: EmailAddress,
           PasswordHash: hashedpassword,
           Role: users_Role.STUDENT,
           CollegeID,
@@ -68,19 +66,19 @@ export async function POST(req: Request) {
         data: {
           UserID: user.UserID,
           CollegeID,
-          StudentName: StudentName.trim(),
-          EnrollmentNo: EnrollmentNo.trim(),
-          EmailAddress: EmailAddress.trim(),
-          Department: Department?.trim() || null,
-          CurrentSem: parsedSem !== null && !Number.isNaN(parsedSem) ? parsedSem : null,
-          MobileNo: MobileNo?.trim() || null,
-          Description: Description?.trim() || null,
+          StudentName,
+          EnrollmentNo,
+          EmailAddress,
+          Department,
+          CurrentSem,
+          MobileNo,
+          Description: Description ?? null,
         },
       });
     });
 
     try {
-      await sendStudentEmail(StudentName.trim(), password, EmailAddress.trim());
+      await sendStudentEmail(StudentName, password, EmailAddress);
     } catch (mailError) {
       console.error("Email service failed:", mailError);
     }

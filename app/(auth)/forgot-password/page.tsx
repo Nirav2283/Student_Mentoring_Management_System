@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/app
 import { ArrowLeft, Mail, KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
+import { ForgotPasswordSchema, getZodFieldErrors } from "@/app/lib/validation";
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState("");
@@ -16,18 +17,27 @@ const ForgotPassword = () => {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError("");
+    setFieldErrors({});
+    setMessage("");
+
+    const parsed = ForgotPasswordSchema.safeParse({ email });
+    if (!parsed.success) {
+      setFieldErrors(getZodFieldErrors(parsed.error));
+      return;
+    }
+
     try {
       setLoading(true);
-      setError("");
-      setMessage("");
 
       const res = await trackedFetch("/api/auth/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify(parsed.data),
       });
 
       const data = await res.json();
@@ -75,18 +85,19 @@ const ForgotPassword = () => {
                   )}
                 </div>
 
-                <form className="space-y-6" onSubmit={handleSubmit}>
+                <form noValidate className="space-y-6" onSubmit={handleSubmit}>
                   <div className="space-y-2">
                     <Label htmlFor="email">Email Address</Label>
                     <Input
                       id="email"
                       type="email"
-                      required
+                      maxLength={255}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="e.g., student@university.edu"
-                      className="h-12"
+                      className={`h-12 ${fieldErrors.email ? "border-destructive" : ""}`}
                     />
+                    {fieldErrors.email && <p className="text-xs text-destructive font-medium">{fieldErrors.email}</p>}
                   </div>
 
                   <Button type="submit" disabled={loading} size="lg" className="w-full">
