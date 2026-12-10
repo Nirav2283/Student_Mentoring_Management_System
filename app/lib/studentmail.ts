@@ -1,5 +1,7 @@
 import nodemailer from "nodemailer";
 import {
+  escapeEmailHtml,
+  getMentoraLogoAttachment,
   mentoraEmailTemplate,
   mentoraInfoBox,
   mentoraField,
@@ -18,35 +20,27 @@ export async function sendStudentEmail(
     },
   });
 
+  const safeName = escapeEmailHtml(studentname);
+  const safeEmail = escapeEmailHtml(email);
+  const safePassword = escapeEmailHtml(password);
+
   const htmlContent = mentoraEmailTemplate({
     preheader: `Welcome to Mentora, ${studentname}! Your student account is ready.`,
     body: `
-      <!-- Accent Bar -->
-      <div style="height:4px; background:linear-gradient(90deg, #f5c518 0%, #f59e0b 100%);"></div>
+      <h1 style="margin:0 0 16px; font-size:26px; font-weight:700; color:#1d1c1d; line-height:1.25; letter-spacing:-0.02em;">
+        Welcome to Mentora, ${safeName}
+      </h1>
+      <p style="margin:0 0 20px; font-size:15px; color:#1d1c1d; line-height:1.6;">
+        Your student account has been created. You can now sign in to your institution's Mentora portal and begin your mentorship journey.
+      </p>
 
-      <div style="padding:40px 36px;">
-        <h1 style="margin:0 0 8px; font-size:24px; font-weight:800; color:#1a1a1a; font-family:'Segoe UI',Arial,sans-serif;">
-          Welcome, ${studentname}!
-        </h1>
-        <p style="margin:0 0 24px; font-size:15px; color:#6b7280; line-height:1.6; font-family:'Segoe UI',Arial,sans-serif;">
-          Your student account has been successfully created. You're all set to start your mentorship journey.
-        </p>
-
-        ${mentoraInfoBox(`
-          ${mentoraField("Login Email", email)}
-          ${mentoraField("Temporary Password", password)}
-          <div style="margin:0;">
-            <div style="font-size:11px; color:#92845a; font-weight:600; font-family:'Segoe UI',Arial,sans-serif;">
-              Please change your password after first login.
-            </div>
-          </div>
-        `)}
-
-        <p style="margin:0; font-size:13px; color:#9ca3af; text-align:center; font-family:'Segoe UI',Arial,sans-serif;">
-          Use these credentials to log in at your institution's Mentora portal.
-        </p>
-      </div>
+      ${mentoraInfoBox(`
+        ${mentoraField("Login Email", safeEmail)}
+        ${mentoraField("Temporary Password", safePassword)}
+      `)}
     `,
+    footerNote:
+      "Please change your password after your first login. Use these credentials to sign in at your institution's Mentora portal.",
   });
 
   const mailOptions = {
@@ -54,6 +48,7 @@ export async function sendStudentEmail(
     to: email,
     subject: "Your Mentora Student Account is Ready",
     html: htmlContent,
+    attachments: getMentoraLogoAttachment(),
   };
 
   try {

@@ -82,7 +82,7 @@ const ChangePasswordClient = ({ email }: Props) => {
               </div>
               <h1 className="text-foreground text-2xl font-bold mb-2">Change Password</h1>
               <p className="text-muted-foreground text-sm">
-                Keep your account secure by choosing a strong password you haven't used before.
+                Keep your account secure by choosing a strong password you haven&apos;t used before.
               </p>
               {message && (
                 <div className={`mt-4 text-sm font-semibold text-center ${messageType === "success" ? "text-green-600" : "text-red-500"}`}>

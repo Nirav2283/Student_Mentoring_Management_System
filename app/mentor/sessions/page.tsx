@@ -6,6 +6,7 @@ import { Loader2, CheckCircle2, AlertCircle, Smile, Meh, Frown, BadgeInfo, Clipb
 import { Badge } from '@/app/components/ui/badge';
 import { toast } from 'sonner';
 import { trackedFetch } from "@/app/lib/trackedFetch";
+import { useNavProgress } from "@/app/components/NavigationProgress";
 import {
   DESCRIPTION_MAX_LENGTH,
   MentoringSessionSchema,
@@ -60,6 +61,7 @@ function normalizeTranscript(raw: PreMentoringIntake['Transcript']): TranscriptE
 
 const SessionRecordForm = () => {
   const router = useRouter();
+  const { navigate } = useNavProgress();
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(false);
   const [fetchingStudents, setFetchingStudents] = useState(true);
@@ -238,7 +240,7 @@ const SessionRecordForm = () => {
         setTimeout(() => {
           const studentId = students.find(s => s.StudentMentorID === Number(formData.StudentMentorID))?.StudentID;
           if (studentId) {
-            router.push(`/mentor/students/${studentId}`);
+            navigate(`/mentor/students/${studentId}`);
           }
         }, 2000);
       } else {
@@ -259,7 +261,7 @@ const SessionRecordForm = () => {
       <div className="max-w-4xl mx-auto flex flex-col gap-6">
         {/* Breadcrumb Navigation */}
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          <span className="hover:text-primary cursor-pointer transition-colors" onClick={() => router.push('/mentor/dashboard')}>Dashboard</span>
+          <span className="hover:text-primary cursor-pointer transition-colors" onClick={() => navigate('/mentor/dashboard')}>Dashboard</span>
           <ChevronRight className="w-4 h-4" />
           <span className="text-primary">Detailed Session Record</span>
         </div>

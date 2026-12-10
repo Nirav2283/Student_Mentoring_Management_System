@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
+import { useNavProgress } from "@/app/components/NavigationProgress";
 import {
   DEPARTMENT_OPTIONS,
   DESCRIPTION_MAX_LENGTH,
@@ -23,6 +24,7 @@ const STUDENT_FIELD_MAP: Record<string, string> = {
 
 export default function AddStudentPage() {
   const router = useRouter();
+  const { navigate } = useNavProgress();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
 
@@ -85,7 +87,7 @@ export default function AddStudentPage() {
       if (data.success) {
         toast.success("Student added successfully!");
         router.refresh();
-        router.push("/admin/students");
+        navigate("/admin/students");
       } else {
         toast.error(data.message || "Failed to add student.");
         setLoading(false);

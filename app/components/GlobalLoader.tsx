@@ -41,7 +41,7 @@ export function GlobalLoader() {
     <div className="global-loader-backdrop" aria-label="Loading" aria-busy="true">
       <div className="global-loader-spinner">
         <Image
-          src="/favicon.svg"
+          src="/Mentora_Logo.svg"
           unoptimized
           alt=""
           width={44}

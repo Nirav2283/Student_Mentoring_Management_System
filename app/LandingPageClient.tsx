@@ -133,12 +133,12 @@ function LifecycleOrbitalVisual() {
         className="relative z-10 size-24 sm:size-28 rounded-full bg-white shadow-[0_0_40px_rgba(245,158,11,0.28)] ring-4 ring-amber-400/50 flex items-center justify-center"
       >
         <Image
-          src="/favicon.svg"
+          src="/Mentora_Logo.svg"
           alt="Mentora Core"
-          width={56}
-          height={56}
+          width={80}
+          height={80}
           unoptimized
-          className="size-12 sm:size-14 object-contain"
+          className="size-16 sm:size-20 object-contain"
         />
       </motion.div>
 
@@ -271,20 +271,15 @@ export default function LandingPageClient({
       {/* ─── Clean Minimal Header (Logo Leftmost, Login & Sign Up Rightmost) ─── */}
       <header className="w-full sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-100">
         <div className="w-full px-6 sm:px-12 h-20 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3 group">
-            <div className="flex items-center justify-center size-13 rounded-xl shadow-xs overflow-hidden">
-              <Image
-                src="/favicon.svg"
-                alt="Mentora"
-                width={26}
-                height={26}
-                unoptimized
-                className="w-9.5 h-9.5 object-contain"
-              />
-            </div>
-            <span className="text-[#0B2239] text-3xl font-extrabold tracking-tight">
-              Mentora<span className="text-amber-500">.</span>
-            </span>
+          <Link href="/" className="flex items-center group">
+            <Image
+              src="/Mentora.png"
+              alt="Mentora"
+              width={220}
+              height={56}
+              unoptimized
+              className="h-12 sm:h-14 w-auto object-contain"
+            />
           </Link>
 
           <div className="flex items-center gap-3">

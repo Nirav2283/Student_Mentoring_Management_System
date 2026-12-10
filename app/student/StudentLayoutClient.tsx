@@ -37,16 +37,8 @@ function StudentLayoutContent({ children, user }: { children: React.ReactNode; u
     <>
       <div className="flex flex-col gap-8 flex-1 overflow-y-auto no-scrollbar">
         {/* Logo Section */}
-        <div className="flex items-center gap-3 px-2">
-          <div className="flex items-center justify-center size-10 rounded-xl bg-card shadow-sm overflow-hidden border border-border">
-            <img src="/favicon.svg" alt="Mentora" className="w-full h-full object-contain p-1.5" />
-          </div>
-          <div className="flex flex-col">
-            <h1 className="text-lg font-bold leading-tight tracking-tight text-foreground">Mentora</h1>
-            <p className="text-muted-foreground text-[10px] font-bold uppercase tracking-widest">
-              Student Console
-            </p>
-          </div>
+        <div className="flex items-center px-2">
+          <img src="/Mentora.png" alt="Mentora" className="h-10 w-auto object-contain object-left" />
         </div>
 
         {/* Navigation Links */}
@@ -108,7 +100,7 @@ function StudentLayoutContent({ children, user }: { children: React.ReactNode; u
               <Menu className="size-6" />
             </button>
             <h2 className="text-xl font-bold text-foreground tracking-tight">
-              Mentora Portal
+              Student Console
             </h2>
           </div>
           <div className="flex items-center gap-4">

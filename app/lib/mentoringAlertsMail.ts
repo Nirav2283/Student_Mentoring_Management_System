@@ -1,19 +1,11 @@
 import nodemailer from "nodemailer";
 import {
+  escapeEmailHtml,
+  getMentoraLogoAttachment,
   mentoraEmailTemplate,
   mentoraField,
   mentoraInfoBox,
 } from "./emailTemplate";
-
-function escapeHtml(value: string | null | undefined): string {
-  if (!value) return "";
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
 function formatReadableDate(date: Date | null | undefined): string {
   if (!date) return "Not specified";
@@ -107,45 +99,42 @@ export async function sendHighStressOrAbsentAlert(
     const adminHtml = mentoraEmailTemplate({
       preheader: `${alertTitle}: ${input.studentName} (${input.enrollmentNo})`,
       body: `
-        <div style="height:4px; background:${badgeColor};"></div>
-        <div style="padding:36px 32px;">
-          <div style="display:inline-block; padding:4px 12px; border-radius:999px; background:${badgeBg}; color:${badgeColor}; font-size:11px; font-weight:800; letter-spacing:0.06em; text-transform:uppercase; margin-bottom:14px; font-family:'Segoe UI',Arial,sans-serif;">
-            ${escapeHtml(alertTitle)}
-          </div>
-          <h1 style="margin:0 0 8px; font-size:22px; font-weight:800; color:#1a1a1a; font-family:'Segoe UI',Arial,sans-serif;">
-            Immediate Attention Recommended
-          </h1>
-          <p style="margin:0 0 20px; font-size:14px; color:#6b7280; line-height:1.6; font-family:'Segoe UI',Arial,sans-serif;">
-            A mentoring session at <strong>${escapeHtml(input.collegeName)}</strong> was logged with flags requiring follow-up.
-          </p>
+        <div style="display:inline-block; padding:4px 10px; border-radius:0; background:${badgeBg}; color:${badgeColor}; border-left:3px solid ${badgeColor}; font-size:11px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; margin-bottom:14px;">
+          ${escapeEmailHtml(alertTitle)}
+        </div>
+        <h1 style="margin:0 0 12px; font-size:24px; font-weight:700; color:#1d1c1d; line-height:1.25; letter-spacing:-0.02em;">
+          Immediate Attention Recommended
+        </h1>
+        <p style="margin:0 0 20px; font-size:15px; color:#1d1c1d; line-height:1.6;">
+          A mentoring session at <strong>${escapeEmailHtml(input.collegeName)}</strong> was logged with flags requiring follow-up.
+        </p>
 
-          ${mentoraInfoBox(`
-            ${mentoraField("Student", `${escapeHtml(input.studentName)} (${escapeHtml(input.enrollmentNo)})`)}
-            ${mentoraField(
-              "Department & Semester",
-              `${escapeHtml(input.department || "N/A")} — Sem ${input.semester ?? "N/A"}`
-            )}
-            ${mentoraField("Mentor", escapeHtml(input.mentorName))}
-            ${mentoraField("Session Date", formatReadableDate(input.dateOfMentoring))}
-            ${mentoraField("Attendance Status", escapeHtml(input.attendanceStatus || "N/A"))}
-            ${mentoraField("Stress Level", escapeHtml(input.stressLevel || "N/A"))}
-            ${
-              input.nextMentoringDate
-                ? mentoraField("Next Mentoring Date", formatReadableDate(input.nextMentoringDate))
-                : ""
-            }
-          `)}
-
+        ${mentoraInfoBox(`
+          ${mentoraField("Student", `${escapeEmailHtml(input.studentName)} (${escapeEmailHtml(input.enrollmentNo)})`)}
+          ${mentoraField(
+            "Department & Semester",
+            `${escapeEmailHtml(input.department || "N/A")} — Sem ${input.semester ?? "N/A"}`
+          )}
+          ${mentoraField("Mentor", escapeEmailHtml(input.mentorName))}
+          ${mentoraField("Session Date", formatReadableDate(input.dateOfMentoring))}
+          ${mentoraField("Attendance Status", escapeEmailHtml(input.attendanceStatus || "N/A"))}
+          ${mentoraField("Stress Level", escapeEmailHtml(input.stressLevel || "N/A"))}
           ${
-            input.issuesDiscussed || input.absentRemarks || input.staffOpinion
-              ? `<div style="background:#f9fafb; border:1px solid #e5e7eb; border-radius:10px; padding:16px; margin-top:16px; font-size:13px; color:#374151; line-height:1.6; font-family:'Segoe UI',Arial,sans-serif;">
-                  ${input.issuesDiscussed ? `<p style="margin:0 0 8px;"><strong>Issues Discussed:</strong> ${escapeHtml(input.issuesDiscussed)}</p>` : ""}
-                  ${input.absentRemarks ? `<p style="margin:0 0 8px;"><strong>Absent Remarks:</strong> ${escapeHtml(input.absentRemarks)}</p>` : ""}
-                  ${input.staffOpinion ? `<p style="margin:0;"><strong>Mentor Remarks:</strong> ${escapeHtml(input.staffOpinion)}</p>` : ""}
-                </div>`
+            input.nextMentoringDate
+              ? mentoraField("Next Mentoring Date", formatReadableDate(input.nextMentoringDate))
               : ""
           }
-        </div>
+        `)}
+
+        ${
+          input.issuesDiscussed || input.absentRemarks || input.staffOpinion
+            ? `<div style="background:#f9fafb; border-left:3px solid #d1d5db; padding:14px 16px; margin-top:16px; font-size:14px; color:#1d1c1d; line-height:1.6;">
+                ${input.issuesDiscussed ? `<p style="margin:0 0 8px;"><strong>Issues Discussed:</strong> ${escapeEmailHtml(input.issuesDiscussed)}</p>` : ""}
+                ${input.absentRemarks ? `<p style="margin:0 0 8px;"><strong>Absent Remarks:</strong> ${escapeEmailHtml(input.absentRemarks)}</p>` : ""}
+                ${input.staffOpinion ? `<p style="margin:0;"><strong>Mentor Remarks:</strong> ${escapeEmailHtml(input.staffOpinion)}</p>` : ""}
+              </div>`
+            : ""
+        }
       `,
     });
 
@@ -155,6 +144,7 @@ export async function sendHighStressOrAbsentAlert(
         to: uniqueAdmins.join(", "),
         subject: `[Mentora ${alertTitle}] ${input.studentName} (${input.enrollmentNo})`,
         html: adminHtml,
+        attachments: getMentoraLogoAttachment(),
       });
       adminEmailsSent = uniqueAdmins.length;
     } catch (error) {
@@ -167,29 +157,26 @@ export async function sendHighStressOrAbsentAlert(
     const studentHtml = mentoraEmailTemplate({
       preheader: `Missed Mentoring Session Notice — ${formatReadableDate(input.dateOfMentoring)}`,
       body: `
-        <div style="height:4px; background:linear-gradient(90deg, #f5c518 0%, #f59e0b 100%);"></div>
-        <div style="padding:36px 32px;">
-          <h1 style="margin:0 0 8px; font-size:22px; font-weight:800; color:#1a1a1a; font-family:'Segoe UI',Arial,sans-serif;">
-            Missed Mentoring Session Notice
-          </h1>
-          <p style="margin:0 0 20px; font-size:14px; color:#6b7280; line-height:1.6; font-family:'Segoe UI',Arial,sans-serif;">
-            Hi ${escapeHtml(input.studentName)}, your mentoring session on <strong>${formatReadableDate(input.dateOfMentoring)}</strong> with <strong>${escapeHtml(input.mentorName)}</strong> was marked as <strong>ABSENT</strong>.
-          </p>
+        <h1 style="margin:0 0 12px; font-size:24px; font-weight:700; color:#1d1c1d; line-height:1.25; letter-spacing:-0.02em;">
+          Missed Mentoring Session Notice
+        </h1>
+        <p style="margin:0 0 20px; font-size:15px; color:#1d1c1d; line-height:1.6;">
+          Hi ${escapeEmailHtml(input.studentName)}, your mentoring session on <strong>${formatReadableDate(input.dateOfMentoring)}</strong> with <strong>${escapeEmailHtml(input.mentorName)}</strong> was marked as <strong>ABSENT</strong>.
+        </p>
 
-          ${mentoraInfoBox(`
-            ${mentoraField("Mentor", escapeHtml(input.mentorName))}
-            ${
-              input.absentRemarks
-                ? mentoraField("Remarks", escapeHtml(input.absentRemarks))
-                : ""
-            }
-            ${mentoraField("Next Mentoring Date", formatReadableDate(input.nextMentoringDate))}
-          `)}
+        ${mentoraInfoBox(`
+          ${mentoraField("Mentor", escapeEmailHtml(input.mentorName))}
+          ${
+            input.absentRemarks
+              ? mentoraField("Remarks", escapeEmailHtml(input.absentRemarks))
+              : ""
+          }
+          ${mentoraField("Next Mentoring Date", formatReadableDate(input.nextMentoringDate))}
+        `)}
 
-          <p style="margin:0; font-size:13px; color:#6b7280; line-height:1.6; font-family:'Segoe UI',Arial,sans-serif;">
-            Please connect with your mentor${input.mentorEmail ? ` (${escapeHtml(input.mentorEmail)})` : ""} if you need to reschedule.
-          </p>
-        </div>
+        <p style="margin:0; font-size:14px; color:#616061; line-height:1.6;">
+          Please connect with your mentor${input.mentorEmail ? ` (${escapeEmailHtml(input.mentorEmail)})` : ""} if you need to reschedule.
+        </p>
       `,
     });
 
@@ -199,6 +186,7 @@ export async function sendHighStressOrAbsentAlert(
         to: input.studentEmail,
         subject: `Missed Mentoring Session Notice (${formatReadableDate(input.dateOfMentoring)})`,
         html: studentHtml,
+        attachments: getMentoraLogoAttachment(),
       });
       studentEmailSent = true;
     } catch (error) {
@@ -238,26 +226,21 @@ export async function sendMeetingReminderEmail(
     const studentHtml = mentoraEmailTemplate({
       preheader: `Reminder: ${input.dateTypeLabel} on ${formattedDate} with ${input.mentorName}`,
       body: `
-        <div style="height:4px; background:linear-gradient(90deg, #f5c518 0%, #f59e0b 100%);"></div>
-        <div style="padding:36px 32px;">
-          <h1 style="margin:0 0 8px; font-size:22px; font-weight:800; color:#1a1a1a; font-family:'Segoe UI',Arial,sans-serif;">
-            Upcoming Mentoring Reminder
-          </h1>
-          <p style="margin:0 0 20px; font-size:14px; color:#6b7280; line-height:1.6; font-family:'Segoe UI',Arial,sans-serif;">
-            Hi ${escapeHtml(input.studentName)}, this is a reminder for your upcoming mentoring session at <strong>${escapeHtml(input.collegeName)}</strong>.
-          </p>
+        <h1 style="margin:0 0 12px; font-size:24px; font-weight:700; color:#1d1c1d; line-height:1.25; letter-spacing:-0.02em;">
+          Upcoming Mentoring Reminder
+        </h1>
+        <p style="margin:0 0 20px; font-size:15px; color:#1d1c1d; line-height:1.6;">
+          Hi ${escapeEmailHtml(input.studentName)}, this is a reminder for your upcoming mentoring session at <strong>${escapeEmailHtml(input.collegeName)}</strong>.
+        </p>
 
-          ${mentoraInfoBox(`
-            ${mentoraField(input.dateTypeLabel + " Date", formattedDate)}
-            ${mentoraField("Mentor", escapeHtml(input.mentorName))}
-            ${input.agenda ? mentoraField("Agenda", escapeHtml(input.agenda)) : ""}
-          `)}
-
-          <p style="margin:0; font-size:13px; color:#9ca3af; font-family:'Segoe UI',Arial,sans-serif;">
-            Please be on time and review any action items from your previous session.
-          </p>
-        </div>
+        ${mentoraInfoBox(`
+          ${mentoraField(input.dateTypeLabel + " Date", formattedDate)}
+          ${mentoraField("Mentor", escapeEmailHtml(input.mentorName))}
+          ${input.agenda ? mentoraField("Agenda", escapeEmailHtml(input.agenda)) : ""}
+        `)}
       `,
+      footerNote:
+        "Please be on time and review any action items from your previous session.",
     });
 
     try {
@@ -266,6 +249,7 @@ export async function sendMeetingReminderEmail(
         to: input.studentEmail,
         subject: `Reminder: Mentoring Session on ${formattedDate}`,
         html: studentHtml,
+        attachments: getMentoraLogoAttachment(),
       });
       sentTo.push(input.studentEmail);
     } catch (error) {
@@ -277,21 +261,18 @@ export async function sendMeetingReminderEmail(
     const mentorHtml = mentoraEmailTemplate({
       preheader: `Reminder: Mentoring session with ${input.studentName} on ${formattedDate}`,
       body: `
-        <div style="height:4px; background:linear-gradient(90deg, #f5c518 0%, #f59e0b 100%);"></div>
-        <div style="padding:36px 32px;">
-          <h1 style="margin:0 0 8px; font-size:22px; font-weight:800; color:#1a1a1a; font-family:'Segoe UI',Arial,sans-serif;">
-            Upcoming Mentoring Session
-          </h1>
-          <p style="margin:0 0 20px; font-size:14px; color:#6b7280; line-height:1.6; font-family:'Segoe UI',Arial,sans-serif;">
-            Hi ${escapeHtml(input.mentorName)}, you have an upcoming mentoring session scheduled.
-          </p>
+        <h1 style="margin:0 0 12px; font-size:24px; font-weight:700; color:#1d1c1d; line-height:1.25; letter-spacing:-0.02em;">
+          Upcoming Mentoring Session
+        </h1>
+        <p style="margin:0 0 20px; font-size:15px; color:#1d1c1d; line-height:1.6;">
+          Hi ${escapeEmailHtml(input.mentorName)}, you have an upcoming mentoring session scheduled.
+        </p>
 
-          ${mentoraInfoBox(`
-            ${mentoraField(input.dateTypeLabel + " Date", formattedDate)}
-            ${mentoraField("Student", escapeHtml(input.studentName))}
-            ${input.agenda ? mentoraField("Agenda", escapeHtml(input.agenda)) : ""}
-          `)}
-        </div>
+        ${mentoraInfoBox(`
+          ${mentoraField(input.dateTypeLabel + " Date", formattedDate)}
+          ${mentoraField("Student", escapeEmailHtml(input.studentName))}
+          ${input.agenda ? mentoraField("Agenda", escapeEmailHtml(input.agenda)) : ""}
+        `)}
       `,
     });
 
@@ -301,6 +282,7 @@ export async function sendMeetingReminderEmail(
         to: input.mentorEmail,
         subject: `Reminder: Mentoring with ${input.studentName} on ${formattedDate}`,
         html: mentorHtml,
+        attachments: getMentoraLogoAttachment(),
       });
       sentTo.push(input.mentorEmail);
     } catch (error) {

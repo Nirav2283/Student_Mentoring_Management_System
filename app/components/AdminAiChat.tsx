@@ -264,7 +264,7 @@ export default function AdminAiChat({ collegeName }: { collegeName?: string }) {
             <div className="flex items-center gap-3 min-w-0">
               <div className="size-9 rounded-full bg-white p-1.5 flex items-center justify-center shrink-0 shadow-xs">
                 <img
-                  src="/favicon.svg"
+                  src="/Mentora_Logo.svg"
                   alt="Mentora AI"
                   className="w-full h-full object-contain"
                 />
@@ -366,7 +366,7 @@ export default function AdminAiChat({ collegeName }: { collegeName?: string }) {
                     {!isUser && (
                       <div className="size-7 rounded-full bg-card border border-border p-1 flex items-center justify-center shrink-0 mt-0.5">
                         <img
-                          src="/favicon.svg"
+                          src="/Mentora_Logo.svg"
                           alt="Mentora AI"
                           className="w-full h-full object-contain"
                         />
@@ -479,7 +479,7 @@ export default function AdminAiChat({ collegeName }: { collegeName?: string }) {
         ) : (
           <div className="size-10 rounded-full bg-white p-1.5 flex items-center justify-center shadow-xs">
             <img
-              src="/favicon.svg"
+              src="/Mentora_Logo.svg"
               alt="Mentora AI"
               className="w-full h-full object-contain"
             />

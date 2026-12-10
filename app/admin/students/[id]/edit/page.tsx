@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useEffect, use } from "react";
 import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
+import { useNavProgress } from "@/app/components/NavigationProgress";
 import {
   DEPARTMENT_OPTIONS,
   DESCRIPTION_MAX_LENGTH,
@@ -23,6 +24,7 @@ const STUDENT_FIELD_MAP: Record<string, string> = {
 
 export default function EditStudentPage({ params }: { params: Promise<{ id: string }> }) {
   const router = useRouter();
+  const { navigate } = useNavProgress();
   const { id } = use(params);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
@@ -122,7 +124,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
       if (data.success) {
         toast.success("Student updated successfully!");
         router.refresh();
-        router.push(`/admin/students/${id}`);
+        navigate(`/admin/students/${id}`);
       } else {
         toast.error(data.message || "Failed to update student.");
         setLoading(false);

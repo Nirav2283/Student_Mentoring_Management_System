@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="8 23 224 224" role="img" aria-labelledby="title">
+  <title id="title">Mentora logo</title>
+  <g fill="none" stroke="#121C40">
+    <circle cx="120" cy="136" r="86" stroke-width="17"/>
+    <path d="M81 165v-57l39 38 39-38v57" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <path fill="#F5AA0A" d="M186 46c4 16 8 20 24 24-16 4-20 8-24 24-4-16-8-20-24-24 16-4 20-8 24-24Z"/>
+</svg>

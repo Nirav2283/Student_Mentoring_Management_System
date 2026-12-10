@@ -12,6 +12,7 @@ import { Separator } from "@/app/components/ui/separator";
 import { ArrowRight, CheckCircle, Building2, Users } from "lucide-react";
 import { trackedFetch } from "@/app/lib/trackedFetch";
 import { CollegeRegisterSchema, getZodFieldErrors } from "@/app/lib/validation";
+import { useNavProgress } from "@/app/components/NavigationProgress";
 
 const SidebarFeature = ({ title, desc }: { title: string; desc: string }) => (
   <div className="flex items-start gap-3">
@@ -24,7 +25,7 @@ const SidebarFeature = ({ title, desc }: { title: string; desc: string }) => (
 );
 
 export default function CollegeRegistration() {
-  const router = useRouter();
+  const { navigate } = useNavProgress();
   const [form, setForm] = useState({
     CollegeName: "",
     CollegeCode: "",
@@ -68,7 +69,7 @@ export default function CollegeRegistration() {
         return;
       }
 
-      router.push(`/register/setup-admin?CollegeID=${data.college.CollegeID}`);
+      navigate(`/register/setup-admin?CollegeID=${data.college.CollegeID}`);
     } catch {
       setError("Something went wrong. Please try again.");
       setLoading(false);
@@ -80,11 +81,8 @@ export default function CollegeRegistration() {
       {/* Header */}
       <header className="w-full border-b border-border bg-card/80 backdrop-blur-md top-0 z-50">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-10 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3">
-            <div className="flex items-center justify-center size-8 rounded-lg bg-card shadow-sm overflow-hidden border border-border">
-              <img src="/favicon.svg" alt="Mentora" className="w-full h-full object-contain p-1" />
-            </div>
-            <h2 className="text-lg font-bold tracking-tight">Mentora</h2>
+          <Link href="/" className="flex items-center">
+            <img src="/Mentora.png" alt="Mentora" className="h-11 w-auto object-contain" />
           </Link>
         </div>
       </header>

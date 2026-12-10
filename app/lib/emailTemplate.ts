@@ -1,17 +1,48 @@
-// Shared email template wrapper for Mentora emails
-// Provides a consistent, premium look across all email types
+import fs from "fs";
+import path from "path";
+
+const LOGO_CID = "mentora-logo";
 
 /**
- * Wraps email body content in a branded Mentora email template.
- * Uses inline styles only (email client compatibility).
- * Yellow/black theme matching the Mentora web UI.
+ * Returns an inline CID attachment for public/Mentora.png so the Mentora logo
+ * renders reliably in email clients (including Gmail and localhost dev).
+ */
+export function getMentoraLogoAttachment() {
+  const logoPath = path.join(process.cwd(), "public", "Mentora.png");
+  if (!fs.existsSync(logoPath)) {
+    return [];
+  }
+  return [
+    {
+      filename: "Mentora.png",
+      path: logoPath,
+      cid: LOGO_CID,
+    },
+  ];
+}
+
+export function escapeEmailHtml(value: string | null | undefined): string {
+  if (!value) return "";
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
+ * Clean, minimal, left-aligned Mentora email wrapper.
+ * Uses inline styles only for email client compatibility.
  */
 export function mentoraEmailTemplate({
   preheader = "",
   body,
+  footerNote = "If you didn't expect this email, you can safely ignore it.",
 }: {
   preheader?: string;
   body: string;
+  footerNote?: string;
 }) {
   return `
 <!DOCTYPE html>
@@ -27,47 +58,39 @@ export function mentoraEmailTemplate({
   </style>
   <![endif]-->
 </head>
-<body style="margin:0; padding:0; background-color:#f5f5f0; font-family:'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif; -webkit-font-smoothing:antialiased;">
-  <!-- Preheader (hidden preview text) -->
-  <div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">${preheader}</div>
+<body style="margin:0; padding:0; background-color:#ffffff; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif; color:#1d1c1d; -webkit-font-smoothing:antialiased;">
+  <div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">${escapeEmailHtml(preheader)}</div>
 
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f5f5f0; padding:40px 16px;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#ffffff; padding:32px 20px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="560" cellspacing="0" cellpadding="0" border="0" style="max-width:560px; width:100%;">
+        <table role="presentation" width="560" cellspacing="0" cellpadding="0" border="0" style="max-width:560px; width:100%; text-align:left;">
 
           <!-- Logo Header -->
           <tr>
-            <td align="center" style="padding-bottom:32px;">
-              <table role="presentation" cellspacing="0" cellpadding="0" border="0">
-                <tr>
-                  <td style="width:40px; height:40px; background-color:#f5c518; border-radius:10px; text-align:center; vertical-align:middle; font-size:20px; font-weight:800; color:#1a1a1a; font-family:'Segoe UI',Arial,sans-serif;">
-                    M
-                  </td>
-                  <td style="padding-left:12px; font-size:22px; font-weight:700; color:#1a1a1a; letter-spacing:-0.5px; font-family:'Segoe UI',Arial,sans-serif;">
-                    Mentora
-                  </td>
-                </tr>
-              </table>
+            <td style="padding-bottom:28px;">
+              <img src="cid:${LOGO_CID}" height="32" alt="Mentora" style="display:block; height:32px; width:auto; border:0;" />
             </td>
           </tr>
 
-          <!-- Main Card -->
+          <!-- Main Content -->
           <tr>
-            <td style="background-color:#ffffff; border-radius:16px; border:1px solid #e8e5de; box-shadow:0 1px 3px rgba(0,0,0,0.06); overflow:hidden;">
+            <td style="padding:0;">
               ${body}
             </td>
           </tr>
 
           <!-- Footer -->
           <tr>
-            <td style="padding:28px 20px 0; text-align:center;">
-              <p style="margin:0 0 6px; font-size:12px; color:#9ca3af; font-family:'Segoe UI',Arial,sans-serif;">
-                © ${new Date().getFullYear()} Mentora Inc. All rights reserved.
-              </p>
-              <p style="margin:0; font-size:11px; color:#b5b3ab; font-family:'Segoe UI',Arial,sans-serif;">
-                This is an automated email. If you didn't expect this, please contact support.
-              </p>
+            <td style="padding-top:28px;">
+              <div style="border-top:1px solid #e5e7eb; padding-top:20px;">
+                <p style="margin:0 0 6px; font-size:13px; color:#6b7280; line-height:1.5;">
+                  ${escapeEmailHtml(footerNote)}
+                </p>
+                <p style="margin:0; font-size:12px; color:#9ca3af;">
+                  © ${new Date().getFullYear()} Mentora. All rights reserved.
+                </p>
+              </div>
             </td>
           </tr>
 
@@ -79,13 +102,13 @@ export function mentoraEmailTemplate({
 </html>`;
 }
 
-/** Renders a prominent CTA button in Mentora yellow */
+/** Renders a square CTA button in Mentora yellow */
 export function mentoraButton(href: string, label: string) {
   return `
-    <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 auto;">
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:24px 0;">
       <tr>
-        <td style="background-color:#f5c518; border-radius:10px; text-align:center;">
-          <a href="${href}" target="_blank" style="display:inline-block; padding:14px 36px; font-size:15px; font-weight:700; color:#1a1a1a; text-decoration:none; font-family:'Segoe UI',Arial,sans-serif;">
+        <td style="background-color:#f5c518; border-radius:0; text-align:center;">
+          <a href="${href}" target="_blank" style="display:inline-block; padding:12px 26px; font-size:15px; font-weight:700; color:#1a1a1a; text-decoration:none; border-radius:0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;">
             ${label}
           </a>
         </td>
@@ -93,10 +116,10 @@ export function mentoraButton(href: string, label: string) {
     </table>`;
 }
 
-/** Renders an info/credentials box */
+/** Renders a clean left-accented info block */
 export function mentoraInfoBox(content: string) {
   return `
-    <div style="background-color:#fefce8; border:1px dashed #f5c518; border-radius:12px; padding:24px; margin:24px 0;">
+    <div style="background-color:#fafafa; border:1px solid #e5e7eb; border-left:3px solid #f5c518; padding:18px 20px; margin:22px 0;">
       ${content}
     </div>`;
 }
@@ -104,8 +127,8 @@ export function mentoraInfoBox(content: string) {
 /** Renders a label + value pair inside an info box */
 export function mentoraField(label: string, value: string) {
   return `
-    <div style="margin-bottom:14px;">
-      <div style="font-size:11px; color:#92845a; text-transform:uppercase; letter-spacing:0.08em; font-weight:700; margin-bottom:3px; font-family:'Segoe UI',Arial,sans-serif;">${label}</div>
-      <div style="font-size:16px; color:#1a1a1a; font-weight:600; font-family:'Consolas','Monaco',monospace;">${value}</div>
+    <div style="margin-bottom:12px;">
+      <div style="font-size:11px; color:#6b7280; text-transform:uppercase; letter-spacing:0.06em; font-weight:700; margin-bottom:2px;">${label}</div>
+      <div style="font-size:15px; color:#1a1a1a; font-weight:600; font-family:'Consolas','Monaco',monospace;">${value}</div>
     </div>`;
 }

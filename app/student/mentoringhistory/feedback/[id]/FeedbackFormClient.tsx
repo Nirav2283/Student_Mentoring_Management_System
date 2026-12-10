@@ -8,6 +8,7 @@ import { Button } from '@/app/components/ui/button';
 import { Textarea } from '@/app/components/ui/textarea';
 import { toast } from 'sonner';
 import { trackedFetch } from "@/app/lib/trackedFetch";
+import { useNavProgress } from "@/app/components/NavigationProgress";
 import {
   DESCRIPTION_MAX_LENGTH,
   StudentFeedbackSchema,
@@ -20,6 +21,7 @@ export default function FeedbackFormClient({ sessionId }: { sessionId: number })
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
+  const { navigate } = useNavProgress();
 
   const starLevels = [
     { label: 'POOR', value: 1 },
@@ -56,7 +58,7 @@ export default function FeedbackFormClient({ sessionId }: { sessionId: number })
       }
 
       toast.success('Feedback submitted successfully!');
-      router.push(`/student/mentoringhistory/${sessionId}`);
+      navigate(`/student/mentoringhistory/${sessionId}`);
       router.refresh();
     } catch (err: any) {
       console.error(err);

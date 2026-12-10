@@ -4,6 +4,7 @@ import { useState, useEffect, use } from "react";
 import AddStudentMentor from "@/app/ui/AddStudentMentor";
 import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
+import { useNavProgress } from "@/app/components/NavigationProgress";
 import {
   DEPARTMENT_OPTIONS,
   DESCRIPTION_MAX_LENGTH,
@@ -22,6 +23,7 @@ const MENTOR_FIELD_MAP: Record<string, string> = {
 
 export default function EditMentorPage({ params }: { params: Promise<{ id: string }> }) {
   const router = useRouter();
+  const { navigate } = useNavProgress();
   const { id } = use(params);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
@@ -163,7 +165,7 @@ export default function EditMentorPage({ params }: { params: Promise<{ id: strin
 
       toast.success("Mentor updated successfully!");
       router.refresh();
-      router.push(`/admin/mentors/${id}`);
+      navigate(`/admin/mentors/${id}`);
     } catch (err) {
       console.error(err);
       toast.error("Something went wrong. Please try again.");

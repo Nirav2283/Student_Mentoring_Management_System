@@ -11,10 +11,11 @@ import { Eye, EyeOff, CheckCircle2, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
 import { ResetPasswordSchema, getZodFieldErrors } from "@/app/lib/validation";
+import { useNavProgress } from "@/app/components/NavigationProgress";
 
 export default function ResetPasswordForm() {
   const params = useSearchParams();
-  const router = useRouter();
+  const { navigate } = useNavProgress();
   const token = params.get("token");
 
   const [showPassword, setShowPassword] = useState(false);
@@ -67,7 +68,7 @@ export default function ResetPasswordForm() {
 
       setSuccess("Password updated successfully! Redirecting to login...");
       toast.success("Password updated successfully!");
-      setTimeout(() => router.push("/login"), 3000);
+      setTimeout(() => navigate("/login"), 3000);
     } catch (err) {
       setError("Server error. Try again.");
       toast.error("Server error. Please try again.");
@@ -79,10 +80,7 @@ export default function ResetPasswordForm() {
   return (
     <div className="font-sans bg-background min-h-screen flex flex-col items-center justify-center p-6">
       <div className="mb-8 flex flex-col items-center">
-        <div className="flex items-center justify-center size-12 rounded-xl bg-card shadow-sm overflow-hidden border border-border mb-3">
-          <img src="/favicon.svg" alt="Mentora" className="w-full h-full object-contain p-1.5" />
-        </div>
-        <h1 className="text-lg font-bold text-foreground">Mentora</h1>
+        <img src="/Mentora.png" alt="Mentora" className="h-12 w-auto object-contain" />
       </div>
 
       <Card className="w-full max-w-[440px]">

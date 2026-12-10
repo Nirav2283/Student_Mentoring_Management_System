@@ -960,7 +960,7 @@ export default function PreMentoringVoicePage() {
                       <Loader2 className="size-9 animate-spin" />
                     ) : (
                       <img
-                        src="/favicon.svg"
+                        src="/Mentora_Logo.svg"
                         alt="Mentora AI"
                         className="size-12 object-contain"
                       />

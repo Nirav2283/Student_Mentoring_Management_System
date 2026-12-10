@@ -21,8 +21,8 @@ export const metadata: Metadata = {
   title: "Mentora",
   description: "Mentoring Management System",
   icons: {
-    icon: "/favicon.svg",
-    shortcut: "/favicon.svg",
+    icon: "/Mentora_Logo.svg",
+    shortcut: "/Mentora_Logo.svg",
   },
 };
 

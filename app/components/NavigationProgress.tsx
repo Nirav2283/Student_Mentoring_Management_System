@@ -30,29 +30,46 @@ export function NavigationProgressProvider({
   const router = useRouter();
   const pathname = usePathname();
   const pendingRef = useRef(false);
+  const safetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const stopNavigation = useCallback(() => {
+    if (safetyTimerRef.current) {
+      clearTimeout(safetyTimerRef.current);
+      safetyTimerRef.current = null;
+    }
+    if (!pendingRef.current) return;
+    pendingRef.current = false;
+    endRequest();
+  }, []);
 
   const startNavigation = useCallback(() => {
     if (pendingRef.current) return;
 
     pendingRef.current = true;
     startRequest();
-  }, []);
+
+    // Prevent stuck overlay if a navigation is cancelled or redirects to the same URL
+    safetyTimerRef.current = setTimeout(() => {
+      stopNavigation();
+    }, 10_000);
+  }, [stopNavigation]);
 
   const navigate = useCallback(
     (href: string) => {
-      if (href === pathname) return;
+      const target = new URL(href, window.location.origin);
+      const current = new URL(window.location.href);
+      if (target.pathname === current.pathname && target.search === current.search) {
+        return;
+      }
       startNavigation();
       router.push(href);
     },
-    [pathname, router, startNavigation]
+    [router, startNavigation]
   );
 
   useEffect(() => {
-    if (!pendingRef.current) return;
-
-    pendingRef.current = false;
-    endRequest();
-  }, [pathname]);
+    stopNavigation();
+  }, [pathname, stopNavigation]);
 
   useEffect(() => {
     const handleLinkClick = (event: MouseEvent) => {
@@ -78,17 +95,27 @@ export function NavigationProgressProvider({
       }
 
       const destination = new URL(link.href, window.location.href);
-      if (
-        destination.origin === window.location.origin &&
-        destination.pathname !== pathname
-      ) {
+      const isSameOrigin = destination.origin === window.location.origin;
+      const isDifferentRoute =
+        destination.pathname !== window.location.pathname ||
+        destination.search !== window.location.search;
+
+      if (isSameOrigin && isDifferentRoute) {
         startNavigation();
       }
     };
 
-    document.addEventListener("click", handleLinkClick);
-    return () => document.removeEventListener("click", handleLinkClick);
-  }, [pathname, startNavigation]);
+    const handlePopState = () => {
+      startNavigation();
+    };
+
+    document.addEventListener("click", handleLinkClick, { capture: true });
+    window.addEventListener("popstate", handlePopState);
+    return () => {
+      document.removeEventListener("click", handleLinkClick, { capture: true });
+      window.removeEventListener("popstate", handlePopState);
+    };
+  }, [startNavigation]);
 
   return (
     <NavProgressCtx.Provider value={{ navigate, startNavigation }}>
