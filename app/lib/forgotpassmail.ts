@@ -32,8 +32,13 @@ export const sendResetEmail = async (email: string, link: string) => {
       <p style="margin:20px 0 0; font-size:14px; color:#616061; line-height:1.5;">
         This link will expire in <strong>15 minutes</strong>.
       </p>
+      <p style="margin:12px 0 0; font-size:12px; color:#6b7280; line-height:1.5; word-break:break-all;">
+        If the button doesn't work, copy this link into your browser:
+        <a href="${safeLink}" style="color:#1264a3;">${safeLink}</a>
+      </p>
     `,
-    footerNote: `If you didn't request a password reset, there's nothing to worry about — you can safely ignore this email.<br><br>If the button doesn't work, copy this link into your browser: <a href="${safeLink}" style="color:#1264a3; word-break:break-all;">${safeLink}</a>`,
+    footerNote:
+      "If you didn't request a password reset, there's nothing to worry about — you can safely ignore this email.",
   });
 
   await transporter.sendMail({

@@ -65,7 +65,11 @@ async function handleReminders(req: Request, rawDaysAhead: unknown) {
         OR: [{ ToDate: null }, { ToDate: { gt: now } }],
       },
       OR: [
-        { ScheduledMeetingDate: { gte: windowStart, lte: windowEnd } },
+        {
+          DateOfMentoring: null,
+          AttendanceStatus: null,
+          ScheduledMeetingDate: { gte: windowStart, lte: windowEnd },
+        },
         { NextMentoringDate: { gte: windowStart, lte: windowEnd } },
       ],
     },
@@ -102,7 +106,10 @@ async function handleReminders(req: Request, rawDaysAhead: unknown) {
   for (const s of sessions) {
     if (s.studentmentor.student.Status === false) continue;
 
+    const isConducted = Boolean(s.DateOfMentoring || s.AttendanceStatus);
+
     const scheduledInWindow =
+      !isConducted &&
       s.ScheduledMeetingDate &&
       s.ScheduledMeetingDate >= windowStart &&
       s.ScheduledMeetingDate <= windowEnd;
@@ -112,42 +119,51 @@ async function handleReminders(req: Request, rawDaysAhead: unknown) {
       s.NextMentoringDate >= windowStart &&
       s.NextMentoringDate <= windowEnd;
 
-    const targetDate = scheduledInWindow
-      ? s.ScheduledMeetingDate!
-      : nextInWindow
-        ? s.NextMentoringDate!
-        : null;
+    const candidates: Array<{
+      date: Date;
+      type: "Scheduled Meeting" | "Next Mentoring";
+    }> = [];
 
-    if (!targetDate) continue;
+    if (nextInWindow) {
+      candidates.push({
+        date: s.NextMentoringDate!,
+        type: "Next Mentoring",
+      });
+    }
+    if (scheduledInWindow) {
+      candidates.push({
+        date: s.ScheduledMeetingDate!,
+        type: "Scheduled Meeting",
+      });
+    }
 
-    const dateKey = targetDate.toISOString().split("T")[0];
-    const dedupKey = `${s.StudentMentorID}:${dateKey}`;
-    if (seenKeys.has(dedupKey)) continue;
-    seenKeys.add(dedupKey);
+    for (const candidate of candidates) {
+      const targetDate = candidate.date;
+      const dateKey = targetDate.toISOString().split("T")[0];
+      const dedupKey = `${s.StudentMentorID}:${dateKey}`;
+      if (seenKeys.has(dedupKey)) continue;
+      seenKeys.add(dedupKey);
 
-    const dateTypeLabel = scheduledInWindow
-      ? "Scheduled Meeting"
-      : "Next Mentoring";
+      const result = await sendMeetingReminderEmail({
+        studentName: s.studentmentor.student.StudentName,
+        studentEmail: s.studentmentor.student.EmailAddress,
+        mentorName: s.studentmentor.mentor.MentorName,
+        mentorEmail: s.studentmentor.mentor.EmailAddress,
+        collegeName: s.studentmentor.college?.CollegeName || "Your College",
+        meetingDate: targetDate,
+        dateTypeLabel: candidate.type,
+        agenda: s.MentoringMeetingAgenda,
+      });
 
-    const result = await sendMeetingReminderEmail({
-      studentName: s.studentmentor.student.StudentName,
-      studentEmail: s.studentmentor.student.EmailAddress,
-      mentorName: s.studentmentor.mentor.MentorName,
-      mentorEmail: s.studentmentor.mentor.EmailAddress,
-      collegeName: s.studentmentor.college?.CollegeName || "Your College",
-      meetingDate: targetDate,
-      dateTypeLabel,
-      agenda: s.MentoringMeetingAgenda,
-    });
-
-    emailsSent += result.sentTo.length;
-    details.push({
-      studentName: s.studentmentor.student.StudentName,
-      mentorName: s.studentmentor.mentor.MentorName,
-      meetingDate: dateKey,
-      type: dateTypeLabel,
-      sentTo: result.sentTo,
-    });
+      emailsSent += result.sentTo.length;
+      details.push({
+        studentName: s.studentmentor.student.StudentName,
+        mentorName: s.studentmentor.mentor.MentorName,
+        meetingDate: dateKey,
+        type: candidate.type,
+        sentTo: result.sentTo,
+      });
+    }
   }
 
   return NextResponse.json({

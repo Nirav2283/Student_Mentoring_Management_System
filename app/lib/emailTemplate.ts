@@ -3,11 +3,31 @@ import path from "path";
 
 const LOGO_CID = "mentora-logo";
 
+function getPublicLogoUrl(): string | null {
+  const webUrl = process.env.WEB_URL?.trim();
+  if (!webUrl || !webUrl.startsWith("https://")) {
+    return null;
+  }
+  try {
+    const parsed = new URL(webUrl);
+    if (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") {
+      return null;
+    }
+    return `${webUrl.replace(/\/+$/, "")}/Mentora.png`;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Returns an inline CID attachment for public/Mentora.png so the Mentora logo
- * renders reliably in email clients (including Gmail and localhost dev).
+ * In production (HTTPS WEB_URL), uses a hosted image URL with no attachment
+ * so mail clients do not display an attachment pill.
+ * Falls back to an inline CID attachment on localhost so the logo still renders.
  */
 export function getMentoraLogoAttachment() {
+  if (getPublicLogoUrl()) {
+    return [];
+  }
   const logoPath = path.join(process.cwd(), "public", "Mentora.png");
   if (!fs.existsSync(logoPath)) {
     return [];
@@ -17,6 +37,7 @@ export function getMentoraLogoAttachment() {
       filename: "Mentora.png",
       path: logoPath,
       cid: LOGO_CID,
+      contentDisposition: "inline" as const,
     },
   ];
 }
@@ -44,6 +65,8 @@ export function mentoraEmailTemplate({
   body: string;
   footerNote?: string;
 }) {
+  const logoSrc = getPublicLogoUrl() ?? `cid:${LOGO_CID}`;
+
   return `
 <!DOCTYPE html>
 <html lang="en">
@@ -69,7 +92,7 @@ export function mentoraEmailTemplate({
           <!-- Logo Header -->
           <tr>
             <td style="padding-bottom:28px;">
-              <img src="cid:${LOGO_CID}" height="32" alt="Mentora" style="display:block; height:32px; width:auto; border:0;" />
+              <img src="${logoSrc}" height="32" alt="Mentora" style="display:block; height:32px; width:auto; border:0;" />
             </td>
           </tr>
 
@@ -104,6 +127,8 @@ export function mentoraEmailTemplate({
 
 /** Renders a square CTA button in Mentora yellow */
 export function mentoraButton(href: string, label: string) {
+  const logoSrc = getPublicLogoUrl() ?? `cid:${LOGO_CID}`;
+
   return `
     <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:24px 0;">
       <tr>
@@ -118,6 +143,8 @@ export function mentoraButton(href: string, label: string) {
 
 /** Renders a clean left-accented info block */
 export function mentoraInfoBox(content: string) {
+  const logoSrc = getPublicLogoUrl() ?? `cid:${LOGO_CID}`;
+
   return `
     <div style="background-color:#fafafa; border:1px solid #e5e7eb; border-left:3px solid #f5c518; padding:18px 20px; margin:22px 0;">
       ${content}
@@ -126,6 +153,8 @@ export function mentoraInfoBox(content: string) {
 
 /** Renders a label + value pair inside an info box */
 export function mentoraField(label: string, value: string) {
+  const logoSrc = getPublicLogoUrl() ?? `cid:${LOGO_CID}`;
+
   return `
     <div style="margin-bottom:12px;">
       <div style="font-size:11px; color:#6b7280; text-transform:uppercase; letter-spacing:0.06em; font-weight:700; margin-bottom:2px;">${label}</div>

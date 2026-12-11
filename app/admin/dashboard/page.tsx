@@ -81,7 +81,11 @@ export default async function DashboardPage() {
           OR: [{ ToDate: null }, { ToDate: { gt: now } }],
         },
         OR: [
-          { ScheduledMeetingDate: { gte: windowStart, lte: twoDaysEnd } },
+          {
+            DateOfMentoring: null,
+            AttendanceStatus: null,
+            ScheduledMeetingDate: { gte: windowStart, lte: twoDaysEnd },
+          },
           { NextMentoringDate: { gte: windowStart, lte: twoDaysEnd } },
         ],
       },
@@ -93,7 +97,11 @@ export default async function DashboardPage() {
           OR: [{ ToDate: null }, { ToDate: { gt: now } }],
         },
         OR: [
-          { ScheduledMeetingDate: { gte: windowStart, lte: sevenDaysEnd } },
+          {
+            DateOfMentoring: null,
+            AttendanceStatus: null,
+            ScheduledMeetingDate: { gte: windowStart, lte: sevenDaysEnd },
+          },
           { NextMentoringDate: { gte: windowStart, lte: sevenDaysEnd } },
         ],
       },
