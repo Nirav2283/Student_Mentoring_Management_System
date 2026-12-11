@@ -7,6 +7,7 @@ import { Badge } from '@/app/components/ui/badge';
 import { toast } from 'sonner';
 import { trackedFetch } from "@/app/lib/trackedFetch";
 import { useNavProgress } from "@/app/components/NavigationProgress";
+import { NotifyParentWhatsAppButton } from "@/app/components/NotifyParentWhatsApp";
 import {
   DESCRIPTION_MAX_LENGTH,
   MentoringSessionSchema,
@@ -72,6 +73,19 @@ const SessionRecordForm = () => {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [polishingField, setPolishingField] = useState<'Description' | 'AbsentRemarks' | null>(null);
   const [undoDrafts, setUndoDrafts] = useState<{ Description?: string; AbsentRemarks?: string }>({});
+  const [savedSummary, setSavedSummary] = useState<{
+    studentId?: number;
+    studentName: string;
+    parentMobileNo: string;
+    attendanceStatus: string;
+    stressLevel: string;
+    dateOfMentoring: string;
+    nextMentoringDate: string;
+    agenda: string;
+    issuesDiscussed: string;
+    description: string;
+    absentRemarks: string;
+  } | null>(null);
 
   const [formData, setFormData] = useState({
     StudentMentorID: '',
@@ -286,14 +300,33 @@ const SessionRecordForm = () => {
       const data = await res.json();
 
       if (data.success) {
+        const selectedStudent = students.find(
+          (s) => s.StudentMentorID === Number(formData.StudentMentorID)
+        );
         setMessage({ type: 'success', text: 'Session recorded successfully!' });
         toast.success('Session recorded successfully!');
-        setTimeout(() => {
-          const studentId = students.find(s => s.StudentMentorID === Number(formData.StudentMentorID))?.StudentID;
-          if (studentId) {
-            navigate(`/mentor/students/${studentId}`);
-          }
-        }, 2000);
+
+        if (formData.ParentMobileNo.trim()) {
+          setSavedSummary({
+            studentId: selectedStudent?.StudentID,
+            studentName: selectedStudent?.StudentName || 'Student',
+            parentMobileNo: formData.ParentMobileNo.trim(),
+            attendanceStatus: formData.AttendanceStatus,
+            stressLevel: formData.StressLevel,
+            dateOfMentoring: formData.DateOfMentoring,
+            nextMentoringDate: formData.NextMentoringDate,
+            agenda: formData.MentoringMeetingAgenda,
+            issuesDiscussed: formData.IssuesDiscussed,
+            description: formData.Description,
+            absentRemarks: formData.AbsentRemarks,
+          });
+        } else {
+          setTimeout(() => {
+            if (selectedStudent?.StudentID) {
+              navigate(`/mentor/students/${selectedStudent.StudentID}`);
+            }
+          }, 2000);
+        }
       } else {
         setMessage({ type: 'error', text: data.message || 'Failed to record session' });
         toast.error(data.message || 'Failed to record session');
@@ -324,9 +357,36 @@ const SessionRecordForm = () => {
         </div>
 
         {message && (
-          <div className={`p-4 rounded-xl flex items-center gap-3 ${message.type === 'success' ? 'bg-green-50 text-green-700 border border-green-100' : 'bg-red-50 text-red-700 border border-red-100'}`}>
-            {message.type === 'success' ? <CheckCircle2 className="w-5 h-5" /> : <AlertCircle className="w-5 h-5" />}
-            <p className="text-sm font-bold">{message.text}</p>
+          <div className={`p-4 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${message.type === 'success' ? 'bg-green-50 text-green-700 border border-green-100' : 'bg-red-50 text-red-700 border border-red-100'}`}>
+            <div className="flex items-center gap-3">
+              {message.type === 'success' ? <CheckCircle2 className="w-5 h-5 shrink-0" /> : <AlertCircle className="w-5 h-5 shrink-0" />}
+              <p className="text-sm font-bold">{message.text}</p>
+            </div>
+            {savedSummary && message.type === 'success' && (
+              <div className="flex flex-wrap items-center gap-2">
+                <NotifyParentWhatsAppButton
+                  parentMobileNo={savedSummary.parentMobileNo}
+                  studentName={savedSummary.studentName}
+                  attendanceStatus={savedSummary.attendanceStatus}
+                  stressLevel={savedSummary.stressLevel}
+                  dateOfMentoring={savedSummary.dateOfMentoring}
+                  nextMentoringDate={savedSummary.nextMentoringDate}
+                  agenda={savedSummary.agenda}
+                  issuesDiscussed={savedSummary.issuesDiscussed}
+                  description={savedSummary.description}
+                  absentRemarks={savedSummary.absentRemarks}
+                />
+                {savedSummary.studentId && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/mentor/students/${savedSummary.studentId}`)}
+                    className="px-3 py-1.5 rounded-md border border-green-300 bg-white text-xs font-bold text-green-800 hover:bg-green-100 transition-colors"
+                  >
+                    View Student Profile
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
 

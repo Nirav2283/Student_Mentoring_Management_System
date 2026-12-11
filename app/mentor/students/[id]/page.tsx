@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Brain, CheckCircle, UserCheck, X, AlertCircle, ClipboardList } from "lucide-react";
 import { EmptyState } from "@/app/components/EmptyState";
 import { PrintStudentDossierControls } from "@/app/components/PrintStudentDossier";
+import { NotifyParentWhatsAppButton } from "@/app/components/NotifyParentWhatsApp";
 
 export default async function StudentProfile({
   params,
@@ -108,6 +109,9 @@ export default async function StudentProfile({
     const presentCount = sessions.filter((s: any) => s.AttendanceStatus === "PRESENT").length;
     attendancePercentage = Math.round((presentCount / totalsession) * 100);
   }
+
+  const fallbackParentMobile =
+    sessions.find((s: any) => s.ParentMobileNo)?.ParentMobileNo ?? null;
 
   const printableSessions = sessions.map((s: any) => ({
     StudentMentoringID: s.StudentMentoringID,
@@ -370,6 +374,7 @@ export default async function StudentProfile({
                       <th className="px-6 py-4">Issues Discussed</th>
                       <th className="px-6 py-4">Parent Status</th>
                       <th className="px-6 py-4">Attendance</th>
+                      <th className="px-6 py-4 text-right">Parent Update</th>
                     </tr>
                   </thead>
 
@@ -428,6 +433,25 @@ export default async function StudentProfile({
                       >
                         {session.AttendanceStatus}
                       </span>
+                    </td>
+
+                    {/* Parent WhatsApp */}
+                    <td className="px-6 py-4 text-right whitespace-nowrap">
+                      <NotifyParentWhatsAppButton
+                        compact
+                        parentMobileNo={session.ParentMobileNo || fallbackParentMobile}
+                        studentName={student.StudentName}
+                        mentorName={mentor?.MentorName ?? undefined}
+                        collegeName={student.college?.CollegeName ?? undefined}
+                        dateOfMentoring={session.DateOfMentoring ? new Date(session.DateOfMentoring).toISOString() : null}
+                        nextMentoringDate={session.NextMentoringDate ? new Date(session.NextMentoringDate).toISOString() : null}
+                        attendanceStatus={session.AttendanceStatus}
+                        stressLevel={session.StressLevel}
+                        agenda={session.MentoringMeetingAgenda}
+                        issuesDiscussed={session.IssuesDiscussed}
+                        description={session.Description}
+                        absentRemarks={session.AbsentRemarks}
+                      />
                     </td>
                   </tr>
                 ))}

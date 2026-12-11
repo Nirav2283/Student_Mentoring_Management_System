@@ -1,9 +1,10 @@
 import React from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Users, Calendar, TrendingUp } from "lucide-react";
+import { Users, Calendar, TrendingUp, MessageCircle } from "lucide-react";
 import { getSessionUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
+import { buildStudentReminderMessage, buildWhatsAppUrl } from "@/app/lib/whatsapp";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/components/ui/card";
 import { Badge } from "@/app/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
@@ -47,7 +48,7 @@ const MentorshipDashboard = async () => {
       },
       select: {
         StudentMentorID: true,
-        student: { select: { StudentName: true } },
+        student: { select: { StudentName: true, MobileNo: true } },
         studentmentoring: {
           orderBy: { CreatedAt: "desc" },
           take: 1,
@@ -122,6 +123,14 @@ const MentorshipDashboard = async () => {
                   const lastSession = sm.studentmentoring[0];
                   const dateText = lastSession?.NextMentoringDate
                     ? new Date(lastSession.NextMentoringDate).toLocaleDateString() : "Never Mentored";
+                  const waUrl = buildWhatsAppUrl(
+                    sm.student.MobileNo,
+                    buildStudentReminderMessage({
+                      studentName: sm.student.StudentName,
+                      mentorName: mentor.MentorName,
+                      meetingDate: lastSession?.NextMentoringDate ?? null,
+                    })
+                  );
                   return (
                     <TableRow key={sm.StudentMentorID}>
                       <TableCell className="text-sm font-medium">{dateText}</TableCell>
@@ -136,7 +145,21 @@ const MentorshipDashboard = async () => {
                         </div>
                       </TableCell>
                       <TableCell className="text-right">
-                        <Badge variant="secondary">Upcoming</Badge>
+                        <div className="inline-flex items-center justify-end gap-2">
+                          <Badge variant="secondary">Upcoming</Badge>
+                          {waUrl && (
+                            <a
+                              href={waUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={`Send WhatsApp reminder to ${sm.student.StudentName}`}
+                              className="inline-flex items-center gap-1 rounded-md border border-emerald-600/30 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
+                            >
+                              <MessageCircle className="size-3.5" />
+                              Remind
+                            </a>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
@@ -166,10 +189,20 @@ const MentorshipDashboard = async () => {
                 <TableRow className="bg-muted/50">
                   <TableHead>Student Name</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {pendingList.map((sm) => (
+                {pendingList.map((sm) => {
+                  const waUrl = buildWhatsAppUrl(
+                    sm.student.MobileNo,
+                    buildStudentReminderMessage({
+                      studentName: sm.student.StudentName,
+                      mentorName: mentor.MentorName,
+                      isAbsentFollowUp: true,
+                    })
+                  );
+                  return (
                   <TableRow key={sm.StudentMentorID}>
                     <TableCell>
                       <div className="flex items-center gap-3">
@@ -184,8 +217,25 @@ const MentorshipDashboard = async () => {
                     <TableCell>
                       <Badge variant="destructive">Absent in last session</Badge>
                     </TableCell>
+                    <TableCell className="text-right">
+                      {waUrl ? (
+                        <a
+                          href={waUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={`Message ${sm.student.StudentName} on WhatsApp`}
+                          className="inline-flex items-center gap-1 rounded-md border border-emerald-600/30 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
+                        >
+                          <MessageCircle className="size-3.5" />
+                          WhatsApp
+                        </a>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">No phone</span>
+                      )}
+                    </TableCell>
                   </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
           )}
