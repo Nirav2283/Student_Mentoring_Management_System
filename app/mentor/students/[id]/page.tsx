@@ -4,6 +4,7 @@ import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { Brain, CheckCircle, UserCheck, X, AlertCircle, ClipboardList } from "lucide-react";
 import { EmptyState } from "@/app/components/EmptyState";
+import { PrintStudentDossierControls } from "@/app/components/PrintStudentDossier";
 
 export default async function StudentProfile({
   params,
@@ -26,6 +27,7 @@ export default async function StudentProfile({
       },
     },
     include: {
+      college: { select: { CollegeName: true } },
       department: { select: { DepartmentName: true } },
       studentmentor: {
         where: { CollegeID: user.CollegeID },
@@ -107,10 +109,40 @@ export default async function StudentProfile({
     attendancePercentage = Math.round((presentCount / totalsession) * 100);
   }
 
+  const printableSessions = sessions.map((s: any) => ({
+    StudentMentoringID: s.StudentMentoringID,
+    DateOfMentoring: s.DateOfMentoring ? new Date(s.DateOfMentoring).toISOString() : null,
+    NextMentoringDate: s.NextMentoringDate ? new Date(s.NextMentoringDate).toISOString() : null,
+    MentoringMeetingAgenda: s.MentoringMeetingAgenda ?? null,
+    IssuesDiscussed: s.IssuesDiscussed ?? null,
+    AttendanceStatus: s.AttendanceStatus ?? null,
+    IsParentPresent: s.IsParentPresent ?? null,
+    StressLevel: s.StressLevel ?? null,
+    StaffOpinion: s.StaffOpinion ?? null,
+  }));
+
   return (
     <div className="min-h-screen p-4 md:p-8 text-foreground">
       <div className="max-w-7xl mx-auto space-y-6">
+        <div className="flex justify-end">
+          <PrintStudentDossierControls
+            collegeName={student.college?.CollegeName || "College"}
+            student={{
+              StudentName: student.StudentName,
+              EnrollmentNo: student.EnrollmentNo,
+              DepartmentName: student.department?.DepartmentName || "Unassigned",
+              CurrentSem: student.CurrentSem,
+              MobileNo: student.MobileNo,
+              EmailAddress: student.EmailAddress,
+              MentorName: mentor?.MentorName ?? null,
+            }}
+            attendancePercentage={attendancePercentage}
+            sessions={printableSessions}
+          />
+        </div>
+
         {/* Profile Section */}
+        <div className="print:hidden space-y-6">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 min-w-0 bg-card rounded-xl shadow-sm border border-border p-6">
             <div className="flex items-start justify-between mb-6">
@@ -411,6 +443,7 @@ export default async function StudentProfile({
           </div>
           </>
           )}
+        </div>
         </div>
       </div>
     </div>

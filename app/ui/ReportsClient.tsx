@@ -3,8 +3,13 @@
 import React from 'react';
 import { Star } from 'lucide-react';
 import { Card, CardContent } from '@/app/components/ui/card';
+import {
+    PrintDepartmentAuditButton,
+    type DepartmentAuditRow,
+} from '@/app/components/PrintDepartmentAudit';
 
 interface ReportsClientProps {
+    collegeName: string;
     totalStudents: number;
     totalMentors: number;
     totalSessions: number;
@@ -13,10 +18,13 @@ interface ReportsClientProps {
     avgRatingStudent: string;
     monthlySessions: number;
     attendanceStats: number;
+    highStressCases: number;
+    departmentStats: DepartmentAuditRow[];
     chartData: number[];
 }
 
 const ReportsClient: React.FC<ReportsClientProps> = ({
+    collegeName,
     totalStudents,
     totalMentors,
     totalSessions,
@@ -25,6 +33,8 @@ const ReportsClient: React.FC<ReportsClientProps> = ({
     avgRatingStudent,
     monthlySessions,
     attendanceStats,
+    highStressCases,
+    departmentStats,
     chartData
 }) => {
     return (
@@ -32,7 +42,7 @@ const ReportsClient: React.FC<ReportsClientProps> = ({
             <main className="max-w-7xl mx-auto px-6 py-10 space-y-8">
                 {/* Header */}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                    <div>
+                    <div className="print:hidden">
                         <h1 className="text-4xl font-black tracking-tight text-foreground">
                             Advanced Reports and Analytics
                         </h1>
@@ -40,10 +50,21 @@ const ReportsClient: React.FC<ReportsClientProps> = ({
                             Real-time performance metrics and historical data analysis.
                         </p>
                     </div>
+                    <PrintDepartmentAuditButton
+                        collegeName={collegeName}
+                        overall={{
+                            totalStudents,
+                            totalMentors,
+                            totalSessions,
+                            attendanceRate: attendanceStats,
+                            highStressCases,
+                        }}
+                        departments={departmentStats}
+                    />
                 </div>
 
                 {/* Primary Stats Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="print:hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     {[
                         { label: "Total students", value: totalStudents.toLocaleString(), trend: "+4.2%", trendColor: "text-green-600" },
                         { label: "Total mentors", value: totalMentors.toLocaleString(), trend: "Stable", trendColor: "text-muted-foreground" },
@@ -75,7 +96,7 @@ const ReportsClient: React.FC<ReportsClientProps> = ({
                 </div>
 
                 {/* Charts Section */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="print:hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
                     {/* Line Chart */}
                     <Card className="lg:col-span-8">
                         <CardContent className="p-8">

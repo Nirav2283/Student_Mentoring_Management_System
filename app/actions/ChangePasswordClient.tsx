@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { Lock, Eye, EyeOff } from "lucide-react";
 import { Card, CardContent } from "@/app/components/ui/card";
 import { Button } from "@/app/components/ui/button";
@@ -103,9 +104,17 @@ const ChangePasswordClient = ({ email }: Props) => {
 
               {/* Old Password */}
               <div className="flex flex-col gap-2">
-                <Label>
-                  Current Password<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
-                </Label>
+                <div className="flex items-center justify-between gap-2">
+                  <Label>
+                    Current Password<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                  </Label>
+                  <Link
+                    href="/forgot-password"
+                    className="text-xs font-semibold text-primary hover:underline"
+                  >
+                    Forgot password?
+                  </Link>
+                </div>
                 <div className="relative">
                   <Input
                     type={showOldPassword ? "text" : "password"}

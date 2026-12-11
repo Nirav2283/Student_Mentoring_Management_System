@@ -28,6 +28,9 @@ const ReportsPage = async () => {
     presentSessions,
     yearSessions,
     mentorFeedbackAgg,
+    college,
+    departments,
+    allDeptSessions,
   ] = await Promise.all([
     prisma.student.count({ where: { CollegeID, Status: true } }),
     prisma.mentor.count({ where: { CollegeID } }),
@@ -64,6 +67,38 @@ const ReportsPage = async () => {
       where: { CollegeID, Feedback: { not: null } },
       _avg: { Feedback: true },
     }),
+    prisma.college.findUnique({
+      where: { CollegeID },
+      select: { CollegeName: true },
+    }),
+    prisma.department.findMany({
+      where: { CollegeID },
+      orderBy: { DepartmentName: 'asc' },
+      select: {
+        DepartmentID: true,
+        DepartmentName: true,
+        DepartmentCode: true,
+        _count: {
+          select: {
+            student: { where: { NOT: { Status: false } } },
+            mentor: true,
+          },
+        },
+      },
+    }),
+    prisma.studentmentoring.findMany({
+      where: { studentmentor: { CollegeID } },
+      select: {
+        AttendanceStatus: true,
+        StressLevel: true,
+        studentmentor: {
+          select: {
+            student: { select: { DepartmentID: true } },
+            mentor: { select: { DepartmentID: true } },
+          },
+        },
+      },
+    }),
   ]);
 
   const attendanceStats =
@@ -81,8 +116,55 @@ const ReportsPage = async () => {
     ? mentorFeedbackAgg._avg.Feedback.toFixed(1)
     : 'N/A';
 
+  let highStressCases = 0;
+  const deptSessionAgg = new Map<
+    number,
+    { total: number; present: number; withStatus: number; highStress: number }
+  >();
+
+  for (const s of allDeptSessions) {
+    if (s.StressLevel === 'HIGH') highStressCases++;
+    const deptId =
+      s.studentmentor.student.DepartmentID ?? s.studentmentor.mentor.DepartmentID;
+    if (!deptId) continue;
+
+    const entry = deptSessionAgg.get(deptId) ?? {
+      total: 0,
+      present: 0,
+      withStatus: 0,
+      highStress: 0,
+    };
+    entry.total++;
+    if (s.AttendanceStatus) {
+      entry.withStatus++;
+      if (s.AttendanceStatus === 'PRESENT') entry.present++;
+    }
+    if (s.StressLevel === 'HIGH') entry.highStress++;
+    deptSessionAgg.set(deptId, entry);
+  }
+
+  const departmentStats = departments.map((d) => {
+    const agg = deptSessionAgg.get(d.DepartmentID) ?? {
+      total: 0,
+      present: 0,
+      withStatus: 0,
+      highStress: 0,
+    };
+    return {
+      departmentId: d.DepartmentID,
+      departmentName: d.DepartmentName,
+      departmentCode: d.DepartmentCode,
+      totalStudents: d._count.student,
+      totalMentors: d._count.mentor,
+      totalSessions: agg.total,
+      highStressCases: agg.highStress,
+      attendanceRate: agg.withStatus > 0 ? (agg.present / agg.withStatus) * 100 : 0,
+    };
+  });
+
   return (
     <ReportsClient
+      collegeName={college?.CollegeName || 'College'}
       totalStudents={totalStudents}
       totalMentors={totalMentors}
       totalSessions={totalSessions}
@@ -91,6 +173,8 @@ const ReportsPage = async () => {
       avgRatingStudent="4.2"
       monthlySessions={monthlySessions}
       attendanceStats={attendanceStats}
+      highStressCases={highStressCases}
+      departmentStats={departmentStats}
       chartData={chartData}
     />
   );

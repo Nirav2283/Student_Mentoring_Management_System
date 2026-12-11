@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2, CheckCircle2, AlertCircle, Smile, Meh, Frown, BadgeInfo, ClipboardList, User, Calendar, FileText, Upload, ChevronRight, Search, ChevronDown, BarChart4, UserCheck, MessageSquare, CalendarRange, Info, Save, ChevronsUpDown, Mic, Sparkles } from 'lucide-react';
+import { Loader2, CheckCircle2, AlertCircle, Smile, Meh, Frown, BadgeInfo, ClipboardList, User, Calendar, FileText, Upload, ChevronRight, Search, ChevronDown, BarChart4, UserCheck, MessageSquare, CalendarRange, Info, Save, ChevronsUpDown, Mic, Sparkles, RotateCcw } from 'lucide-react';
 import { Badge } from '@/app/components/ui/badge';
 import { toast } from 'sonner';
 import { trackedFetch } from "@/app/lib/trackedFetch";
@@ -70,6 +70,8 @@ const SessionRecordForm = () => {
   const [intakeChecked, setIntakeChecked] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [polishingField, setPolishingField] = useState<'Description' | 'AbsentRemarks' | null>(null);
+  const [undoDrafts, setUndoDrafts] = useState<{ Description?: string; AbsentRemarks?: string }>({});
 
   const [formData, setFormData] = useState({
     StudentMentorID: '',
@@ -177,6 +179,55 @@ const SessionRecordForm = () => {
       cancelled = true;
     };
   }, [formData.StudentMentorID]);
+
+  const handlePolishFeedback = async (field: 'Description' | 'AbsentRemarks') => {
+    const rawText = formData[field].trim();
+    if (rawText.length < 3) {
+      toast.warning('Type a rough note first (at least 3 characters) to polish it.');
+      return;
+    }
+
+    const selectedStudent = students.find(
+      (s) => String(s.StudentMentorID) === String(formData.StudentMentorID)
+    );
+
+    setPolishingField(field);
+    try {
+      const res = await trackedFetch('/api/mentor/polish-feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          field,
+          text: rawText,
+          studentName: selectedStudent?.StudentName,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        toast.error(data.message || 'Could not polish feedback.');
+        return;
+      }
+
+      setUndoDrafts((prev) => ({ ...prev, [field]: formData[field] }));
+      setFormData((prev) => ({ ...prev, [field]: data.polishedText }));
+      toast.success('Feedback rewritten into constructive, supportive language.');
+    } catch {
+      toast.error('Network error while polishing feedback.');
+    } finally {
+      setPolishingField(null);
+    }
+  };
+
+  const handleUndoPolish = (field: 'Description' | 'AbsentRemarks') => {
+    const previous = undoDrafts[field];
+    if (previous === undefined) return;
+    setFormData((prev) => ({ ...prev, [field]: previous }));
+    setUndoDrafts((prev) => {
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   const setAttendance = (status: string) => {
     setFormData(prev => ({
@@ -510,11 +561,37 @@ const SessionRecordForm = () => {
 
                 {formData.AttendanceStatus === 'ABSENT' && (
                   <div className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
                       <label className="text-sm font-bold text-red-600">
                         Absent Remarks<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
                       </label>
-                      <span className="text-[11px] text-muted-foreground">{formData.AbsentRemarks.length} / {DESCRIPTION_MAX_LENGTH}</span>
+                      <div className="flex items-center gap-2">
+                        {undoDrafts.AbsentRemarks !== undefined && (
+                          <button
+                            type="button"
+                            onClick={() => handleUndoPolish('AbsentRemarks')}
+                            className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            Undo
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={polishingField !== null || formData.AbsentRemarks.trim().length < 3}
+                          onClick={() => handlePolishFeedback('AbsentRemarks')}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-foreground hover:bg-primary/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                          title="Rewrite rough notes into supportive, student-visible language"
+                        >
+                          {polishingField === 'AbsentRemarks' ? (
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                          ) : (
+                            <Sparkles className="w-3 h-3 text-primary" />
+                          )}
+                          Make Constructive
+                        </button>
+                        <span className="text-[11px] text-muted-foreground">{formData.AbsentRemarks.length} / {DESCRIPTION_MAX_LENGTH}</span>
+                      </div>
                     </div>
                     <textarea
                       name="AbsentRemarks"
@@ -639,9 +716,35 @@ const SessionRecordForm = () => {
             </div>
             <div className="p-6 flex flex-col gap-6">
               <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <label className="text-sm font-bold">Mentor Feedback on Progress (Description)</label>
-                  <span className="text-[11px] text-muted-foreground">{formData.Description.length} / {DESCRIPTION_MAX_LENGTH}</span>
+                  <div className="flex items-center gap-2">
+                    {undoDrafts.Description !== undefined && (
+                      <button
+                        type="button"
+                        onClick={() => handleUndoPolish('Description')}
+                        className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        Undo
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={polishingField !== null || formData.Description.trim().length < 3}
+                      onClick={() => handlePolishFeedback('Description')}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-foreground hover:bg-primary/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      title="Rewrite rough notes into firm, supportive, actionable feedback"
+                    >
+                      {polishingField === 'Description' ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-3 h-3 text-primary" />
+                      )}
+                      Make Constructive
+                    </button>
+                    <span className="text-[11px] text-muted-foreground">{formData.Description.length} / {DESCRIPTION_MAX_LENGTH}</span>
+                  </div>
                 </div>
                 <textarea
                   name="Description"

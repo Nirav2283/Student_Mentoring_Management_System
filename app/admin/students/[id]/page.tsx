@@ -4,6 +4,7 @@ import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { Brain, CheckCircle, UserCheck, AlertCircle, Edit, ClipboardList } from "lucide-react";
 import { EmptyState } from "@/app/components/EmptyState";
+import { PrintStudentDossierControls } from "@/app/components/PrintStudentDossier";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/components/ui/card";
 import { Badge } from "@/app/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
@@ -25,6 +26,7 @@ export default async function StudentProfile({
   const student = await prisma.student.findFirst({
     where: { StudentID, CollegeID: user.CollegeID },
     include: {
+      college: { select: { CollegeName: true } },
       department: { select: { DepartmentName: true } },
       studentmentor: {
         where: { CollegeID: user.CollegeID },
@@ -78,9 +80,39 @@ export default async function StudentProfile({
     attendancePercentage = Math.round((presentCount / totalsession) * 100);
   }
 
+  const printableSessions = sessions.map((s: any) => ({
+    StudentMentoringID: s.StudentMentoringID,
+    DateOfMentoring: s.DateOfMentoring ? new Date(s.DateOfMentoring).toISOString() : null,
+    NextMentoringDate: s.NextMentoringDate ? new Date(s.NextMentoringDate).toISOString() : null,
+    MentoringMeetingAgenda: s.MentoringMeetingAgenda ?? null,
+    IssuesDiscussed: s.IssuesDiscussed ?? null,
+    AttendanceStatus: s.AttendanceStatus ?? null,
+    IsParentPresent: s.IsParentPresent ?? null,
+    StressLevel: s.StressLevel ?? null,
+    StaffOpinion: s.StaffOpinion ?? null,
+  }));
+
   return (
     <div className="space-y-6 animate-fade-in">
+      <div className="flex justify-end">
+        <PrintStudentDossierControls
+          collegeName={student.college?.CollegeName || "College"}
+          student={{
+            StudentName: student.StudentName,
+            EnrollmentNo: student.EnrollmentNo,
+            DepartmentName: student.department?.DepartmentName || "Unassigned",
+            CurrentSem: student.CurrentSem,
+            MobileNo: student.MobileNo,
+            EmailAddress: student.EmailAddress,
+            MentorName: mentor?.MentorName ?? null,
+          }}
+          attendancePercentage={attendancePercentage}
+          sessions={printableSessions}
+        />
+      </div>
+
       {/* Profile Section */}
+      <div className="print:hidden space-y-6">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="lg:col-span-2 min-w-0">
           <CardContent className="p-6">
@@ -275,6 +307,7 @@ export default async function StudentProfile({
           </>
         )}
       </Card>
+      </div>
     </div>
   );
 }
