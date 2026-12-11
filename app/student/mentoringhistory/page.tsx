@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { getSessionUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
 import { Calendar, CheckCircle2, TrendingUp, Eye, MessageSquare, ChevronLeft, ChevronRight } from 'lucide-react';
+import { EmptyState } from '@/app/components/EmptyState';
 import { Card, CardContent } from '@/app/components/ui/card';
 import { Badge } from '@/app/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/app/components/ui/avatar';
@@ -102,85 +103,87 @@ export default async function MentoringHistoryPage() {
 
       {/* History Table */}
       <Card>
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-muted">
-              <TableHead>Date</TableHead>
-              <TableHead>Mentor</TableHead>
-              <TableHead>Agenda</TableHead>
-              <TableHead>Attendance</TableHead>
-              <TableHead className="text-right">Action</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {sessions.length > 0 ? (
-              sessions.map((session) => (
-                <TableRow key={session.StudentMentoringID} className="group">
-                  <TableCell className="font-bold text-foreground">{formatDate(session.DateOfMentoring)}</TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-3">
-                      <Avatar className="size-8">
-                        <AvatarFallback className="text-[11px] font-bold">{session.mentorInitials}</AvatarFallback>
-                      </Avatar>
-                      <span className="text-sm font-medium text-foreground">{session.mentorName}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-foreground font-medium">{session.MentoringMeetingAgenda || "Initial Meeting"}</TableCell>
-                  <TableCell>
-                    <Badge variant={session.AttendanceStatus === 'PRESENT' ? "secondary" : "destructive"}
-                      className={session.AttendanceStatus === 'PRESENT' ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}>
-                      {session.AttendanceStatus === 'PRESENT' ? 'Present' : 'Absent'}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      {session.AttendanceStatus === 'PRESENT' && (
-                        session.StudentsOpinion ? (
-                          <Button variant="ghost" size="sm" disabled className="text-xs">
-                            <CheckCircle2 className="size-4 mr-1" /> Feedback Given
-                          </Button>
-                        ) : (
-                          <Link href={`/student/mentoringhistory/feedback/${session.StudentMentoringID}`}>
-                            <Button size="sm" className="text-xs">
-                              <MessageSquare className="size-4 mr-1" /> Give Feedback
-                            </Button>
-                          </Link>
-                        )
-                      )}
-                      <Link href={`/student/mentoringhistory/${session.StudentMentoringID}`}>
-                        <Button variant="ghost" size="icon" title="View Session Details">
-                          <Eye className="size-4" />
-                        </Button>
-                      </Link>
-                    </div>
-                  </TableCell>
+        {sessions.length === 0 ? (
+          <EmptyState
+            icon={<Calendar className="size-6" />}
+            title="No mentoring sessions yet"
+            description="Your mentoring session history will appear here once your mentor logs your first session."
+          />
+        ) : (
+          <>
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted">
+                  <TableHead>Date</TableHead>
+                  <TableHead>Mentor</TableHead>
+                  <TableHead>Agenda</TableHead>
+                  <TableHead>Attendance</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
                 </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell colSpan={5} className="text-center py-12 text-muted-foreground font-medium">
-                  No mentoring sessions found in your history.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
+              </TableHeader>
+              <TableBody>
+                {sessions.map((session) => (
+                  <TableRow key={session.StudentMentoringID} className="group">
+                    <TableCell className="font-bold text-foreground">{formatDate(session.DateOfMentoring)}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <Avatar className="size-8">
+                          <AvatarFallback className="text-[11px] font-bold">{session.mentorInitials}</AvatarFallback>
+                        </Avatar>
+                        <span className="text-sm font-medium text-foreground">{session.mentorName}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-foreground font-medium">{session.MentoringMeetingAgenda || "Initial Meeting"}</TableCell>
+                    <TableCell>
+                      <Badge variant={session.AttendanceStatus === 'PRESENT' ? "secondary" : "destructive"}
+                        className={session.AttendanceStatus === 'PRESENT' ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}>
+                        {session.AttendanceStatus === 'PRESENT' ? 'Present' : 'Absent'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        {session.AttendanceStatus === 'PRESENT' && (
+                          session.StudentsOpinion ? (
+                            <Button variant="ghost" size="sm" disabled className="text-xs">
+                              <CheckCircle2 className="size-4 mr-1" /> Feedback Given
+                            </Button>
+                          ) : (
+                            <Link href={`/student/mentoringhistory/feedback/${session.StudentMentoringID}`}>
+                              <Button size="sm" className="text-xs">
+                                <MessageSquare className="size-4 mr-1" /> Give Feedback
+                              </Button>
+                            </Link>
+                          )
+                        )}
+                        <Link href={`/student/mentoringhistory/${session.StudentMentoringID}`}>
+                          <Button variant="ghost" size="icon" title="View Session Details">
+                            <Eye className="size-4" />
+                          </Button>
+                        </Link>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
 
-        {/* Pagination */}
-        <div className="px-6 py-4 border-t border-border flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">
-            Showing <span className="font-bold text-foreground">{sessions.length > 0 ? 1 : 0}</span> to <span className="font-bold text-foreground">{sessions.length}</span> of <span className="font-bold text-foreground">{sessions.length}</span> sessions
-          </p>
-          <div className="flex gap-1">
-            <Button variant="outline" size="icon" className="size-9" disabled>
-              <ChevronLeft className="size-4" />
-            </Button>
-            <Button variant="outline" size="sm" className="border-primary bg-muted text-primary font-bold">1</Button>
-            <Button variant="outline" size="icon" className="size-9" disabled>
-              <ChevronRight className="size-4" />
-            </Button>
-          </div>
-        </div>
+            {/* Pagination */}
+            <div className="px-6 py-4 border-t border-border flex items-center justify-between">
+              <p className="text-sm text-muted-foreground">
+                Showing <span className="font-bold text-foreground">1</span> to <span className="font-bold text-foreground">{sessions.length}</span> of <span className="font-bold text-foreground">{sessions.length}</span> sessions
+              </p>
+              <div className="flex gap-1">
+                <Button variant="outline" size="icon" className="size-9" disabled>
+                  <ChevronLeft className="size-4" />
+                </Button>
+                <Button variant="outline" size="sm" className="border-primary bg-muted text-primary font-bold">1</Button>
+                <Button variant="outline" size="icon" className="size-9" disabled>
+                  <ChevronRight className="size-4" />
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
       </Card>
     </div>
   );

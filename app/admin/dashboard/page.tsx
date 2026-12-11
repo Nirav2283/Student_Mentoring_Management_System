@@ -55,7 +55,7 @@ export default async function DashboardPage() {
     upcomingCountTwoDays,
     upcomingCountSevenDays,
   ] = await Promise.all([
-    prisma.student.count({ where: { CollegeID } }),
+    prisma.student.count({ where: { CollegeID, NOT: { Status: false } } }),
     prisma.mentor.findMany({
       where: { CollegeID },
       select: { MentorID: true, MentorName: true, Department: true },
@@ -71,6 +71,7 @@ export default async function DashboardPage() {
     prisma.student.count({
       where: {
         CollegeID,
+        NOT: { Status: false },
         studentmentor: { some: { studentmentoring: { some: {} } } },
       },
     }),
@@ -78,6 +79,7 @@ export default async function DashboardPage() {
       where: {
         studentmentor: {
           CollegeID,
+          student: { NOT: { Status: false } },
           OR: [{ ToDate: null }, { ToDate: { gt: now } }],
         },
         OR: [
@@ -94,6 +96,7 @@ export default async function DashboardPage() {
       where: {
         studentmentor: {
           CollegeID,
+          student: { NOT: { Status: false } },
           OR: [{ ToDate: null }, { ToDate: { gt: now } }],
         },
         OR: [

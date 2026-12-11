@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
 import { DESCRIPTION_MAX_LENGTH } from "@/app/lib/validation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/components/ui/card";
+import { EmptyState } from "@/app/components/EmptyState";
 import { Button } from "@/app/components/ui/button";
 import { Badge } from "@/app/components/ui/badge";
 import {
@@ -845,6 +846,21 @@ export default function BatchPromoteClient() {
 
           {/* Preview Table */}
           <div className="rounded-xl border border-border overflow-hidden">
+            {filteredStudents.length === 0 ? (
+              <EmptyState
+                icon={<GraduationCap className="size-6" />}
+                title={
+                  students.length === 0
+                    ? "No students available"
+                    : "No students match the selected filters"
+                }
+                description={
+                  students.length === 0
+                    ? "Add students to your college directory before running batch promotions."
+                    : "Adjust your search query, department, semester, or status filter to see matching students."
+                }
+              />
+            ) : (
             <Table>
               <TableHeader>
                 <TableRow className="bg-muted/50">
@@ -865,17 +881,7 @@ export default function BatchPromoteClient() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredStudents.length === 0 ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={6}
-                      className="py-12 text-center text-muted-foreground text-sm"
-                    >
-                      No students match the selected filters.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredStudents.map((student) => {
+                {filteredStudents.map((student) => {
                     const isSelected = selectedIds.includes(student.StudentID);
                     const outcome = getStudentOutcomePreview(student);
 
@@ -975,10 +981,10 @@ export default function BatchPromoteClient() {
                         </TableCell>
                       </TableRow>
                     );
-                  })
-                )}
+                  })}
               </TableBody>
             </Table>
+            )}
           </div>
         </CardContent>
       </Card>

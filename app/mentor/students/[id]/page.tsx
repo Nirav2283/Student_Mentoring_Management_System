@@ -2,7 +2,8 @@ import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
-import { Brain, CheckCircle, UserCheck, X, AlertCircle } from "lucide-react";
+import { Brain, CheckCircle, UserCheck, X, AlertCircle, ClipboardList } from "lucide-react";
+import { EmptyState } from "@/app/components/EmptyState";
 
 export default async function StudentProfile({
   params,
@@ -319,31 +320,28 @@ export default async function StudentProfile({
             </h3>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left">
-              <thead className="bg-muted text-muted-foreground text-[10px] font-bold uppercase tracking-[0.1em]">
-                <tr>
-                  <th className="px-6 py-4">Date</th>
-                  <th className="px-6 py-4">Agenda / Objectives</th>
-                  <th className="px-6 py-4">Issues Discussed</th>
-                  <th className="px-6 py-4">Parent Status</th>
-                  <th className="px-6 py-4">Attendance</th>
-                </tr>
-              </thead>
+          {sessions.length === 0 ? (
+            <EmptyState
+              icon={<ClipboardList className="size-6" />}
+              title="No mentoring sessions recorded"
+              description="Use 'Record Session' to log your first mentoring session with this student."
+            />
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
+                  <thead className="bg-muted text-muted-foreground text-[10px] font-bold uppercase tracking-[0.1em]">
+                    <tr>
+                      <th className="px-6 py-4">Date</th>
+                      <th className="px-6 py-4">Agenda / Objectives</th>
+                      <th className="px-6 py-4">Issues Discussed</th>
+                      <th className="px-6 py-4">Parent Status</th>
+                      <th className="px-6 py-4">Attendance</th>
+                    </tr>
+                  </thead>
 
-              <tbody className="divide-y divide-border text-sm">
-                {sessions.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan={5}
-                      className="px-6 py-6 text-center text-muted-foreground"
-                    >
-                      No mentoring sessions found
-                    </td>
-                  </tr>
-                )}
-
-                {sessions.map((session: any) => (
+                  <tbody className="divide-y divide-border text-sm">
+                    {sessions.map((session: any) => (
                   <tr
                     key={session.StudentMentoringID}
                     className="hover:bg-muted/50 transition-colors"
@@ -410,6 +408,8 @@ export default async function StudentProfile({
               sessions
             </p>
           </div>
+          </>
+          )}
         </div>
       </div>
     </div>

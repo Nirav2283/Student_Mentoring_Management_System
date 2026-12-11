@@ -94,7 +94,7 @@ export default function LoginPage() {
               </span>
             </div>
             <h1 className="text-4xl font-black text-white leading-tight tracking-tight mb-4">
-              Empowering the next generation of leaders.
+              Structured mentoring, built for modern campuses.
             </h1>
             <p className="text-lg text-white/70 font-medium leading-relaxed max-w-lg">
               Manage mentorship programs, track student progress, and foster

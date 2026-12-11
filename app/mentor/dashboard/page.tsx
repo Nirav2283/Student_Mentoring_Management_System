@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/app/components/ui/ca
 import { Badge } from "@/app/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/app/components/ui/table";
+import { EmptyState } from "@/app/components/EmptyState";
 
 const StatCard = ({ label, value, trend, isAlert = false }: any) => (
   <Card className="hover:shadow-md transition-all">
@@ -101,46 +102,48 @@ const MentorshipDashboard = async () => {
               View All
             </Link>
           </CardHeader>
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-muted/50">
-                <TableHead>Status</TableHead>
-                <TableHead>Student Name</TableHead>
-                <TableHead></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {upcomingList.length > 0 ? upcomingList.map((sm) => {
-                const lastSession = sm.studentmentoring[0];
-                const dateText = lastSession?.NextMentoringDate
-                  ? new Date(lastSession.NextMentoringDate).toLocaleDateString() : "Never Mentored";
-                return (
-                  <TableRow key={sm.StudentMentorID}>
-                    <TableCell className="text-sm font-medium">{dateText}</TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Avatar className="size-8">
-                          <AvatarFallback className="text-xs">
-                            {sm.student.StudentName.split(" ").map((n: string) => n[0]).join("")}
-                          </AvatarFallback>
-                        </Avatar>
-                        <span className="text-sm font-medium">{sm.student.StudentName}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Badge variant="secondary">Upcoming</Badge>
-                    </TableCell>
-                  </TableRow>
-                );
-              }) : (
-                <TableRow>
-                  <TableCell colSpan={3} className="text-center py-10 text-muted-foreground italic">
-                    No upcoming students
-                  </TableCell>
+          {upcomingList.length === 0 ? (
+            <EmptyState
+              icon={<Calendar className="size-6" />}
+              title="No upcoming mentoring sessions"
+              description="You have no upcoming scheduled mentoring sessions right now."
+            />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/50">
+                  <TableHead>Status</TableHead>
+                  <TableHead>Student Name</TableHead>
+                  <TableHead></TableHead>
                 </TableRow>
-              )}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {upcomingList.map((sm) => {
+                  const lastSession = sm.studentmentoring[0];
+                  const dateText = lastSession?.NextMentoringDate
+                    ? new Date(lastSession.NextMentoringDate).toLocaleDateString() : "Never Mentored";
+                  return (
+                    <TableRow key={sm.StudentMentorID}>
+                      <TableCell className="text-sm font-medium">{dateText}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <Avatar className="size-8">
+                            <AvatarFallback className="text-xs">
+                              {sm.student.StudentName.split(" ").map((n: string) => n[0]).join("")}
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className="text-sm font-medium">{sm.student.StudentName}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Badge variant="secondary">Upcoming</Badge>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
         </Card>
 
         {/* Pending Students */}
@@ -151,39 +154,41 @@ const MentorshipDashboard = async () => {
               Pending Students
             </CardTitle>
           </CardHeader>
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-muted/50">
-                <TableHead>Student Name</TableHead>
-                <TableHead>Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {pendingList.length > 0 ? pendingList.map((sm) => (
-                <TableRow key={sm.StudentMentorID}>
-                  <TableCell>
-                    <div className="flex items-center gap-3">
-                      <Avatar className="size-8">
-                        <AvatarFallback className="text-xs">
-                          {sm.student.StudentName.split(" ").map((n: string) => n[0]).join("")}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span className="text-sm font-medium">{sm.student.StudentName}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="destructive">Absent in last session</Badge>
-                  </TableCell>
+          {pendingList.length === 0 ? (
+            <EmptyState
+              icon={<Users className="size-6" />}
+              title="No pending students"
+              description="All your mentees are up to date with their recent sessions."
+            />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/50">
+                  <TableHead>Student Name</TableHead>
+                  <TableHead>Status</TableHead>
                 </TableRow>
-              )) : (
-                <TableRow>
-                  <TableCell colSpan={2} className="text-center py-10 text-muted-foreground italic">
-                    No pending students
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {pendingList.map((sm) => (
+                  <TableRow key={sm.StudentMentorID}>
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <Avatar className="size-8">
+                          <AvatarFallback className="text-xs">
+                            {sm.student.StudentName.split(" ").map((n: string) => n[0]).join("")}
+                          </AvatarFallback>
+                        </Avatar>
+                        <span className="text-sm font-medium">{sm.student.StudentName}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="destructive">Absent in last session</Badge>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </Card>
       </div>
     </div>

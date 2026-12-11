@@ -2,7 +2,8 @@ import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
-import { Brain, CheckCircle, UserCheck, AlertCircle, Edit } from "lucide-react";
+import { Brain, CheckCircle, UserCheck, AlertCircle, Edit, ClipboardList } from "lucide-react";
+import { EmptyState } from "@/app/components/EmptyState";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/components/ui/card";
 import { Badge } from "@/app/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
@@ -215,60 +216,63 @@ export default async function StudentProfile({
         <CardHeader>
           <CardTitle>Mentoring Session History</CardTitle>
         </CardHeader>
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-muted/50">
-              <TableHead>Date</TableHead>
-              <TableHead>Agenda / Objectives</TableHead>
-              <TableHead>Issues Discussed</TableHead>
-              <TableHead>Parent Status</TableHead>
-              <TableHead>Attendance</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {sessions.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={5} className="text-center py-6 text-muted-foreground">
-                  No mentoring sessions found
-                </TableCell>
-              </TableRow>
-            )}
-            {sessions.map((session: any) => (
-              <TableRow key={session.StudentMentoringID}>
-                <TableCell className="whitespace-nowrap font-semibold text-foreground">
-                  {new Date(session.DateOfMentoring).toLocaleDateString()}
-                </TableCell>
-                <TableCell className="max-w-xs truncate text-muted-foreground font-medium">
-                  {session.MentoringMeetingAgenda || "-"}
-                </TableCell>
-                <TableCell>
-                  <div className="flex gap-1.5 flex-wrap">
-                    {session.IssuesDiscussed?.split(",").map((issue: string, i: number) => (
-                      <Badge key={i} variant="outline" className="text-[10px]">{issue.trim()}</Badge>
-                    ))}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <div className={`flex items-center gap-1.5 font-bold text-xs ${session.IsParentPresent ? "text-green-600" : "text-muted-foreground/50"}`}>
-                    <UserCheck size={14} />
-                    {session.IsParentPresent ? "YES" : "NO"}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <Badge variant={session.AttendanceStatus === "PRESENT" ? "secondary" : "destructive"}
-                    className={session.AttendanceStatus === "PRESENT" ? "bg-green-100 text-green-700" : ""}>
-                    {session.AttendanceStatus}
-                  </Badge>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-        <div className="p-4 bg-muted/50 border-t border-border flex justify-between items-center">
-          <p className="text-xs text-muted-foreground font-bold uppercase tracking-wider">
-            Showing <span className="text-foreground">{sessions.length}</span> sessions
-          </p>
-        </div>
+        {sessions.length === 0 ? (
+          <EmptyState
+            icon={<ClipboardList className="size-6" />}
+            title="No mentoring sessions recorded"
+            description="Once a mentor logs a session with this student, the full session history will appear here."
+          />
+        ) : (
+          <>
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/50">
+                  <TableHead>Date</TableHead>
+                  <TableHead>Agenda / Objectives</TableHead>
+                  <TableHead>Issues Discussed</TableHead>
+                  <TableHead>Parent Status</TableHead>
+                  <TableHead>Attendance</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {sessions.map((session: any) => (
+                  <TableRow key={session.StudentMentoringID}>
+                    <TableCell className="whitespace-nowrap font-semibold text-foreground">
+                      {new Date(session.DateOfMentoring).toLocaleDateString()}
+                    </TableCell>
+                    <TableCell className="max-w-xs truncate text-muted-foreground font-medium">
+                      {session.MentoringMeetingAgenda || "-"}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex gap-1.5 flex-wrap">
+                        {session.IssuesDiscussed?.split(",").map((issue: string, i: number) => (
+                          <Badge key={i} variant="outline" className="text-[10px]">{issue.trim()}</Badge>
+                        ))}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className={`flex items-center gap-1.5 font-bold text-xs ${session.IsParentPresent ? "text-green-600" : "text-muted-foreground/50"}`}>
+                        <UserCheck size={14} />
+                        {session.IsParentPresent ? "YES" : "NO"}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={session.AttendanceStatus === "PRESENT" ? "secondary" : "destructive"}
+                        className={session.AttendanceStatus === "PRESENT" ? "bg-green-100 text-green-700" : ""}>
+                        {session.AttendanceStatus}
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            <div className="p-4 bg-muted/50 border-t border-border flex justify-between items-center">
+              <p className="text-xs text-muted-foreground font-bold uppercase tracking-wider">
+                Showing <span className="text-foreground">{sessions.length}</span> sessions
+              </p>
+            </div>
+          </>
+        )}
       </Card>
     </div>
   );

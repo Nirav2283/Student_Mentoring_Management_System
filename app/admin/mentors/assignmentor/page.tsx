@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import { toast } from "sonner";
+import { Users, UserCheck } from "lucide-react";
+import { EmptyState } from "@/app/components/EmptyState";
 import { trackedFetch } from "@/app/lib/trackedFetch";
 import {
   DESCRIPTION_MAX_LENGTH,
@@ -172,8 +174,21 @@ const MentorshipManager = () => {
 
         {/* Table Container */}
         <div className="bg-card border border-border rounded-xl overflow-hidden shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          {activeTab === "active" && activeMappings.length === 0 ? (
+            <EmptyState
+              icon={<UserCheck className="size-6" />}
+              title="No active mentorship mappings"
+              description="There are currently no students paired with mentors. Switch to the 'Assign New' tab to create pairings."
+            />
+          ) : activeTab === "assign" && unassignedStudents.length === 0 ? (
+            <EmptyState
+              icon={<Users className="size-6" />}
+              title="All students are assigned"
+              description="Every active student currently has a mentor assigned, or no students have been added yet."
+            />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
               <thead className="bg-muted border-b border-border">
                 <tr>
                   <th className="px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">
@@ -378,6 +393,7 @@ const MentorshipManager = () => {
               </tbody>
             </table>
           </div>
+          )}
         </div>
       </main>
     </div>

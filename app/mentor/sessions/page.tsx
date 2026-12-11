@@ -315,12 +315,12 @@ const SessionRecordForm = () => {
               <div className="flex flex-col gap-2">
                 <label className="text-sm font-bold text-foreground">Scheduled Date</label>
                 <div className="relative flex items-center">
-                  <CalendarRange className="absolute left-3 w-5 h-5 text-indigo-500 pointer-events-none" />
+                  <CalendarRange className="absolute left-3 w-5 h-5 text-primary pointer-events-none" />
                   <input
                     name="ScheduledMeetingDate"
                     value={formData.ScheduledMeetingDate}
                     onChange={handleChange}
-                    className="w-full bg-muted border-none rounded-lg py-3 pl-11 pr-4 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer text-sm font-medium"
+                    className="w-full bg-muted border-none rounded-lg py-3 pl-11 pr-4 focus:ring-2 focus:ring-primary/20 cursor-pointer text-sm font-medium"
                     type="date"
                   />
                 </div>
@@ -421,9 +421,8 @@ const SessionRecordForm = () => {
                         <div key={idx} className="text-xs leading-relaxed">
                           {entry.speaker && (
                             <span
-                              className={`font-bold mr-1.5 ${
-                                isBot ? 'text-primary' : 'text-foreground'
-                              }`}
+                              className={`font-bold mr-1.5 ${isBot ? 'text-primary' : 'text-foreground'
+                                }`}
                             >
                               {entry.speaker}:
                             </span>
@@ -556,7 +555,7 @@ const SessionRecordForm = () => {
           <div className="bg-card rounded-xl border border-border shadow-sm">
             <div className="p-6 border-b border-border flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <UserCheck className="w-5 h-5 text-indigo-600" />
+                <UserCheck className="w-5 h-5 text-primary" />
                 <h3 className="font-bold text-lg">Parent Details</h3>
               </div>
               <div className="flex items-center gap-2">
@@ -564,7 +563,7 @@ const SessionRecordForm = () => {
                 <button
                   type="button"
                   onClick={() => setParentPresent(!formData.IsParentPresent)}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${formData.IsParentPresent ? 'bg-indigo-600' : 'bg-muted'}`}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${formData.IsParentPresent ? 'bg-primary' : 'bg-muted'}`}
                 >
                   <span
                     className={`inline-block h-4 w-4 transform rounded-full bg-card transition-transform ${formData.IsParentPresent ? 'translate-x-6' : 'translate-x-1'}`}
@@ -585,7 +584,7 @@ const SessionRecordForm = () => {
                       value={formData.ParentName}
                       onChange={handleChange}
                       maxLength={100}
-                      className={`w-full bg-muted rounded-lg py-3 px-4 focus:ring-2 focus:ring-indigo-500/20 text-sm font-medium ${fieldErrors.ParentName ? 'border border-red-500' : 'border-none'}`}
+                      className={`w-full bg-muted rounded-lg py-3 px-4 focus:ring-2 focus:ring-primary/20 text-sm font-medium ${fieldErrors.ParentName ? 'border border-red-500' : 'border-none'}`}
                       placeholder="Enter parent's name..."
                       type="text"
                     />
@@ -600,7 +599,7 @@ const SessionRecordForm = () => {
                       value={formData.ParentMobileNo}
                       onChange={handleChange}
                       inputMode="numeric"
-                      className={`w-full bg-muted rounded-lg py-3 px-4 focus:ring-2 focus:ring-indigo-500/20 text-sm font-medium ${fieldErrors.ParentMobileNo ? 'border border-red-500' : 'border-none'}`}
+                      className={`w-full bg-muted rounded-lg py-3 px-4 focus:ring-2 focus:ring-primary/20 text-sm font-medium ${fieldErrors.ParentMobileNo ? 'border border-red-500' : 'border-none'}`}
                       placeholder="e.g. 9876543210"
                       type="tel"
                     />
@@ -617,7 +616,7 @@ const SessionRecordForm = () => {
                     value={formData.ParentsOpinion}
                     onChange={handleChange}
                     maxLength={DESCRIPTION_MAX_LENGTH}
-                    className={`w-full bg-muted rounded-lg py-3 px-4 focus:ring-2 focus:ring-indigo-500/20 resize-none text-sm font-medium ${fieldErrors.ParentsOpinion ? 'border border-red-500' : 'border-none'}`}
+                    className={`w-full bg-muted rounded-lg py-3 px-4 focus:ring-2 focus:ring-primary/20 resize-none text-sm font-medium ${fieldErrors.ParentsOpinion ? 'border border-red-500' : 'border-none'}`}
                     placeholder="Capture parent's perspective or concerns..."
                     rows={3}
                   ></textarea>
@@ -692,7 +691,7 @@ const SessionRecordForm = () => {
               </div>
               <div className="flex flex-col gap-2">
                 <label className="text-sm font-bold text-foreground">
-                  Patient Stress Evaluation<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                  Student Stress Evaluation<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
                 </label>
                 <div className="relative flex items-center">
                   <select
@@ -764,7 +763,7 @@ const SessionRecordForm = () => {
             </button>
             <button
               disabled={loading}
-              className="bg-primary hover:bg-primary/90 text-white px-10 py-3.5 rounded-lg text-sm font-bold shadow-xl shadow-primary/20 flex items-center gap-2 transition-transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="bg-primary hover:bg-primary/90 text-gray px-10 py-3.5 rounded-lg text-sm font-bold shadow-xl shadow-primary/20 flex items-center gap-2 transition-transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
               type="submit"
             >
               {loading ? (

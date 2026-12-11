@@ -11,7 +11,8 @@ import { Button } from "@/app/components/ui/button";
 import { Badge } from "@/app/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/app/components/ui/table";
-import { UserPlus, Eye, Pencil, User, GraduationCap } from "lucide-react";
+import { UserPlus, Eye, Pencil, User, GraduationCap, Users } from "lucide-react";
+import { EmptyState } from "@/app/components/EmptyState";
 
 async function deleteStudent(formData: FormData) {
   "use server";
@@ -99,71 +100,93 @@ export default async function StudentListPage(props: {
 
       {/* Student Table */}
       <Card>
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-muted/50">
-              <TableHead>Student Details</TableHead>
-              <TableHead>Department</TableHead>
-              <TableHead>Mentor</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {students.map((student) => (
-              <TableRow key={student.StudentID} className="group">
-                <TableCell>
-                  <div className="flex items-center gap-4">
-                    <Avatar>
-                      <AvatarFallback>{student.StudentName[0]}</AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <div className="text-sm font-bold text-foreground">{student.StudentName}</div>
-                      <div className="text-xs text-muted-foreground">{student.EmailAddress}</div>
-                    </div>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <div className="text-sm text-foreground font-medium">{student.Department}</div>
-                  {student.CurrentSem ? (
-                    <div className="text-xs text-muted-foreground">Sem {student.CurrentSem}</div>
-                  ) : null}
-                </TableCell>
-                <TableCell>
-                  <div className="flex items-center gap-2 text-sm text-foreground">
-                    <User className="size-4 text-muted-foreground" />
-                    {student.studentmentor[0]?.mentor?.MentorName || "Not assigned"}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  {student.Status ? (
-                    <Badge variant="success">Active</Badge>
-                  ) : (
-                    <Badge variant="warning">Inactive</Badge>
-                  )}
-                </TableCell>
-                <TableCell className="text-right">
-                  <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <Link href={`/admin/students/${student.StudentID}`}>
-                      <Button variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-foreground">
-                        <Eye className="size-4" />
-                      </Button>
-                    </Link>
-                    <Link href={`/admin/students/${student.StudentID}/edit`}>
-                      <Button variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-foreground">
-                        <Pencil className="size-4" />
-                      </Button>
-                    </Link>
-                    <form action={deleteStudent}>
-                      <input type="hidden" name="studentId" value={student.StudentID} />
-                      <DeleteButton />
-                    </form>
-                  </div>
-                </TableCell>
+        {students.length === 0 ? (
+          <EmptyState
+            icon={<Users className="size-6" />}
+            title={query ? "No matching students found" : "No students registered yet"}
+            description={
+              query
+                ? `No students matched "${query}". Try searching with a different name, email, or enrollment number.`
+                : "Add your first student to start managing mentoring assignments and sessions."
+            }
+            action={
+              !query ? (
+                <Link href="/admin/students/add">
+                  <Button className="gap-2">
+                    <UserPlus className="size-4" />
+                    Add Student
+                  </Button>
+                </Link>
+              ) : undefined
+            }
+          />
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/50">
+                <TableHead>Student Details</TableHead>
+                <TableHead>Department</TableHead>
+                <TableHead>Mentor</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {students.map((student) => (
+                <TableRow key={student.StudentID} className="group">
+                  <TableCell>
+                    <div className="flex items-center gap-4">
+                      <Avatar>
+                        <AvatarFallback>{student.StudentName[0]}</AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <div className="text-sm font-bold text-foreground">{student.StudentName}</div>
+                        <div className="text-xs text-muted-foreground">{student.EmailAddress}</div>
+                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <div className="text-sm text-foreground font-medium">{student.Department}</div>
+                    {student.CurrentSem ? (
+                      <div className="text-xs text-muted-foreground">Sem {student.CurrentSem}</div>
+                    ) : null}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2 text-sm text-foreground">
+                      <User className="size-4 text-muted-foreground" />
+                      {student.studentmentor[0]?.mentor?.MentorName || "Not assigned"}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    {student.Status ? (
+                      <Badge variant="success">Active</Badge>
+                    ) : (
+                      <Badge variant="warning">Inactive</Badge>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <Link href={`/admin/students/${student.StudentID}`}>
+                        <Button variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-foreground">
+                          <Eye className="size-4" />
+                        </Button>
+                      </Link>
+                      <Link href={`/admin/students/${student.StudentID}/edit`}>
+                        <Button variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-foreground">
+                          <Pencil className="size-4" />
+                        </Button>
+                      </Link>
+                      <form action={deleteStudent}>
+                        <input type="hidden" name="studentId" value={student.StudentID} />
+                        <DeleteButton />
+                      </form>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
       </Card>
     </div>
   );
