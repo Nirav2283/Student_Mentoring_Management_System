@@ -303,7 +303,7 @@ const MentorshipManager = () => {
                           {student.StudentName}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          Dept: {student.Department || "General"}
+                          Dept: {student.department?.DepartmentName || "General"}
                         </p>
                       </td>
                       <td className="px-6 py-4 min-w-[200px]">

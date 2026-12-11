@@ -128,7 +128,7 @@ export async function POST(req: Request) {
         StudentID: true,
         CollegeID: true,
         StudentName: true,
-        Department: true,
+        department: { select: { DepartmentName: true } },
         CurrentSem: true,
         studentmentor: {
           where: {
@@ -165,7 +165,7 @@ export async function POST(req: Request) {
       model: google("gemini-3.5-flash-lite"),
       schema: extractionSchema,
       prompt: `Extract structured pre-mentoring details from this student voice check-in transcript.
-Student: ${student.StudentName} (${student.Department || "N/A"}, Semester ${student.CurrentSem ?? "N/A"})
+Student: ${student.StudentName} (${student.department?.DepartmentName || "N/A"}, Semester ${student.CurrentSem ?? "N/A"})
 
 Transcript:
 ${transcriptText}

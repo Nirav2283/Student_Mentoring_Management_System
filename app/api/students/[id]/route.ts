@@ -49,8 +49,19 @@ export async function PATCH(
       Description,
       CurrentSem,
       MobileNo,
-      Department,
+      DepartmentID,
     } = parsed.data;
+
+    const validDepartment = await prisma.department.findFirst({
+      where: { DepartmentID, CollegeID: sessionUser.CollegeID },
+      select: { DepartmentID: true },
+    });
+    if (!validDepartment) {
+      return NextResponse.json(
+        { success: false, message: "Selected department is invalid." },
+        { status: 400 }
+      );
+    }
 
     const student = await prisma.student.findFirst({
       where: { StudentID: studentId, CollegeID: sessionUser.CollegeID },
@@ -78,7 +89,7 @@ export async function PATCH(
           StudentName,
           EnrollmentNo,
           EmailAddress,
-          Department,
+          DepartmentID,
           CurrentSem,
           MobileNo,
           Description: Description ?? null,

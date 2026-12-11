@@ -23,6 +23,7 @@ export default async function MentorProfileView({
 
   const mentor = await prisma.mentor.findFirst({
     where: { MentorID, CollegeID: user.CollegeID },
+    include: { department: { select: { DepartmentName: true } } },
   });
   if (!mentor) notFound();
 
@@ -73,7 +74,7 @@ export default async function MentorProfileView({
                 </Link>
               </div>
               <p className="text-muted-foreground text-lg font-medium mb-4">
-                {mentor?.Department?.toUpperCase()}
+                {mentor?.department?.DepartmentName?.toUpperCase() || "UNASSIGNED"}
               </p>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2 text-sm">

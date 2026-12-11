@@ -2,21 +2,6 @@ import { z } from "zod";
 
 export const DESCRIPTION_MAX_LENGTH = 4000;
 
-export const DEPARTMENT_OPTIONS = [
-  "Computer Science & Engineering",
-  "Information Technology",
-  "Artificial Intelligence & Data Science",
-  "Electronics & Communication",
-  "Electrical Engineering",
-  "Mechanical Engineering",
-  "Civil Engineering",
-  "Chemical Engineering",
-  "Biotechnology",
-  "Computer Applications",
-  "Business Administration",
-  "Science & Humanities",
-] as const;
-
 /**
  * Normalizes optional string inputs so empty/whitespace-only values become undefined.
  */
@@ -88,13 +73,37 @@ export const optionalDescriptionSchema = z.preprocess(
 export const departmentSchema = z
   .string()
   .trim()
-  .min(1, "Please select a department")
-  .min(2, "Department must be at least 2 characters")
-  .max(100, "Department must not exceed 100 characters")
+  .min(1, "Department name is required")
+  .min(2, "Department name must be at least 2 characters")
+  .max(100, "Department name must not exceed 100 characters")
   .regex(
     /^[a-zA-Z\s&.,()/-]+$/,
-    "Department can only contain letters, spaces, and standard punctuation"
+    "Department name can only contain letters, spaces, and standard punctuation"
   );
+
+export const departmentIdSchema = z.coerce
+  .number({ message: "Please select a department" })
+  .int("Please select a valid department")
+  .positive("Please select a department");
+
+export const DepartmentFormSchema = z.object({
+  DepartmentName: departmentSchema,
+  DepartmentCode: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .trim()
+      .min(2, "Department code must be at least 2 characters")
+      .max(20, "Department code must not exceed 20 characters")
+      .regex(
+        /^[a-zA-Z0-9_-]+$/,
+        "Department code can only contain letters, numbers, hyphens, and underscores"
+      )
+      .optional()
+  ),
+  Description: optionalDescriptionSchema,
+  IsActive: z.boolean().optional().default(true),
+});
 
 export const enrollmentNoSchema = z
   .string()
@@ -129,7 +138,7 @@ export const strongPasswordSchema = z
 export const StudentFormSchema = z.object({
   StudentName: nameSchema,
   EnrollmentNo: enrollmentNoSchema,
-  Department: departmentSchema,
+  DepartmentID: departmentIdSchema,
   CurrentSem: semesterSchema,
   EmailAddress: emailSchema,
   MobileNo: phoneSchema,
@@ -139,7 +148,7 @@ export const StudentFormSchema = z.object({
 // --- Mentor Schemas ---
 export const MentorFormSchema = z.object({
   MentorName: nameSchema,
-  Department: departmentSchema,
+  DepartmentID: departmentIdSchema,
   Education: educationSchema,
   EmailAddress: emailSchema,
   MobileNo: phoneSchema,

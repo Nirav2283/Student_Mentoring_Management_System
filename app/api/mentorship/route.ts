@@ -29,8 +29,8 @@ export async function GET() {
         OR: [{ ToDate: null }, { ToDate: { gt: now } }],
       },
       include: {
-        student: true,
-        mentor: true,
+        student: { include: { department: { select: { DepartmentName: true } } } },
+        mentor: { include: { department: { select: { DepartmentName: true } } } },
         college: true,
       },
     }),
@@ -47,11 +47,16 @@ export async function GET() {
       },
       include: {
         college: true,
+        department: { select: { DepartmentName: true } },
       },
     }),
     prisma.mentor.findMany({
       where: { CollegeID },
-      select: { MentorID: true, MentorName: true, Department: true },
+      select: {
+        MentorID: true,
+        MentorName: true,
+        department: { select: { DepartmentName: true } },
+      },
     }),
   ]);
 

@@ -9,6 +9,11 @@ import { Card, CardContent } from "@/app/components/ui/card";
 import { Separator } from "@/app/components/ui/separator";
 import { CheckCircle, ChevronDown, Loader2 } from "lucide-react";
 
+interface SelectOption {
+  label: string;
+  value: string;
+}
+
 interface Field {
   id: string;
   label: string;
@@ -16,7 +21,7 @@ interface Field {
   placeholder: string;
   type?: string;
   isTextArea?: boolean;
-  options?: string[];
+  options?: Array<string | SelectOption>;
   maxLength?: number;
   min?: number;
   max?: number;
@@ -118,11 +123,15 @@ const InputField = ({
             }`}
           >
             <option value="">{placeholder}</option>
-            {options.map((opt) => (
-              <option key={opt} value={opt}>
-                {opt}
-              </option>
-            ))}
+            {options.map((opt) => {
+              const value = typeof opt === "string" ? opt : opt.value;
+              const optLabel = typeof opt === "string" ? opt : opt.label;
+              return (
+                <option key={value} value={value}>
+                  {optLabel}
+                </option>
+              );
+            })}
           </select>
           <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
         </div>

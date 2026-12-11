@@ -24,6 +24,7 @@ export default async function StudentProfile() {
       UserID: sessionUser.UserID,
       CollegeID: sessionUser.CollegeID,
     },
+    include: { department: { select: { DepartmentName: true } } },
   });
   // const initials = "JD";
   const getInitials = (name?: string) => {
@@ -112,7 +113,7 @@ export default async function StudentProfile() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <div>
                     <label className="text-[11px] font-black text-muted-foreground uppercase tracking-widest">Department</label>
-                    <p className="mt-1 text-foreground font-semibold">{studata?.Department}</p>
+                    <p className="mt-1 text-foreground font-semibold">{studata?.department?.DepartmentName || "Unassigned"}</p>
                   </div>
                   <div>
                     <label className="text-[11px] font-black text-muted-foreground uppercase tracking-widest">Current Semester</label>

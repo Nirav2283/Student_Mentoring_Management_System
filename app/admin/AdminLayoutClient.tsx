@@ -10,7 +10,7 @@ import { Button } from "@/app/components/ui/button";
 import { Separator } from "@/app/components/ui/separator";
 import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
 import {
-  LayoutDashboard, Users, UserPlus, UserCheck, BarChart3, Settings, LogOut, Menu, X, GraduationCap,
+  LayoutDashboard, Users, UserPlus, UserCheck, BarChart3, Settings, LogOut, Menu, X, GraduationCap, Building2,
 } from "lucide-react";
 
 const NavItem = ({ icon: Icon, label, href, onClick }: { icon: any; label: string; href: string; onClick?: () => void }) => {
@@ -52,6 +52,7 @@ function AdminLayoutContent({
         {/* Navigation Links */}
         <nav className="flex flex-col gap-1">
           <NavItem icon={LayoutDashboard} label="Dashboard" href="/admin/dashboard" onClick={closeMobileMenu} />
+          <NavItem icon={Building2} label="Departments" href="/admin/departments" onClick={closeMobileMenu} />
 
           <p className="px-3 mt-6 mb-2 text-xs font-bold text-muted-foreground uppercase tracking-wider">
             Student Management

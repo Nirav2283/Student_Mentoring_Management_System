@@ -38,12 +38,24 @@ export async function POST(req: Request) {
       MentorName,
       MobileNo,
       EmailAddress,
-      Department,
+      DepartmentID,
       Description,
       Education,
     } = parsed.data;
 
     const CollegeID = sessionUser.CollegeID;
+
+    const validDepartment = await prisma.department.findFirst({
+      where: { DepartmentID, CollegeID, IsActive: true },
+      select: { DepartmentID: true },
+    });
+    if (!validDepartment) {
+      return NextResponse.json(
+        { success: false, message: "Selected department is invalid or inactive." },
+        { status: 400 }
+      );
+    }
+
     const password = generatePassword();
     const hashedpassword = await bcrypt.hash(password, 10);
 
@@ -65,7 +77,7 @@ export async function POST(req: Request) {
           CollegeID,
           MentorName,
           EmailAddress,
-          Department,
+          DepartmentID,
           Education,
           MobileNo,
           Description: Description ?? null,

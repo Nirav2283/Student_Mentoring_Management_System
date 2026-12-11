@@ -26,6 +26,7 @@ export default async function StudentProfile({
       },
     },
     include: {
+      department: { select: { DepartmentName: true } },
       studentmentor: {
         where: { CollegeID: user.CollegeID },
         orderBy: { CreatedAt: "desc" },
@@ -144,7 +145,7 @@ export default async function StudentProfile({
                     </span>
                   </div>
                   <p className="text-muted-foreground text-sm mt-2">
-                    Department: {student?.Department}
+                    Department: {student?.department?.DepartmentName || "Unassigned"}
                   </p>
                 </div>
               </div>
@@ -188,7 +189,7 @@ export default async function StudentProfile({
                   Department
                 </p>
                 <p className="font-medium text-foreground">
-                  {student?.Department}
+                  {student?.department?.DepartmentName || "Unassigned"}
                 </p>
               </div>
               <div>

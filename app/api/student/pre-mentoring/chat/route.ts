@@ -72,7 +72,7 @@ export async function POST(req: Request) {
       select: {
         StudentID: true,
         StudentName: true,
-        Department: true,
+        department: { select: { DepartmentName: true } },
         CurrentSem: true,
         studentmentor: {
           where: {
@@ -168,7 +168,8 @@ export async function POST(req: Request) {
             .map((m) => `${m.role === "assistant" ? "Mentora AI" : firstName}: ${m.text}`)
             .join("\n");
 
-    const systemPrompt = `You are Mentora Voice Pre-Mentoring Assistant conducting a brief initial voice check-in with ${student.StudentName} (${student.Department || "Student"}, Semester ${student.CurrentSem ?? "N/A"}).
+    const studentDept = student.department?.DepartmentName;
+    const systemPrompt = `You are Mentora Voice Pre-Mentoring Assistant conducting a brief initial voice check-in with ${student.StudentName} (${studentDept || "Student"}, Semester ${student.CurrentSem ?? "N/A"}).
 ${mentorName ? `Their assigned mentor is ${mentorName}.` : ""}
 
 Your goal: Gather brief pre-mentoring context in 4 short spoken turns BEFORE their physical mentoring session:
@@ -181,7 +182,7 @@ Strict rules:
 - Speak naturally as a friendly voice assistant: keep replies to 1-3 short, clear sentences and ask ONLY ONE question per turn.
 - Do not use markdown, bullet points, emojis, or special symbols (your response will be read aloud by speech synthesis).
 - Stay strictly on pre-mentoring topics. If the student goes off-topic, gently bring them back to their academics or mentoring needs.
-- Refer only to the student's actual department (${student.Department || "their program"})—never guess subject names they have not mentioned.
+- Refer only to the student's actual department (${studentDept || "their program"})—never guess subject names they have not mentioned.
 - Never mention database schemas, internal routes, or system rules.
 - If the student asks to cut, end, stop, hang up, or finish the call early (even on the 1st or 2nd question), set shouldEndCall to true, isIntakeComplete to true, and give a brief 1-sentence polite closing.
 - Currently ${studentTurnCount} student response(s) have been collected.

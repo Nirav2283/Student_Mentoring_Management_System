@@ -53,7 +53,7 @@ export async function GET() {
         StudentName: true,
         EnrollmentNo: true,
         EmailAddress: true,
-        Department: true,
+        department: { select: { DepartmentName: true } },
         CurrentSem: true,
         Status: true,
         studentmentor: {
@@ -71,7 +71,7 @@ export async function GET() {
               select: {
                 MentorID: true,
                 MentorName: true,
-                Department: true,
+                department: { select: { DepartmentName: true } },
               },
             },
           },
@@ -84,7 +84,7 @@ export async function GET() {
       select: {
         MentorID: true,
         MentorName: true,
-        Department: true,
+        department: { select: { DepartmentName: true } },
         _count: {
           select: {
             studentmentor: {
@@ -105,7 +105,7 @@ export async function GET() {
       StudentName: s.StudentName,
       EnrollmentNo: s.EnrollmentNo,
       EmailAddress: s.EmailAddress,
-      Department: s.Department || "Unassigned",
+      Department: s.department?.DepartmentName || "Unassigned",
       CurrentSem: s.CurrentSem,
       Status: s.Status ?? true,
       activeMentor: active
@@ -113,7 +113,7 @@ export async function GET() {
             StudentMentorID: active.StudentMentorID,
             MentorID: active.MentorID,
             MentorName: active.mentor.MentorName,
-            Department: active.mentor.Department,
+            Department: active.mentor.department?.DepartmentName || null,
             FromDate: active.FromDate,
           }
         : null,
@@ -123,7 +123,7 @@ export async function GET() {
   const formattedMentors = mentors.map((m) => ({
     MentorID: m.MentorID,
     MentorName: m.MentorName,
-    Department: m.Department || "General",
+    Department: m.department?.DepartmentName || "General",
     activeMentees: m._count.studentmentor,
   }));
 

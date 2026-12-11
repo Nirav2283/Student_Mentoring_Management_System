@@ -1,12 +1,11 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import AddStudentMentor from "@/app/ui/AddStudentMentor";
 import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
 import { useNavProgress } from "@/app/components/NavigationProgress";
 import {
-  DEPARTMENT_OPTIONS,
   DESCRIPTION_MAX_LENGTH,
   MentorFormSchema,
   getZodFieldErrors,
@@ -14,7 +13,7 @@ import {
 
 const MENTOR_FIELD_MAP: Record<string, string> = {
   MentorName: "mentor-name",
-  Department: "mentor-id",
+  DepartmentID: "mentor-id",
   Education: "designation",
   EmailAddress: "email",
   MobileNo: "phone",
@@ -25,6 +24,32 @@ export default function AddMentorPage() {
   const { navigate } = useNavProgress();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
+  const [departmentOptions, setDepartmentOptions] = useState<
+    Array<{ label: string; value: string }>
+  >([]);
+  const [loadingDepts, setLoadingDepts] = useState(true);
+
+  useEffect(() => {
+    const loadDepartments = async () => {
+      try {
+        const res = await trackedFetch("/api/departments?activeOnly=true");
+        const data = await res.json();
+        if (data.success && Array.isArray(data.departments)) {
+          setDepartmentOptions(
+            data.departments.map((d: any) => ({
+              label: d.DepartmentName,
+              value: String(d.DepartmentID),
+            }))
+          );
+        }
+      } catch (err) {
+        console.error("Failed to fetch departments:", err);
+      } finally {
+        setLoadingDepts(false);
+      }
+    };
+    loadDepartments();
+  }, []);
 
   const mentorSections = [
     {
@@ -42,8 +67,12 @@ export default function AddMentorPage() {
           id: "mentor-id",
           label: "Department",
           icon: "badge",
-          placeholder: "Select department...",
-          options: [...DEPARTMENT_OPTIONS],
+          placeholder: loadingDepts
+            ? "Loading departments..."
+            : departmentOptions.length === 0
+              ? "No departments found (add in Departments)"
+              : "Select department...",
+          options: departmentOptions,
           required: true,
         },
         {
@@ -97,7 +126,7 @@ export default function AddMentorPage() {
 
       const payload = {
         MentorName: String(formData["mentor-name"] ?? ""),
-        Department: String(formData["mentor-id"] ?? ""),
+        DepartmentID: formData["mentor-id"],
         Education: String(formData["designation"] ?? ""),
         EmailAddress: String(formData["email"] ?? ""),
         MobileNo: String(formData["phone"] ?? ""),
