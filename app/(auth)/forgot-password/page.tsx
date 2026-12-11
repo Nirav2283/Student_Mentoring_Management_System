@@ -87,7 +87,9 @@ const ForgotPassword = () => {
 
                 <form noValidate className="space-y-6" onSubmit={handleSubmit}>
                   <div className="space-y-2">
-                    <Label htmlFor="email">Email Address</Label>
+                    <Label htmlFor="email">
+                      Email Address<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                    </Label>
                     <Input
                       id="email"
                       type="email"

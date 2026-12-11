@@ -116,18 +116,6 @@ export default function CollegeRegistration() {
                   <SidebarFeature title="Verified Mentors" desc="Access a network of professionals." />
                 </div>
               </div>
-
-              <div className="mt-auto pt-8">
-                <div className="flex -space-x-2 overflow-hidden">
-                  {[1, 2, 3].map((i) => (
-                    <div key={i} className="inline-block h-8 w-8 rounded-full ring-2 ring-card bg-muted" />
-                  ))}
-                  <div className="flex items-center justify-center h-8 w-8 rounded-full ring-2 ring-card bg-secondary text-xs font-medium">+2k</div>
-                </div>
-                <p className="text-xs text-muted-foreground mt-2 font-medium">
-                  Join 2,000+ registered institutions.
-                </p>
-              </div>
             </CardContent>
           </Card>
 
@@ -152,14 +140,18 @@ export default function CollegeRegistration() {
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="college-name">College Name</Label>
+                      <Label htmlFor="college-name">
+                        College Name<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                      </Label>
                       <Input id="college-name" placeholder="e.g. Springfield University" maxLength={150}
                         className={`h-11 ${fieldErrors.CollegeName ? "border-destructive" : ""}`}
                         value={form.CollegeName} onChange={(e) => setForm({ ...form, CollegeName: e.target.value })} />
                       {fieldErrors.CollegeName && <p className="text-xs text-destructive font-medium">{fieldErrors.CollegeName}</p>}
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="college-code">Institution Code</Label>
+                      <Label htmlFor="college-code">
+                        Institution Code<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                      </Label>
                       <Input id="college-code" placeholder="e.g. SU-2024" maxLength={30}
                         className={`h-11 ${fieldErrors.CollegeCode ? "border-destructive" : ""}`}
                         value={form.CollegeCode} onChange={(e) => setForm({ ...form, CollegeCode: e.target.value })} />
@@ -178,14 +170,18 @@ export default function CollegeRegistration() {
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                      <Label htmlFor="college-email">College Email</Label>
+                      <Label htmlFor="college-email">
+                        College Email<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                      </Label>
                       <Input id="college-email" type="email" placeholder="college@college.ac.in" maxLength={255}
                         className={`h-11 ${fieldErrors.Email ? "border-destructive" : ""}`}
                         value={form.Email} onChange={(e) => setForm({ ...form, Email: e.target.value })} />
                       {fieldErrors.Email && <p className="text-xs text-destructive font-medium">{fieldErrors.Email}</p>}
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="phone">Phone Number (10 digits)</Label>
+                      <Label htmlFor="phone">
+                        Phone Number (10 digits)<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                      </Label>
                       <Input id="phone" type="tel" inputMode="numeric" placeholder="e.g. 9876543210"
                         className={`h-11 ${fieldErrors.Phone ? "border-destructive" : ""}`}
                         value={form.Phone} onChange={(e) => setForm({ ...form, Phone: e.target.value })} />

@@ -128,7 +128,9 @@ export default function LoginPage() {
                   onSubmit={(e) => { e.preventDefault(); handleLogin(); }}
                 >
                   <div className="space-y-2">
-                    <Label htmlFor="email">Email Address</Label>
+                    <Label htmlFor="email">
+                      Email Address<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                    </Label>
                     <Input
                       id="email"
                       className={`h-12 ${fieldErrors.Email ? "border-destructive" : ""}`}
@@ -142,7 +144,9 @@ export default function LoginPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="password">Password</Label>
+                    <Label htmlFor="password">
+                      Password<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                    </Label>
                     <div className="relative">
                       <Input
                         id="password"

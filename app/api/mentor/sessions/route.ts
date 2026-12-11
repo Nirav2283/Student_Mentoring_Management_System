@@ -187,7 +187,7 @@ export async function POST(req: Request) {
         }
         console.error("Error recording session:", error);
         return NextResponse.json(
-            { success: false, message: "Failed to record session: " + error.message },
+            { success: false, message: "Failed to record session. Please try again." },
             { status: 500 }
         );
     }

@@ -103,7 +103,9 @@ const ChangePasswordClient = ({ email }: Props) => {
 
               {/* Old Password */}
               <div className="flex flex-col gap-2">
-                <Label>Current Password</Label>
+                <Label>
+                  Current Password<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                </Label>
                 <div className="relative">
                   <Input
                     type={showOldPassword ? "text" : "password"}
@@ -122,7 +124,9 @@ const ChangePasswordClient = ({ email }: Props) => {
 
               {/* New Password */}
               <div className="flex flex-col gap-2">
-                <Label>New Password</Label>
+                <Label>
+                  New Password<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                </Label>
                 <div className="relative">
                   <Input
                     type={showNewPassword ? "text" : "password"}

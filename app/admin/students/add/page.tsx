@@ -32,17 +32,17 @@ export default function AddStudentPage() {
     {
       sectionTitle: "Academic Profile",
       fields: [
-        { id: "student-name", label: "Full Name", icon: "person", placeholder: "e.g. John Doe", maxLength: 100 },
-        { id: "enrollment", label: "Enrollment Number", icon: "id_card", placeholder: "e.g. BT2024001", maxLength: 50 },
-        { id: "department", label: "Department", icon: "account_tree", placeholder: "Select department...", options: [...DEPARTMENT_OPTIONS] },
-        { id: "year", label: "Current Semester (1-12)", icon: "event_note", placeholder: "e.g. 5", type: "number", min: 1, max: 12 },
+        { id: "student-name", label: "Full Name", icon: "person", placeholder: "e.g. John Doe", maxLength: 100, required: true },
+        { id: "enrollment", label: "Enrollment Number", icon: "id_card", placeholder: "e.g. BT2024001", maxLength: 50, required: true },
+        { id: "department", label: "Department", icon: "account_tree", placeholder: "Select department...", options: [...DEPARTMENT_OPTIONS], required: true },
+        { id: "year", label: "Current Semester (1-12)", icon: "event_note", placeholder: "e.g. 5", type: "number", min: 1, max: 12, required: true },
       ],
     },
     {
       sectionTitle: "Communication",
       fields: [
-        { id: "email", label: "Student Email", icon: "mail", placeholder: "john.doe@college.edu", type: "email", maxLength: 255 },
-        { id: "phone", label: "Mobile Number (10 digits)", icon: "call", placeholder: "e.g. 9876543210", type: "tel", inputMode: "numeric" as const },
+        { id: "email", label: "Student Email", icon: "mail", placeholder: "john.doe@college.edu", type: "email", maxLength: 255, required: true },
+        { id: "phone", label: "Mobile Number (10 digits)", icon: "call", placeholder: "e.g. 9876543210", type: "tel", inputMode: "numeric" as const, required: true },
         { id: "notes", label: "Additional Notes", icon: "description", placeholder: "Description (optional, max 4000 characters)...", isTextArea: true, maxLength: DESCRIPTION_MAX_LENGTH, showCharCount: true },
       ],
     },
@@ -89,7 +89,11 @@ export default function AddStudentPage() {
         router.refresh();
         navigate("/admin/students");
       } else {
-        toast.error(data.message || "Failed to add student.");
+        const msg = data.message || "Failed to add student.";
+        if (data.field && STUDENT_FIELD_MAP[data.field]) {
+          setFieldErrors({ [STUDENT_FIELD_MAP[data.field]]: msg });
+        }
+        toast.error(msg);
         setLoading(false);
       }
     } catch (err) {

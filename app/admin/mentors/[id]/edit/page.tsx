@@ -46,6 +46,7 @@ export default function EditMentorPage({ params }: { params: Promise<{ id: strin
           icon: "person",
           placeholder: "e.g. Dr. Sarah Smith",
           maxLength: 100,
+          required: true,
         },
         {
           id: "mentor-id",
@@ -53,6 +54,7 @@ export default function EditMentorPage({ params }: { params: Promise<{ id: strin
           icon: "badge",
           placeholder: "Select department...",
           options: departmentOptions,
+          required: true,
         },
         {
           id: "designation",
@@ -60,6 +62,7 @@ export default function EditMentorPage({ params }: { params: Promise<{ id: strin
           icon: "work",
           placeholder: "e.g. B.Tech, M.Tech",
           maxLength: 200,
+          required: true,
         },
       ],
     },
@@ -73,6 +76,7 @@ export default function EditMentorPage({ params }: { params: Promise<{ id: strin
           placeholder: "sarah@college.edu",
           type: "email",
           maxLength: 255,
+          required: true,
         },
         {
           id: "phone",
@@ -81,6 +85,7 @@ export default function EditMentorPage({ params }: { params: Promise<{ id: strin
           placeholder: "e.g. 9876543210",
           type: "tel",
           inputMode: "numeric" as const,
+          required: true,
         },
         {
           id: "notes",
@@ -159,7 +164,11 @@ export default function EditMentorPage({ params }: { params: Promise<{ id: strin
       const data = await res.json();
 
       if (!res.ok) {
-        toast.error(data.message || "Failed to update mentor.");
+        const msg = data.message || "Failed to update mentor.";
+        if (data.field && MENTOR_FIELD_MAP[data.field]) {
+          setFieldErrors({ [MENTOR_FIELD_MAP[data.field]]: msg });
+        }
+        toast.error(msg);
         return;
       }
 

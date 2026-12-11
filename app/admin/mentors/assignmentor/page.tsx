@@ -330,8 +330,8 @@ const MentorshipManager = () => {
                       <td className="px-6 py-4">
                         <div className="flex flex-col gap-2">
                           <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-bold text-muted-foreground w-8">
-                              FROM
+                            <span className="text-[10px] font-bold text-muted-foreground w-10">
+                              FROM<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
                             </span>
                             <input
                               type="date"

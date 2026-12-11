@@ -97,7 +97,9 @@ export default function ResetPasswordForm() {
 
           <form noValidate className="space-y-5" onSubmit={handleSubmit}>
             <div className="space-y-2">
-              <Label>New Password</Label>
+              <Label>
+                New Password<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+              </Label>
               <div className="relative">
                 <Input
                   className={`h-12 pr-12 ${fieldErrors.newPassword ? "border-destructive" : ""}`}
@@ -116,7 +118,9 @@ export default function ResetPasswordForm() {
             </div>
 
             <div className="space-y-2">
-              <Label>Confirm Password</Label>
+              <Label>
+                Confirm Password<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+              </Label>
               <div className="relative">
                 <Input
                   className={`h-12 pr-12 ${fieldErrors.confirmPassword ? "border-destructive" : ""}`}

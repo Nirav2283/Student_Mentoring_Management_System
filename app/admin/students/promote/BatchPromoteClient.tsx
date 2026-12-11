@@ -627,7 +627,7 @@ export default function BatchPromoteClient() {
               <div className="rounded-xl bg-muted/50 border border-border p-3.5 space-y-3">
                 <div>
                   <label className="block text-xs font-semibold text-muted-foreground mb-1">
-                    New Mentor for Batch *
+                    New Mentor for Batch<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
                   </label>
                   <select
                     value={newMentorId}
@@ -646,7 +646,7 @@ export default function BatchPromoteClient() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-muted-foreground mb-1">
-                      Start Date *
+                      Start Date<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
                     </label>
                     <input
                       type="date"

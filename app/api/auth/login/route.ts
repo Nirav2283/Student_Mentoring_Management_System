@@ -89,9 +89,10 @@ export async function POST(req: Request) {
         CollegeID: user.CollegeID,
       },
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
+    console.error("Login error:", err);
     return NextResponse.json(
-      { error: err.message },
+      { error: "Unable to sign in right now. Please try again." },
       { status: 500 },
     );
   }

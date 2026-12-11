@@ -7,6 +7,7 @@ import { users_Role } from "@/app/generated/prisma/client";
 import { sendStudentEmail } from "@/app/lib/studentmail";
 import { revalidatePath } from "next/cache";
 import { StudentFormSchema, formatZodErrorMessage } from "@/app/lib/validation";
+import { getSafePrismaConflict } from "@/app/lib/prismaError";
 
 export async function POST(req: Request) {
   try {
@@ -93,8 +94,15 @@ export async function POST(req: Request) {
     });
   } catch (err) {
     console.error("Failed to add student:", err);
+    const conflict = getSafePrismaConflict(err);
+    if (conflict) {
+      return NextResponse.json(
+        { success: false, message: conflict.message, field: conflict.field },
+        { status: conflict.status }
+      );
+    }
     return NextResponse.json(
-      { success: false, message: "Failed to add student" },
+      { success: false, message: "Failed to add student. Please try again." },
       { status: 500 }
     );
   }

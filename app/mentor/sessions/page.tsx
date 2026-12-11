@@ -256,7 +256,7 @@ const SessionRecordForm = () => {
   };
 
   return (
-    <div className=" min-h-screen py-12 px-4 md:px-8 font-['Inter',_sans-serif] text-foreground">
+    <div className="min-h-screen py-12 px-4 md:px-8 font-sans text-foreground">
 
       <div className="max-w-4xl mx-auto flex flex-col gap-6">
         {/* Breadcrumb Navigation */}
@@ -289,7 +289,9 @@ const SessionRecordForm = () => {
             </div>
             <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="flex flex-col gap-2">
-                <label className="text-sm font-bold text-foreground">Select Student</label>
+                <label className="text-sm font-bold text-foreground">
+                  Select Student<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                </label>
                 <div className="relative flex items-center">
                   <Search className="absolute left-3 w-5 h-5 text-primary pointer-events-none" />
                   <select
@@ -325,7 +327,9 @@ const SessionRecordForm = () => {
               </div>
 
               <div className="flex flex-col gap-2">
-                <label className="text-sm font-bold text-foreground">Session Date (Conducted)</label>
+                <label className="text-sm font-bold text-foreground">
+                  Session Date (Conducted)<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                </label>
                 <div className="relative flex items-center">
                   <Calendar className="absolute left-3 w-5 h-5 text-primary pointer-events-none" />
                   <input
@@ -484,7 +488,9 @@ const SessionRecordForm = () => {
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
                 <div className="flex flex-col gap-2">
-                  <label className="text-sm font-bold">Attendance Status</label>
+                  <label className="text-sm font-bold">
+                    Attendance Status<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                  </label>
                   <div className="flex bg-muted p-1 rounded-lg w-fit">
                     <button
                       type="button"
@@ -506,7 +512,9 @@ const SessionRecordForm = () => {
                 {formData.AttendanceStatus === 'ABSENT' && (
                   <div className="flex flex-col gap-2">
                     <div className="flex items-center justify-between">
-                      <label className="text-sm font-bold text-red-600">Absent Remarks</label>
+                      <label className="text-sm font-bold text-red-600">
+                        Absent Remarks<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                      </label>
                       <span className="text-[11px] text-muted-foreground">{formData.AbsentRemarks.length} / {DESCRIPTION_MAX_LENGTH}</span>
                     </div>
                     <textarea
@@ -523,7 +531,9 @@ const SessionRecordForm = () => {
                 )}
 
                 <div className="flex flex-col gap-2">
-                  <label className="text-sm font-bold">Learner Type</label>
+                  <label className="text-sm font-bold">
+                    Learner Type<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                  </label>
                   <div className="relative flex items-center">
                     <select
                       name="LearnerType"
@@ -567,7 +577,9 @@ const SessionRecordForm = () => {
               <div className="p-6 flex flex-col gap-6 animate-in fade-in slide-in-from-top-2 duration-300">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="flex flex-col gap-2">
-                    <label className="text-sm font-bold">Parent Name</label>
+                    <label className="text-sm font-bold">
+                      Parent Name<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                    </label>
                     <input
                       name="ParentName"
                       value={formData.ParentName}
@@ -580,7 +592,9 @@ const SessionRecordForm = () => {
                     {fieldErrors.ParentName && <p className="text-xs font-medium text-red-600">{fieldErrors.ParentName}</p>}
                   </div>
                   <div className="flex flex-col gap-2">
-                    <label className="text-sm font-bold">Parent Mobile Number (10 digits)</label>
+                    <label className="text-sm font-bold">
+                      Parent Mobile Number (10 digits)<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                    </label>
                     <input
                       name="ParentMobileNo"
                       value={formData.ParentMobileNo}
@@ -677,7 +691,9 @@ const SessionRecordForm = () => {
                 <h3 className="font-bold text-lg">Stress Level</h3>
               </div>
               <div className="flex flex-col gap-2">
-                <label className="text-sm font-bold text-foreground">Patient Stress Evaluation</label>
+                <label className="text-sm font-bold text-foreground">
+                  Patient Stress Evaluation<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                </label>
                 <div className="relative flex items-center">
                   <select
                     name="StressLevel"

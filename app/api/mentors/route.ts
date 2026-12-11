@@ -7,6 +7,7 @@ import { users_Role } from "@/app/generated/prisma/client";
 import { revalidatePath } from "next/cache";
 import { sendMentorEmail } from "@/app/lib/mentormail";
 import { MentorFormSchema, formatZodErrorMessage } from "@/app/lib/validation";
+import { getSafePrismaConflict } from "@/app/lib/prismaError";
 
 export async function POST(req: Request) {
   try {
@@ -88,11 +89,17 @@ export async function POST(req: Request) {
     });
   } catch (err: unknown) {
     console.error("Failed to add mentor:", err);
-    const message = err instanceof Error ? err.message : "";
+    const conflict = getSafePrismaConflict(err);
+    if (conflict) {
+      return NextResponse.json(
+        { success: false, message: conflict.message, field: conflict.field },
+        { status: conflict.status }
+      );
+    }
     return NextResponse.json(
       {
         success: false,
-        message: "Failed to add mentor" + (message ? `: ${message}` : ""),
+        message: "Failed to add mentor. Please try again.",
       },
       { status: 500 }
     );

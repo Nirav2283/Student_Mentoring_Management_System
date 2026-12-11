@@ -36,6 +36,7 @@ export default function AddMentorPage() {
           icon: "person",
           placeholder: "e.g. Dr. Sarah Smith",
           maxLength: 100,
+          required: true,
         },
         {
           id: "mentor-id",
@@ -43,6 +44,7 @@ export default function AddMentorPage() {
           icon: "badge",
           placeholder: "Select department...",
           options: [...DEPARTMENT_OPTIONS],
+          required: true,
         },
         {
           id: "designation",
@@ -50,6 +52,7 @@ export default function AddMentorPage() {
           icon: "work",
           placeholder: "e.g. B.Tech, M.Tech",
           maxLength: 200,
+          required: true,
         },
       ],
     },
@@ -63,6 +66,7 @@ export default function AddMentorPage() {
           placeholder: "sarah@college.edu",
           type: "email",
           maxLength: 255,
+          required: true,
         },
         {
           id: "phone",
@@ -71,6 +75,7 @@ export default function AddMentorPage() {
           placeholder: "e.g. 9876543210",
           type: "tel",
           inputMode: "numeric" as const,
+          required: true,
         },
         {
           id: "notes",
@@ -123,7 +128,11 @@ export default function AddMentorPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        toast.error(data.message || "Failed to add mentor.");
+        const msg = data.message || "Failed to add mentor.";
+        if (data.field && MENTOR_FIELD_MAP[data.field]) {
+          setFieldErrors({ [MENTOR_FIELD_MAP[data.field]]: msg });
+        }
+        toast.error(msg);
         return;
       }
 

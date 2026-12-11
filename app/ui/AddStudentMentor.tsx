@@ -22,6 +22,7 @@ interface Field {
   max?: number;
   inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
   showCharCount?: boolean;
+  required?: boolean;
 }
 
 interface FormSection {
@@ -61,6 +62,7 @@ const InputField = ({
   max,
   inputMode,
   showCharCount,
+  required,
 }: Field & {
   isError: boolean;
   errorMessage?: string;
@@ -74,6 +76,9 @@ const InputField = ({
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor={id} className={isError ? "text-destructive" : ""}>
           {label}
+          {required && (
+            <span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+          )}
         </Label>
         {isTextArea && showCharCount && maxLength && (
           <span

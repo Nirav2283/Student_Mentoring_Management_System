@@ -87,7 +87,9 @@ const AdminProfileSetting = ({ initialData }: Props) => {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <div>
-                  <Label className="mb-2">Display Name</Label>
+                  <Label className="mb-2">
+                    Display Name<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                  </Label>
                   <Input
                     name="name"
                     maxLength={100}
@@ -100,7 +102,9 @@ const AdminProfileSetting = ({ initialData }: Props) => {
                   )}
                 </div>
                 <div>
-                  <Label className="mb-2">Email</Label>
+                  <Label className="mb-2">
+                    Email<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                  </Label>
                   <Input
                     name="email"
                     type="email"

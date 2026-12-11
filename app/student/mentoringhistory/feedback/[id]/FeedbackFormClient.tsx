@@ -77,7 +77,9 @@ export default function FeedbackFormClient({ sessionId }: { sessionId: number })
           {/* Rating */}
           <section className="space-y-6">
             <div className="space-y-1">
-              <label className="text-foreground text-lg font-black tracking-tight">Overall Satisfaction</label>
+              <label className="text-foreground text-lg font-black tracking-tight">
+                Overall Satisfaction<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+              </label>
               <p className="text-sm text-muted-foreground font-medium">How would you rate the overall quality of this session?</p>
             </div>
 
@@ -110,7 +112,9 @@ export default function FeedbackFormClient({ sessionId }: { sessionId: number })
           <section className="space-y-4">
             <div className="flex items-end justify-between gap-4">
               <div className="space-y-1">
-                <label className="text-foreground text-lg font-black tracking-tight">Comments & Suggestions</label>
+                <label className="text-foreground text-lg font-black tracking-tight">
+                  Comments & Suggestions<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                </label>
                 <p className="text-sm text-muted-foreground font-medium">Share your thoughts on what went well or what could be improved.</p>
               </div>
               <span className="text-xs text-muted-foreground font-medium shrink-0">

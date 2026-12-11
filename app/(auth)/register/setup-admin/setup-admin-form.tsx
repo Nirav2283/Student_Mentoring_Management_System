@@ -111,7 +111,9 @@ export default function SetupAdminForm() {
           <CardContent className="p-6 sm:p-10">
             <form noValidate className="space-y-6" onSubmit={handleSubmit}>
               <div className="space-y-2">
-                <Label htmlFor="name">Full Name</Label>
+                <Label htmlFor="name">
+                  Full Name<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                </Label>
                 <Input
                   id="name"
                   maxLength={100}
@@ -124,7 +126,9 @@ export default function SetupAdminForm() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="email">Email Address</Label>
+                <Label htmlFor="email">
+                  Email Address<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                </Label>
                 <Input
                   id="email"
                   type="email"
@@ -138,7 +142,9 @@ export default function SetupAdminForm() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="password">
+                  Password<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                </Label>
                 <div className="relative">
                   <Input
                     id="password"
@@ -158,7 +164,9 @@ export default function SetupAdminForm() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="confirm-password">Confirm Password</Label>
+                <Label htmlFor="confirm-password">
+                  Confirm Password<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                </Label>
                 <div className="relative">
                   <Input
                     id="confirm-password"

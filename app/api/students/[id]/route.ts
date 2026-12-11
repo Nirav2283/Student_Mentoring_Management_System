@@ -3,6 +3,7 @@ import { getSessionUser } from "@/app/lib/auth";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { StudentFormSchema, formatZodErrorMessage } from "@/app/lib/validation";
+import { getSafePrismaConflict } from "@/app/lib/prismaError";
 
 export async function PATCH(
   req: Request,
@@ -96,9 +97,15 @@ export async function PATCH(
     });
   } catch (err: unknown) {
     console.error("Failed to update student:", err);
-    const message = err instanceof Error ? err.message : "Unknown error";
+    const conflict = getSafePrismaConflict(err);
+    if (conflict) {
+      return NextResponse.json(
+        { success: false, message: conflict.message, field: conflict.field },
+        { status: conflict.status }
+      );
+    }
     return NextResponse.json(
-      { success: false, message: "Failed to update student: " + message },
+      { success: false, message: "Failed to update student. Please try again." },
       { status: 500 }
     );
   }
