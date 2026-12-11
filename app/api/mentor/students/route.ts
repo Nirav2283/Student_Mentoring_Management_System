@@ -34,14 +34,18 @@ export async function GET() {
                 ]
             },
             include: {
-                student: true
-            }
+                student: {
+                    include: {
+                        department: { select: { DepartmentName: true } },
+                    },
+                },
+            },
         });
 
         const students = assignedStudents.map(mapping => ({
             StudentID: mapping.student.StudentID,
             StudentName: mapping.student.StudentName,
-            Department: mapping.student.Department,
+            Department: mapping.student.department?.DepartmentName || "Unassigned",
             StudentMentorID: mapping.StudentMentorID
         }));
 

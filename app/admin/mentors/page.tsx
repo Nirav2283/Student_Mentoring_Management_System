@@ -29,12 +29,13 @@ export default async function MentorListPage(props: {
       OR: [
         { MentorName: { contains: query, mode: "insensitive" } },
         { EmailAddress: { contains: query, mode: "insensitive" } },
-        { Department: { contains: query, mode: "insensitive" } },
+        { department: { DepartmentName: { contains: query, mode: "insensitive" } } },
         ...(isNaN(Number(query)) || query === "" ? [] : [{ MentorID: Number(query) }]),
       ],
     },
     select: {
-      MentorID: true, MentorName: true, Department: true,
+      MentorID: true, MentorName: true,
+      department: { select: { DepartmentName: true } },
       Education: true, EmailAddress: true, MobileNo: true, CreatedAt: true,
     },
   });
@@ -104,7 +105,7 @@ export default async function MentorListPage(props: {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <div className="text-sm text-foreground font-semibold">{mentor.Department?.toUpperCase()}</div>
+                    <div className="text-sm text-foreground font-semibold">{mentor.department?.DepartmentName?.toUpperCase() || "UNASSIGNED"}</div>
                     <div className="text-xs text-muted-foreground max-w-[200px] truncate" title={mentor.Education!}>
                       {mentor.Education!}
                     </div>

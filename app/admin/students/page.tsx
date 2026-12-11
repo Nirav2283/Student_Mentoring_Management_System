@@ -56,14 +56,15 @@ export default async function StudentListPage(props: {
       OR: [
         { StudentName: { contains: query, mode: "insensitive" } },
         { EmailAddress: { contains: query, mode: "insensitive" } },
-        { Department: { contains: query, mode: "insensitive" } },
+        { department: { DepartmentName: { contains: query, mode: "insensitive" } } },
         { EnrollmentNo: { contains: query, mode: "insensitive" } },
         ...(isNaN(Number(query)) || query === "" ? [] : [{ StudentID: Number(query) }]),
       ],
     },
     select: {
       StudentID: true, EmailAddress: true, StudentName: true,
-      Status: true, CurrentSem: true, Department: true,
+      Status: true, CurrentSem: true,
+      department: { select: { DepartmentName: true } },
       studentmentor: {
         where: { OR: [{ ToDate: null }, { ToDate: { gt: new Date() } }] },
         orderBy: { CreatedAt: "desc" },
@@ -146,7 +147,7 @@ export default async function StudentListPage(props: {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <div className="text-sm text-foreground font-medium">{student.Department}</div>
+                    <div className="text-sm text-foreground font-medium">{student.department?.DepartmentName || "Unassigned"}</div>
                     {student.CurrentSem ? (
                       <div className="text-xs text-muted-foreground">Sem {student.CurrentSem}</div>
                     ) : null}

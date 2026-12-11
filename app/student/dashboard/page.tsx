@@ -26,7 +26,9 @@ const StudentDashboard = async () => {
         OR: [{ ToDate: null }, { ToDate: { gt: now } }],
       },
       orderBy: { CreatedAt: "desc" },
-      include: { mentor: true },
+      include: {
+        mentor: { include: { department: { select: { DepartmentName: true } } } },
+      },
     }),
     prisma.studentmentor.findMany({
       where: {
@@ -136,7 +138,7 @@ const StudentDashboard = async () => {
                   <div>
                     <Badge variant="secondary" className="mb-2">Assigned Mentor</Badge>
                     <h3 className="text-xl font-bold text-foreground">{mentorData.MentorName}</h3>
-                    <p className="text-muted-foreground text-sm font-medium">{mentorData.Department}</p>
+                    <p className="text-muted-foreground text-sm font-medium">{mentorData.department?.DepartmentName || "General"}</p>
                   </div>
                   <Avatar className="size-16">
                     <AvatarFallback className="text-2xl font-black bg-primary text-primary-foreground">

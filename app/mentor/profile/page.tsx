@@ -22,6 +22,7 @@ const ProfileSettings = async () => {
       UserID: sessionUser.UserID,
       CollegeID: sessionUser.CollegeID,
     },
+    include: { department: { select: { DepartmentName: true } } },
   });
 
   const getInitials = (name?: string) => {
@@ -133,7 +134,7 @@ const ProfileSettings = async () => {
                       Primary Department
                     </p>
                     <p className="text-foreground font-semibold">
-                      {mentordata?.Department}
+                      {mentordata?.department?.DepartmentName || "Unassigned"}
                     </p>
                     <div className="mt-4 p-4 rounded-lg bg-muted border border-border">
                       <p className="text-sm text-muted-foreground leading-relaxed italic">

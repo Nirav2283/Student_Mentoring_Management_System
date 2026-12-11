@@ -58,7 +58,7 @@ export async function POST(req: Request) {
                     select: {
                         StudentName: true,
                         EnrollmentNo: true,
-                        Department: true,
+                        department: { select: { DepartmentName: true } },
                         CurrentSem: true,
                         EmailAddress: true,
                     },
@@ -159,7 +159,7 @@ export async function POST(req: Request) {
                     collegeName: assignment.college?.CollegeName || "Your College",
                     studentName: assignment.student.StudentName,
                     enrollmentNo: assignment.student.EnrollmentNo,
-                    department: assignment.student.Department,
+                    department: assignment.student.department?.DepartmentName || null,
                     semester: assignment.student.CurrentSem,
                     studentEmail: assignment.student.EmailAddress,
                     mentorName: assignment.mentor.MentorName,

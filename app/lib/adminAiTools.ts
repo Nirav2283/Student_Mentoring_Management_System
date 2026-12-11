@@ -145,7 +145,7 @@ export function createAdminAiTools(collegeId: number) {
         const students = await prisma.student.findMany({
           where: {
             CollegeID: collegeId,
-            ...(trimmedDept ? { Department: { contains: trimmedDept, mode: "insensitive" } } : {}),
+            ...(trimmedDept ? { department: { DepartmentName: { contains: trimmedDept, mode: "insensitive" } } } : {}),
             ...(typeof semester === "number" ? { CurrentSem: semester } : {}),
             ...(status === "active" ? { Status: true } : status === "inactive" ? { Status: false } : {}),
             ...(trimmedQuery
@@ -154,7 +154,7 @@ export function createAdminAiTools(collegeId: number) {
                     { StudentName: { contains: trimmedQuery, mode: "insensitive" } },
                     { EnrollmentNo: { contains: trimmedQuery, mode: "insensitive" } },
                     { EmailAddress: { contains: trimmedQuery, mode: "insensitive" } },
-                    { Department: { contains: trimmedQuery, mode: "insensitive" } },
+                    { department: { DepartmentName: { contains: trimmedQuery, mode: "insensitive" } } },
                   ],
                 }
               : {}),
@@ -164,7 +164,7 @@ export function createAdminAiTools(collegeId: number) {
           select: {
             StudentName: true,
             EnrollmentNo: true,
-            Department: true,
+            department: { select: { DepartmentName: true } },
             CurrentSem: true,
             Status: true,
             EmailAddress: true,
@@ -174,7 +174,7 @@ export function createAdminAiTools(collegeId: number) {
               orderBy: { CreatedAt: "desc" },
               take: 1,
               select: {
-                mentor: { select: { MentorName: true, Department: true } },
+                mentor: { select: { MentorName: true, department: { select: { DepartmentName: true } } } },
                 studentmentoring: {
                   orderBy: { DateOfMentoring: "desc" },
                   take: 1,
@@ -198,7 +198,7 @@ export function createAdminAiTools(collegeId: number) {
             return {
               name: s.StudentName,
               enrollmentNo: s.EnrollmentNo,
-              department: s.Department,
+              department: s.department?.DepartmentName ?? null,
               semester: s.CurrentSem,
               isActive: Boolean(s.Status),
               email: s.EmailAddress,
@@ -206,7 +206,7 @@ export function createAdminAiTools(collegeId: number) {
               currentMentor: activeAssignment
                 ? {
                     name: activeAssignment.mentor.MentorName,
-                    department: activeAssignment.mentor.Department,
+                    department: activeAssignment.mentor.department?.DepartmentName ?? null,
                   }
                 : null,
               latestSession: latestSession
@@ -248,7 +248,7 @@ export function createAdminAiTools(collegeId: number) {
           select: {
             StudentName: true,
             EnrollmentNo: true,
-            Department: true,
+            department: { select: { DepartmentName: true } },
             CurrentSem: true,
             Status: true,
             EmailAddress: true,
@@ -260,7 +260,11 @@ export function createAdminAiTools(collegeId: number) {
                 FromDate: true,
                 ToDate: true,
                 mentor: {
-                  select: { MentorName: true, Department: true, EmailAddress: true },
+                  select: {
+                    MentorName: true,
+                    department: { select: { DepartmentName: true } },
+                    EmailAddress: true,
+                  },
                 },
                 studentmentoring: {
                   orderBy: { DateOfMentoring: "desc" },
@@ -292,7 +296,7 @@ export function createAdminAiTools(collegeId: number) {
         return {
           name: student.StudentName,
           enrollmentNo: student.EnrollmentNo,
-          department: student.Department,
+          department: student.department?.DepartmentName ?? null,
           semester: student.CurrentSem,
           isActive: Boolean(student.Status),
           email: student.EmailAddress,
@@ -303,7 +307,7 @@ export function createAdminAiTools(collegeId: number) {
             toDate: formatDate(a.ToDate),
             mentor: {
               name: a.mentor.MentorName,
-              department: a.mentor.Department,
+              department: a.mentor.department?.DepartmentName ?? null,
               email: a.mentor.EmailAddress,
             },
             recentSessions: a.studentmentoring.map((m) => ({
@@ -340,7 +344,7 @@ export function createAdminAiTools(collegeId: number) {
         const students = await prisma.student.findMany({
           where: {
             CollegeID: collegeId,
-            ...(trimmedDept ? { Department: { contains: trimmedDept, mode: "insensitive" } } : {}),
+            ...(trimmedDept ? { department: { DepartmentName: { contains: trimmedDept, mode: "insensitive" } } } : {}),
             ...(typeof semester === "number" ? { CurrentSem: semester } : {}),
             NOT: {
               studentmentor: {
@@ -353,7 +357,7 @@ export function createAdminAiTools(collegeId: number) {
           select: {
             StudentName: true,
             EnrollmentNo: true,
-            Department: true,
+            department: { select: { DepartmentName: true } },
             CurrentSem: true,
             EmailAddress: true,
             MobileNo: true,
@@ -365,7 +369,7 @@ export function createAdminAiTools(collegeId: number) {
           students: students.map((s) => ({
             name: s.StudentName,
             enrollmentNo: s.EnrollmentNo,
-            department: s.Department,
+            department: s.department?.DepartmentName ?? null,
             semester: s.CurrentSem,
             email: s.EmailAddress,
             mobileNo: s.MobileNo,
@@ -393,12 +397,12 @@ export function createAdminAiTools(collegeId: number) {
         const mentors = await prisma.mentor.findMany({
           where: {
             CollegeID: collegeId,
-            ...(trimmedDept ? { Department: { contains: trimmedDept, mode: "insensitive" } } : {}),
+            ...(trimmedDept ? { department: { DepartmentName: { contains: trimmedDept, mode: "insensitive" } } } : {}),
             ...(trimmedQuery
               ? {
                   OR: [
                     { MentorName: { contains: trimmedQuery, mode: "insensitive" } },
-                    { Department: { contains: trimmedQuery, mode: "insensitive" } },
+                    { department: { DepartmentName: { contains: trimmedQuery, mode: "insensitive" } } },
                     { EmailAddress: { contains: trimmedQuery, mode: "insensitive" } },
                   ],
                 }
@@ -408,7 +412,7 @@ export function createAdminAiTools(collegeId: number) {
           orderBy: { MentorName: "asc" },
           select: {
             MentorName: true,
-            Department: true,
+            department: { select: { DepartmentName: true } },
             Education: true,
             EmailAddress: true,
             MobileNo: true,
@@ -424,7 +428,7 @@ export function createAdminAiTools(collegeId: number) {
           count: mentors.length,
           mentors: mentors.map((m) => ({
             name: m.MentorName,
-            department: m.Department,
+            department: m.department?.DepartmentName ?? null,
             education: m.Education,
             email: m.EmailAddress,
             mobileNo: m.MobileNo,
@@ -503,14 +507,14 @@ export function createAdminAiTools(collegeId: number) {
                   select: {
                     StudentName: true,
                     EnrollmentNo: true,
-                    Department: true,
+                    department: { select: { DepartmentName: true } },
                     CurrentSem: true,
                   },
                 },
                 mentor: {
                   select: {
                     MentorName: true,
-                    Department: true,
+                    department: { select: { DepartmentName: true } },
                   },
                 },
               },
@@ -534,12 +538,12 @@ export function createAdminAiTools(collegeId: number) {
             student: {
               name: s.studentmentor.student.StudentName,
               enrollmentNo: s.studentmentor.student.EnrollmentNo,
-              department: s.studentmentor.student.Department,
+              department: s.studentmentor.student.department?.DepartmentName ?? null,
               semester: s.studentmentor.student.CurrentSem,
             },
             mentor: {
               name: s.studentmentor.mentor.MentorName,
-              department: s.studentmentor.mentor.Department,
+              department: s.studentmentor.mentor.department?.DepartmentName ?? null,
             },
           })),
         };

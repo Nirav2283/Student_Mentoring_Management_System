@@ -21,14 +21,20 @@ export default async function StudentListPage() {
           StudentID: true,
           StudentName: true,
           EnrollmentNo: true,
-          Department: true,
+          department: { select: { DepartmentName: true } },
           CurrentSem: true,
         },
       },
     },
   });
 
-  const students = assignedStudents.map((item) => item.student);
+  const students = assignedStudents.map((item) => ({
+    StudentID: item.student.StudentID,
+    StudentName: item.student.StudentName,
+    EnrollmentNo: item.student.EnrollmentNo,
+    Department: item.student.department?.DepartmentName ?? null,
+    CurrentSem: item.student.CurrentSem,
+  }));
 
   return <MentorStudentsClient students={students} />;
 }

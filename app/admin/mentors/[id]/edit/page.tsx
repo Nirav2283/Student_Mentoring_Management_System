@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
 import { useNavProgress } from "@/app/components/NavigationProgress";
 import {
-  DEPARTMENT_OPTIONS,
   DESCRIPTION_MAX_LENGTH,
   MentorFormSchema,
   getZodFieldErrors,
@@ -14,7 +13,7 @@ import {
 
 const MENTOR_FIELD_MAP: Record<string, string> = {
   MentorName: "mentor-name",
-  Department: "mentor-id",
+  DepartmentID: "mentor-id",
   Education: "designation",
   EmailAddress: "email",
   MobileNo: "phone",
@@ -29,12 +28,9 @@ export default function EditMentorPage({ params }: { params: Promise<{ id: strin
   const [loading, setLoading] = useState(false);
   const [initialData, setInitialData] = useState<any>(null);
   const [fetching, setFetching] = useState(true);
-
-  const departmentOptions =
-    initialData?.["mentor-id"] &&
-    !DEPARTMENT_OPTIONS.includes(initialData["mentor-id"])
-      ? [initialData["mentor-id"], ...DEPARTMENT_OPTIONS]
-      : [...DEPARTMENT_OPTIONS];
+  const [departmentOptions, setDepartmentOptions] = useState<
+    Array<{ label: string; value: string }>
+  >([]);
 
   const mentorSections = [
     {
@@ -103,13 +99,32 @@ export default function EditMentorPage({ params }: { params: Promise<{ id: strin
   useEffect(() => {
     const fetchMentor = async () => {
       try {
-        const response = await trackedFetch(`/api/mentors-details?id=${id}`);
-        const data = await response.json();
+        const [mentorRes, deptRes] = await Promise.all([
+          trackedFetch(`/api/mentors-details?id=${id}`),
+          trackedFetch("/api/departments"),
+        ]);
+        const data = await mentorRes.json();
+        const deptData = await deptRes.json();
+
+        if (deptData.success && Array.isArray(deptData.departments)) {
+          const activeOrAssigned = deptData.departments.filter(
+            (d: any) =>
+              d.IsActive ||
+              (data.success && d.DepartmentID === data.mentor?.DepartmentID)
+          );
+          setDepartmentOptions(
+            activeOrAssigned.map((d: any) => ({
+              label: d.DepartmentName,
+              value: String(d.DepartmentID),
+            }))
+          );
+        }
+
         if (data.success) {
           const m = data.mentor;
           setInitialData({
             "mentor-name": m.MentorName ?? "",
-            "mentor-id": m.Department ?? "",
+            "mentor-id": m.DepartmentID ? String(m.DepartmentID) : "",
             "designation": m.Education ?? "",
             "email": m.EmailAddress ?? "",
             "phone": m.MobileNo ?? "",
@@ -133,7 +148,7 @@ export default function EditMentorPage({ params }: { params: Promise<{ id: strin
 
       const payload = {
         MentorName: String(formData["mentor-name"] ?? ""),
-        Department: String(formData["mentor-id"] ?? ""),
+        DepartmentID: formData["mentor-id"],
         Education: String(formData["designation"] ?? ""),
         EmailAddress: String(formData["email"] ?? ""),
         MobileNo: String(formData["phone"] ?? ""),

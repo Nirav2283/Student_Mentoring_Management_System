@@ -25,6 +25,7 @@ export default async function StudentProfile({
   const student = await prisma.student.findFirst({
     where: { StudentID, CollegeID: user.CollegeID },
     include: {
+      department: { select: { DepartmentName: true } },
       studentmentor: {
         where: { CollegeID: user.CollegeID },
         orderBy: { CreatedAt: "desc" },
@@ -108,7 +109,7 @@ export default async function StudentProfile({
                     <Badge variant="outline">Semester: {student?.CurrentSem}</Badge>
                   </div>
                   <p className="text-muted-foreground text-sm mt-2">
-                    Department: {student?.Department}
+                    Department: {student?.department?.DepartmentName || "Unassigned"}
                   </p>
                 </div>
               </div>
@@ -120,7 +121,7 @@ export default async function StudentProfile({
                 { label: "Mobile Number", value: student?.MobileNo },
                 { label: "Email Address", value: student?.EmailAddress },
                 { label: "Current Sem", value: student?.CurrentSem },
-                { label: "Department", value: student?.Department },
+                { label: "Department", value: student?.department?.DepartmentName || "Unassigned" },
               ].map((item) => (
                 <div key={item.label}>
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">{item.label}</p>

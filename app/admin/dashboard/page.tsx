@@ -58,13 +58,21 @@ export default async function DashboardPage() {
     prisma.student.count({ where: { CollegeID, NOT: { Status: false } } }),
     prisma.mentor.findMany({
       where: { CollegeID },
-      select: { MentorID: true, MentorName: true, Department: true },
+      select: {
+        MentorID: true,
+        MentorName: true,
+        department: { select: { DepartmentName: true } },
+      },
     }),
     prisma.studentmentoring.findMany({
       where: { studentmentor: { CollegeID } },
       select: {
         studentmentor: {
-          select: { mentor: { select: { Department: true } } },
+          select: {
+            mentor: {
+              select: { department: { select: { DepartmentName: true } } },
+            },
+          },
         },
       },
     }),
@@ -116,7 +124,7 @@ export default async function DashboardPage() {
 
   const deptCounts: Record<string, number> = {};
   sessionsByDeptRaw.forEach((s) => {
-    const dept = s.studentmentor.mentor?.Department || "General";
+    const dept = s.studentmentor.mentor?.department?.DepartmentName || "General";
     deptCounts[dept] = (deptCounts[dept] || 0) + 1;
   });
 
@@ -225,7 +233,7 @@ export default async function DashboardPage() {
                     </Avatar>
                     <div>
                       <p className="text-sm font-bold">{mentor.MentorName}</p>
-                      <p className="text-xs text-muted-foreground">{mentor.Department?.toUpperCase()}</p>
+                      <p className="text-xs text-muted-foreground">{mentor.department?.DepartmentName?.toUpperCase() || "GENERAL"}</p>
                     </div>
                   </div>
                   <Badge variant="success">Available</Badge>

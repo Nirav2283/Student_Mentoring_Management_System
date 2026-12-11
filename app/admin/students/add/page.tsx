@@ -1,12 +1,11 @@
 "use client";
 import AddStudentMentor from "@/app/ui/AddStudentMentor";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
 import { useNavProgress } from "@/app/components/NavigationProgress";
 import {
-  DEPARTMENT_OPTIONS,
   DESCRIPTION_MAX_LENGTH,
   StudentFormSchema,
   getZodFieldErrors,
@@ -15,7 +14,7 @@ import {
 const STUDENT_FIELD_MAP: Record<string, string> = {
   StudentName: "student-name",
   EnrollmentNo: "enrollment",
-  Department: "department",
+  DepartmentID: "department",
   CurrentSem: "year",
   EmailAddress: "email",
   MobileNo: "phone",
@@ -27,6 +26,32 @@ export default function AddStudentPage() {
   const { navigate } = useNavProgress();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
+  const [departmentOptions, setDepartmentOptions] = useState<
+    Array<{ label: string; value: string }>
+  >([]);
+  const [loadingDepts, setLoadingDepts] = useState(true);
+
+  useEffect(() => {
+    const loadDepartments = async () => {
+      try {
+        const res = await trackedFetch("/api/departments?activeOnly=true");
+        const data = await res.json();
+        if (data.success && Array.isArray(data.departments)) {
+          setDepartmentOptions(
+            data.departments.map((d: any) => ({
+              label: d.DepartmentName,
+              value: String(d.DepartmentID),
+            }))
+          );
+        }
+      } catch (err) {
+        console.error("Failed to fetch departments:", err);
+      } finally {
+        setLoadingDepts(false);
+      }
+    };
+    loadDepartments();
+  }, []);
 
   const studentSections = [
     {
@@ -34,7 +59,18 @@ export default function AddStudentPage() {
       fields: [
         { id: "student-name", label: "Full Name", icon: "person", placeholder: "e.g. John Doe", maxLength: 100, required: true },
         { id: "enrollment", label: "Enrollment Number", icon: "id_card", placeholder: "e.g. BT2024001", maxLength: 50, required: true },
-        { id: "department", label: "Department", icon: "account_tree", placeholder: "Select department...", options: [...DEPARTMENT_OPTIONS], required: true },
+        {
+          id: "department",
+          label: "Department",
+          icon: "account_tree",
+          placeholder: loadingDepts
+            ? "Loading departments..."
+            : departmentOptions.length === 0
+              ? "No departments found (add in Departments)"
+              : "Select department...",
+          options: departmentOptions,
+          required: true,
+        },
         { id: "year", label: "Current Semester (1-12)", icon: "event_note", placeholder: "e.g. 5", type: "number", min: 1, max: 12, required: true },
       ],
     },
@@ -55,7 +91,7 @@ export default function AddStudentPage() {
     const payload = {
       StudentName: String(formData["student-name"] ?? ""),
       EnrollmentNo: String(formData["enrollment"] ?? ""),
-      Department: String(formData["department"] ?? ""),
+      DepartmentID: formData["department"],
       CurrentSem: formData["year"],
       EmailAddress: String(formData["email"] ?? ""),
       MobileNo: String(formData["phone"] ?? ""),

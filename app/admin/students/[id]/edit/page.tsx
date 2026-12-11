@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
 import { useNavProgress } from "@/app/components/NavigationProgress";
 import {
-  DEPARTMENT_OPTIONS,
   DESCRIPTION_MAX_LENGTH,
   StudentFormSchema,
   getZodFieldErrors,
@@ -15,7 +14,7 @@ import {
 const STUDENT_FIELD_MAP: Record<string, string> = {
   StudentName: "student-name",
   EnrollmentNo: "enrollment",
-  Department: "department",
+  DepartmentID: "department",
   CurrentSem: "year",
   EmailAddress: "email",
   MobileNo: "phone",
@@ -30,12 +29,9 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
   const [loading, setLoading] = useState(false);
   const [initialData, setInitialData] = useState<any>(null);
   const [fetching, setFetching] = useState(true);
-
-  const departmentOptions =
-    initialData?.department &&
-    !DEPARTMENT_OPTIONS.includes(initialData.department)
-      ? [initialData.department, ...DEPARTMENT_OPTIONS]
-      : [...DEPARTMENT_OPTIONS];
+  const [departmentOptions, setDepartmentOptions] = useState<
+    Array<{ label: string; value: string }>
+  >([]);
 
   const studentSections = [
     {
@@ -60,14 +56,33 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
   useEffect(() => {
     const fetchStudent = async () => {
       try {
-        const response = await trackedFetch(`/api/students-details?id=${id}`);
-        const data = await response.json();
+        const [studentRes, deptRes] = await Promise.all([
+          trackedFetch(`/api/students-details?id=${id}`),
+          trackedFetch("/api/departments"),
+        ]);
+        const data = await studentRes.json();
+        const deptData = await deptRes.json();
+
+        if (deptData.success && Array.isArray(deptData.departments)) {
+          const activeOrAssigned = deptData.departments.filter(
+            (d: any) =>
+              d.IsActive ||
+              (data.success && d.DepartmentID === data.student?.DepartmentID)
+          );
+          setDepartmentOptions(
+            activeOrAssigned.map((d: any) => ({
+              label: d.DepartmentName,
+              value: String(d.DepartmentID),
+            }))
+          );
+        }
+
         if (data.success) {
           const s = data.student;
           setInitialData({
             "student-name": s.StudentName ?? "",
             "enrollment": s.EnrollmentNo ?? "",
-            "department": s.Department ?? "",
+            "department": s.DepartmentID ? String(s.DepartmentID) : "",
             "year": s.CurrentSem !== null && s.CurrentSem !== undefined ? String(s.CurrentSem) : "",
             "email": s.EmailAddress ?? "",
             "phone": s.MobileNo ?? "",
@@ -92,7 +107,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
     const payload = {
       StudentName: String(formData["student-name"] ?? ""),
       EnrollmentNo: String(formData["enrollment"] ?? ""),
-      Department: String(formData["department"] ?? ""),
+      DepartmentID: formData["department"],
       CurrentSem: formData["year"],
       EmailAddress: String(formData["email"] ?? ""),
       MobileNo: String(formData["phone"] ?? ""),

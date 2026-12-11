@@ -45,6 +45,18 @@ export function getSafePrismaConflict(err: unknown): SafePrismaConflict | null {
     };
   }
 
+  if (
+    targetStr.includes("departmentname") ||
+    targetStr.includes("uq_department_college_name") ||
+    msgLower.includes("uq_department_college_name")
+  ) {
+    return {
+      status: 409,
+      field: "DepartmentName",
+      message: "A department with this name already exists in your college.",
+    };
+  }
+
   return {
     status: 409,
     message: "A record with these details already exists.",
