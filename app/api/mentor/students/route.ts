@@ -46,6 +46,7 @@ export async function GET() {
             StudentID: mapping.student.StudentID,
             StudentName: mapping.student.StudentName,
             Department: mapping.student.department?.DepartmentName || "Unassigned",
+            ParentMobileNo: mapping.student.ParentMobileNo ?? null,
             StudentMentorID: mapping.StudentMentorID
         }));
 

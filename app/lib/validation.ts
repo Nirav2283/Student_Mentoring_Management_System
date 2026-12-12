@@ -142,6 +142,7 @@ export const StudentFormSchema = z.object({
   CurrentSem: semesterSchema,
   EmailAddress: emailSchema,
   MobileNo: phoneSchema,
+  ParentMobileNo: optionalPhoneSchema,
   Description: optionalDescriptionSchema,
 });
 
@@ -152,6 +153,7 @@ export const MentorFormSchema = z.object({
   Education: educationSchema,
   EmailAddress: emailSchema,
   MobileNo: phoneSchema,
+  ParentMobileNo: optionalPhoneSchema,
   Description: optionalDescriptionSchema,
 });
 
@@ -297,7 +299,6 @@ export const MentoringSessionSchema = z
     AbsentRemarks: optionalDescriptionSchema,
     IsParentPresent: z.boolean().default(false),
     ParentName: z.preprocess(emptyToUndefined, nameSchema.optional()),
-    ParentMobileNo: optionalPhoneSchema,
     ParentsOpinion: optionalDescriptionSchema,
     LearnerType: z.enum(["FAST", "AVERAGE", "ADVANCED"], {
       message: "Learner type must be FAST, AVERAGE, or ADVANCED",
@@ -323,14 +324,6 @@ export const MentoringSessionSchema = z
           code: z.ZodIssueCode.custom,
           message: "Parent name is required when parent is present",
           path: ["ParentName"],
-        });
-      }
-      if (!data.ParentMobileNo) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message:
-            "Parent mobile number is required and must be exactly 10 digits",
-          path: ["ParentMobileNo"],
         });
       }
     }

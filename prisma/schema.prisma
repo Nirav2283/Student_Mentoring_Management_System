@@ -81,6 +81,7 @@ model student {
   StudentName   String          
   EnrollmentNo  String          @unique(map: "EnrollmentNo") 
   MobileNo      String?         
+  ParentMobileNo String?
   EmailAddress  String?         
   Description   String?         
   CreatedAt     DateTime?       @default(now()) 
@@ -156,7 +157,6 @@ model studentmentoring {
   AbsentRemarks          String?                            
   IsParentPresent        Boolean?                           @default(false)
   ParentName             String?                            
-  ParentMobileNo         String?                            
   StudentsOpinion        String?                            
   ParentsOpinion         String?                            
   StaffOpinion           String?                            

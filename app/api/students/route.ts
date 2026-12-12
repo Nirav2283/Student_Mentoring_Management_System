@@ -44,6 +44,7 @@ export async function POST(req: Request) {
       Description,
       CurrentSem,
       MobileNo,
+      ParentMobileNo,
       DepartmentID,
     } = parsed.data;
 
@@ -85,6 +86,7 @@ export async function POST(req: Request) {
           DepartmentID,
           CurrentSem,
           MobileNo,
+          ParentMobileNo: ParentMobileNo ?? null,
           Description: Description ?? null,
         },
       });

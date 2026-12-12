@@ -18,6 +18,7 @@ const STUDENT_FIELD_MAP: Record<string, string> = {
   CurrentSem: "year",
   EmailAddress: "email",
   MobileNo: "phone",
+  ParentMobileNo: "parent-phone",
   Description: "notes",
 };
 
@@ -48,6 +49,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
       fields: [
         { id: "email", label: "Student Email", icon: "mail", placeholder: "john.doe@college.edu", type: "email", maxLength: 255, required: true },
         { id: "phone", label: "Mobile Number (10 digits)", icon: "call", placeholder: "e.g. 9876543210", type: "tel", inputMode: "numeric" as const, required: true },
+        { id: "parent-phone", label: "Parent Mobile Number (Optional, 10 digits)", icon: "call", placeholder: "e.g. 9876543210", type: "tel", inputMode: "numeric" as const },
         { id: "notes", label: "Additional Notes", icon: "description", placeholder: "Description (optional, max 4000 characters)...", isTextArea: true, maxLength: DESCRIPTION_MAX_LENGTH, showCharCount: true },
       ],
     },
@@ -86,6 +88,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
             "year": s.CurrentSem !== null && s.CurrentSem !== undefined ? String(s.CurrentSem) : "",
             "email": s.EmailAddress ?? "",
             "phone": s.MobileNo ?? "",
+            "parent-phone": s.ParentMobileNo ?? "",
             "notes": s.Description ?? "",
           });
         }
@@ -111,6 +114,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
       CurrentSem: formData["year"],
       EmailAddress: String(formData["email"] ?? ""),
       MobileNo: String(formData["phone"] ?? ""),
+      ParentMobileNo: String(formData["parent-phone"] ?? ""),
       Description: String(formData["notes"] ?? ""),
     };
 

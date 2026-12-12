@@ -151,6 +151,7 @@ export default async function StudentProfile({
               {[
                 { label: "Enrollment No", value: student?.EnrollmentNo },
                 { label: "Mobile Number", value: student?.MobileNo },
+                { label: "Parent Mobile", value: student?.ParentMobileNo || "—" },
                 { label: "Email Address", value: student?.EmailAddress },
                 { label: "Current Sem", value: student?.CurrentSem },
                 { label: "Department", value: student?.department?.DepartmentName || "Unassigned" },
@@ -276,12 +277,8 @@ export default async function StudentProfile({
                     <TableCell className="max-w-xs truncate text-muted-foreground font-medium">
                       {session.MentoringMeetingAgenda || "-"}
                     </TableCell>
-                    <TableCell>
-                      <div className="flex gap-1.5 flex-wrap">
-                        {session.IssuesDiscussed?.split(",").map((issue: string, i: number) => (
-                          <Badge key={i} variant="outline" className="text-[10px]">{issue.trim()}</Badge>
-                        ))}
-                      </div>
+                    <TableCell className="max-w-md whitespace-normal break-words text-sm text-muted-foreground leading-relaxed">
+                      {session.IssuesDiscussed || "-"}
                     </TableCell>
                     <TableCell>
                       <div className={`flex items-center gap-1.5 font-bold text-xs ${session.IsParentPresent ? "text-green-600" : "text-muted-foreground/50"}`}>

@@ -18,6 +18,7 @@ interface Student {
   StudentID: number;
   StudentName: string;
   Department: string;
+  ParentMobileNo?: string | null;
   StudentMentorID: number;
 }
 
@@ -97,7 +98,6 @@ const SessionRecordForm = () => {
     AbsentRemarks: '',
     IsParentPresent: false,
     ParentName: '',
-    ParentMobileNo: '',
     ParentsOpinion: '',
     LearnerType: 'AVERAGE',
     Description: '',
@@ -258,7 +258,6 @@ const SessionRecordForm = () => {
       IsParentPresent: isPresent,
       // Clear parent details if parent not present
       ParentName: !isPresent ? '' : prev.ParentName,
-      ParentMobileNo: !isPresent ? '' : prev.ParentMobileNo,
       ParentsOpinion: !isPresent ? '' : prev.ParentsOpinion
     }));
   };
@@ -306,11 +305,12 @@ const SessionRecordForm = () => {
         setMessage({ type: 'success', text: 'Session recorded successfully!' });
         toast.success('Session recorded successfully!');
 
-        if (formData.ParentMobileNo.trim()) {
+        const parentPhone = (selectedStudent?.ParentMobileNo || '').trim();
+        if (parentPhone) {
           setSavedSummary({
             studentId: selectedStudent?.StudentID,
             studentName: selectedStudent?.StudentName || 'Student',
-            parentMobileNo: formData.ParentMobileNo.trim(),
+            parentMobileNo: parentPhone,
             attendanceStatus: formData.AttendanceStatus,
             stressLevel: formData.StressLevel,
             dateOfMentoring: formData.DateOfMentoring,
@@ -711,37 +711,20 @@ const SessionRecordForm = () => {
 
             {formData.IsParentPresent && (
               <div className="p-6 flex flex-col gap-6 animate-in fade-in slide-in-from-top-2 duration-300">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="flex flex-col gap-2">
-                    <label className="text-sm font-bold">
-                      Parent Name<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
-                    </label>
-                    <input
-                      name="ParentName"
-                      value={formData.ParentName}
-                      onChange={handleChange}
-                      maxLength={100}
-                      className={`w-full bg-muted rounded-lg py-3 px-4 focus:ring-2 focus:ring-primary/20 text-sm font-medium ${fieldErrors.ParentName ? 'border border-red-500' : 'border-none'}`}
-                      placeholder="Enter parent's name..."
-                      type="text"
-                    />
-                    {fieldErrors.ParentName && <p className="text-xs font-medium text-red-600">{fieldErrors.ParentName}</p>}
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    <label className="text-sm font-bold">
-                      Parent Mobile Number (10 digits)<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
-                    </label>
-                    <input
-                      name="ParentMobileNo"
-                      value={formData.ParentMobileNo}
-                      onChange={handleChange}
-                      inputMode="numeric"
-                      className={`w-full bg-muted rounded-lg py-3 px-4 focus:ring-2 focus:ring-primary/20 text-sm font-medium ${fieldErrors.ParentMobileNo ? 'border border-red-500' : 'border-none'}`}
-                      placeholder="e.g. 9876543210"
-                      type="tel"
-                    />
-                    {fieldErrors.ParentMobileNo && <p className="text-xs font-medium text-red-600">{fieldErrors.ParentMobileNo}</p>}
-                  </div>
+                <div className="flex flex-col gap-2">
+                  <label className="text-sm font-bold">
+                    Parent Name<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    name="ParentName"
+                    value={formData.ParentName}
+                    onChange={handleChange}
+                    maxLength={100}
+                    className={`w-full bg-muted rounded-lg py-3 px-4 focus:ring-2 focus:ring-primary/20 text-sm font-medium ${fieldErrors.ParentName ? 'border border-red-500' : 'border-none'}`}
+                    placeholder="Enter parent's name..."
+                    type="text"
+                  />
+                  {fieldErrors.ParentName && <p className="text-xs font-medium text-red-600">{fieldErrors.ParentName}</p>}
                 </div>
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">

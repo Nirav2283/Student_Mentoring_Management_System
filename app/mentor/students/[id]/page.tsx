@@ -110,9 +110,6 @@ export default async function StudentProfile({
     attendancePercentage = Math.round((presentCount / totalsession) * 100);
   }
 
-  const fallbackParentMobile =
-    sessions.find((s: any) => s.ParentMobileNo)?.ParentMobileNo ?? null;
-
   const printableSessions = sessions.map((s: any) => ({
     StudentMentoringID: s.StudentMentoringID,
     DateOfMentoring: s.DateOfMentoring ? new Date(s.DateOfMentoring).toISOString() : null,
@@ -202,6 +199,14 @@ export default async function StudentProfile({
                 </p>
                 <p className="font-medium text-foreground">
                   {student?.MobileNo}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
+                  Parent Mobile
+                </p>
+                <p className="font-medium text-foreground">
+                  {student?.ParentMobileNo || "—"}
                 </p>
               </div>
               <div>
@@ -395,19 +400,8 @@ export default async function StudentProfile({
                     </td>
 
                     {/* Issues */}
-                    <td className="px-6 py-4">
-                      <div className="flex gap-1.5 flex-wrap">
-                        {session.IssuesDiscussed?.split(",").map(
-                          (issue: string, i: number) => (
-                            <span
-                              key={i}
-                              className="px-2 py-0.5 bg-muted border border-border rounded text-[10px] font-bold text-muted-foreground uppercase"
-                            >
-                              {issue.trim()}
-                            </span>
-                          ),
-                        )}
-                      </div>
+                    <td className="px-6 py-4 max-w-md whitespace-normal break-words text-sm text-muted-foreground leading-relaxed">
+                      {session.IssuesDiscussed || "-"}
                     </td>
 
                     {/* Parent Status */}
@@ -439,7 +433,7 @@ export default async function StudentProfile({
                     <td className="px-6 py-4 text-right whitespace-nowrap">
                       <NotifyParentWhatsAppButton
                         compact
-                        parentMobileNo={session.ParentMobileNo || fallbackParentMobile}
+                        parentMobileNo={student.ParentMobileNo}
                         studentName={student.StudentName}
                         mentorName={mentor?.MentorName ?? undefined}
                         collegeName={student.college?.CollegeName ?? undefined}

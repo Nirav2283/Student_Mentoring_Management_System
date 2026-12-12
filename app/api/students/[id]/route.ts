@@ -49,6 +49,7 @@ export async function PATCH(
       Description,
       CurrentSem,
       MobileNo,
+      ParentMobileNo,
       DepartmentID,
     } = parsed.data;
 
@@ -92,6 +93,7 @@ export async function PATCH(
           DepartmentID,
           CurrentSem,
           MobileNo,
+          ParentMobileNo: ParentMobileNo ?? null,
           Description: Description ?? null,
         },
       });
