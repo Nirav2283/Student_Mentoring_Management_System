@@ -224,6 +224,9 @@ export async function GET(req: Request) {
     // Login mode
     const user = await prisma.users.findUnique({
       where: { Email: email },
+      include: {
+        student: { select: { Status: true } },
+      },
     });
 
     if (!user) {
@@ -234,7 +237,10 @@ export async function GET(req: Request) {
       );
     }
 
-    if (user.IsActive === false) {
+    const isInactiveStudent =
+      user.Role === "STUDENT" && user.student.some((s) => s.Status === false);
+
+    if (user.IsActive === false || isInactiveStudent) {
       return redirectWithError(
         baseUrl,
         "/login",

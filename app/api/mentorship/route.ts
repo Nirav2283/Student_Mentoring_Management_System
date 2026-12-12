@@ -27,6 +27,7 @@ export async function GET() {
       where: {
         CollegeID,
         OR: [{ ToDate: null }, { ToDate: { gt: now } }],
+        student: { NOT: { Status: false } },
       },
       include: {
         student: { include: { department: { select: { DepartmentName: true } } } },
@@ -37,13 +38,18 @@ export async function GET() {
     prisma.student.findMany({
       where: {
         CollegeID,
-        NOT: {
-          studentmentor: {
-            some: {
-              OR: [{ ToDate: null }, { ToDate: { gt: now } }],
+        AND: [
+          { NOT: { Status: false } },
+          {
+            NOT: {
+              studentmentor: {
+                some: {
+                  OR: [{ ToDate: null }, { ToDate: { gt: now } }],
+                },
+              },
             },
           },
-        },
+        ],
       },
       include: {
         college: true,
@@ -94,7 +100,7 @@ export async function POST(req: Request) {
       const [student, mentor] = await Promise.all([
         tx.student.findFirst({
           where: { StudentID: studentId, CollegeID: user.CollegeID },
-          select: { StudentID: true },
+          select: { StudentID: true, Status: true },
         }),
         tx.mentor.findFirst({
           where: { MentorID: mentorId, CollegeID: user.CollegeID },
@@ -104,6 +110,10 @@ export async function POST(req: Request) {
 
       if (!student || !mentor) {
         return { error: "Student or Mentor not found in your college", status: 404 as const };
+      }
+
+      if (student.Status === false) {
+        return { error: "Cannot assign a mentor to an inactive student", status: 400 as const };
       }
 
       const existingActive = await tx.studentmentor.findFirst({

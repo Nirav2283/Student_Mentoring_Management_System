@@ -47,6 +47,8 @@ export default async function DashboardPage() {
   sevenDaysEnd.setDate(sevenDaysEnd.getDate() + 7);
   sevenDaysEnd.setHours(23, 59, 59, 999);
 
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
   const [
     studentCount,
     mentors,
@@ -62,13 +64,23 @@ export default async function DashboardPage() {
         MentorID: true,
         MentorName: true,
         department: { select: { DepartmentName: true } },
+        studentmentor: {
+          where: {
+            CollegeID,
+            OR: [{ ToDate: null }, { ToDate: { gt: now } }],
+            student: { NOT: { Status: false } },
+          },
+          select: { StudentMentorID: true },
+        },
       },
     }),
     prisma.studentmentoring.findMany({
       where: { studentmentor: { CollegeID } },
       select: {
+        DateOfMentoring: true,
         studentmentor: {
           select: {
+            MentorID: true,
             mentor: {
               select: { department: { select: { DepartmentName: true } } },
             },
@@ -123,10 +135,23 @@ export default async function DashboardPage() {
   const sessions = sessionsByDeptRaw.length;
 
   const deptCounts: Record<string, number> = {};
+  const sessionsThisMonthByMentor: Record<number, number> = {};
   sessionsByDeptRaw.forEach((s) => {
     const dept = s.studentmentor.mentor?.department?.DepartmentName || "General";
     deptCounts[dept] = (deptCounts[dept] || 0) + 1;
+    if (s.DateOfMentoring && s.DateOfMentoring >= monthStart) {
+      const mId = s.studentmentor.MentorID;
+      sessionsThisMonthByMentor[mId] = (sessionsThisMonthByMentor[mId] || 0) + 1;
+    }
   });
+
+  const mentorsWithWorkload = [...mentors]
+    .map((m) => ({
+      ...m,
+      activeMentees: m.studentmentor.length,
+      sessionsThisMonth: sessionsThisMonthByMentor[m.MentorID] || 0,
+    }))
+    .sort((a, b) => b.activeMentees - a.activeMentees);
 
   const chartData = Object.entries(deptCounts).map(([name, count]) => ({ name, count }));
 
@@ -225,8 +250,8 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="divide-y divide-border">
-              {mentors.map((mentor) => (
-                <div key={mentor.MentorID} className="px-6 py-4 flex items-center justify-between hover:bg-muted/50 transition-colors">
+              {mentorsWithWorkload.map((mentor) => (
+                <div key={mentor.MentorID} className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-muted/50 transition-colors">
                   <div className="flex items-center gap-3">
                     <Avatar>
                       <AvatarFallback>{mentor.MentorName?.[0]}</AvatarFallback>
@@ -236,7 +261,18 @@ export default async function DashboardPage() {
                       <p className="text-xs text-muted-foreground">{mentor.department?.DepartmentName?.toUpperCase() || "GENERAL"}</p>
                     </div>
                   </div>
-                  <Badge variant="success">Available</Badge>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {mentor.activeMentees === 0 ? (
+                      <Badge variant="outline">Unassigned</Badge>
+                    ) : (
+                      <Badge variant="secondary">
+                        {mentor.activeMentees} {mentor.activeMentees === 1 ? "mentee" : "mentees"}
+                      </Badge>
+                    )}
+                    <Badge variant={mentor.sessionsThisMonth > 0 ? "success" : "outline"}>
+                      {mentor.sessionsThisMonth} {mentor.sessionsThisMonth === 1 ? "session" : "sessions"} this month
+                    </Badge>
+                  </div>
                 </div>
               ))}
             </div>

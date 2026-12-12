@@ -33,6 +33,9 @@ export async function POST(req: Request) {
       where: {
         Email,
       },
+      include: {
+        student: { select: { Status: true } },
+      },
     });
 
     if (!user) {
@@ -48,7 +51,10 @@ export async function POST(req: Request) {
       );
     }
 
-    if (user.IsActive === false) {
+    const isInactiveStudent =
+      user.Role === "STUDENT" && user.student.some((s) => s.Status === false);
+
+    if (user.IsActive === false || isInactiveStudent) {
       return NextResponse.json(
         { error: "Your account is inactive. Please contact your administrator." },
         { status: 403 },

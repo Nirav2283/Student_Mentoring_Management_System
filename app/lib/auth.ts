@@ -21,6 +21,11 @@ export const getSessionUser = cache(async () => {
           Email: true,
           Role: true,
           IsActive: true,
+          student: {
+            select: {
+              Status: true,
+            },
+          },
           college: {
             select: {
               CollegeID: true,
@@ -32,7 +37,11 @@ export const getSessionUser = cache(async () => {
     },
   });
 
-  if (!session?.users || session.users.IsActive === false) {
+  const isInactiveStudent =
+    session?.users?.Role === "STUDENT" &&
+    session.users.student.some((s) => s.Status === false);
+
+  if (!session?.users || session.users.IsActive === false || isInactiveStudent) {
     return null;
   }
 
