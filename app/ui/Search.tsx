@@ -12,12 +12,14 @@ export default function Search({ placeholder }: { placeholder: string }) {
 
   const handleSearch = useDebouncedCallback((term) => {
     const params = new URLSearchParams(searchParams);
+    params.delete("page");
     if (term) {
       params.set("query", term);
     } else {
       params.delete("query");
     }
-    replace(`${pathname}?${params.toString()}`);
+    const qs = params.toString();
+    replace(qs ? `${pathname}?${qs}` : pathname);
   }, 300);
 
   return (

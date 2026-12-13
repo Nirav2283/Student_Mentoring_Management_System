@@ -285,13 +285,11 @@ export const MentoringSessionSchema = z
         .refine((v) => !Number.isNaN(new Date(v).getTime()), "Invalid next mentoring date")
         .optional()
     ),
-    MentoringMeetingAgenda: z.preprocess(
-      emptyToUndefined,
-      z
-        .string()
-        .max(500, "Session agenda must not exceed 500 characters")
-        .optional()
-    ),
+    MentoringMeetingAgenda: z
+      .string({ message: "Session agenda is required" })
+      .trim()
+      .min(1, "Session agenda is required")
+      .max(500, "Session agenda must not exceed 500 characters"),
     IssuesDiscussed: optionalDescriptionSchema,
     AttendanceStatus: z.enum(["PRESENT", "ABSENT"], {
       message: "Attendance status must be PRESENT or ABSENT",
@@ -303,7 +301,14 @@ export const MentoringSessionSchema = z
     LearnerType: z.enum(["FAST", "AVERAGE", "ADVANCED"], {
       message: "Learner type must be FAST, AVERAGE, or ADVANCED",
     }),
-    Description: optionalDescriptionSchema,
+    Description: z
+      .string({ message: "Mentor feedback on progress is required" })
+      .trim()
+      .min(1, "Mentor feedback on progress is required")
+      .max(
+        DESCRIPTION_MAX_LENGTH,
+        `Description must not exceed ${DESCRIPTION_MAX_LENGTH} characters`
+      ),
     StaffOpinion: optionalDescriptionSchema,
     StressLevel: z.enum(["LOW", "MEDIUM", "HIGH"], {
       message: "Stress level must be LOW, MEDIUM, or HIGH",

@@ -7,34 +7,54 @@ import Search from "@/app/ui/Search";
 import DeleteMentorButton from "./DeleteMentorButton";
 import { Card, CardContent } from "@/app/components/ui/card";
 import { Button } from "@/app/components/ui/button";
+import { Badge } from "@/app/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/app/components/ui/table";
-import { UserPlus, Eye, Pencil, Mail, Phone, Users } from "lucide-react";
+import { UserPlus, Eye, Pencil, Mail, Phone, Users, Upload } from "lucide-react";
 import { EmptyState } from "@/app/components/EmptyState";
+import { PaginationBar } from "@/app/components/PaginationBar";
+
+const ALLOWED_PAGE_SIZES = [5, 10, 15, 20, 30] as const;
 
 export default async function MentorListPage(props: {
-  searchParams?: Promise<{ query?: string }>;
+  searchParams?: Promise<{ query?: string; page?: string; pageSize?: string }>;
 }) {
   const searchParams = await props.searchParams;
   const query = searchParams?.query || "";
+  const parsedSize = Number(searchParams?.pageSize || "10");
+  const pageSize = ALLOWED_PAGE_SIZES.includes(parsedSize as (typeof ALLOWED_PAGE_SIZES)[number])
+    ? parsedSize
+    : 10;
+  const parsedPage = Number(searchParams?.page || "1");
+  const requestedPage = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
   const user = await getSessionUser();
 
   if (!user) redirect("/login");
 
   const CollegeID = user.CollegeID;
 
+  const whereClause = {
+    CollegeID,
+    OR: [
+      { MentorName: { contains: query, mode: "insensitive" as const } },
+      { EmailAddress: { contains: query, mode: "insensitive" as const } },
+      { department: { DepartmentName: { contains: query, mode: "insensitive" as const } } },
+      ...(isNaN(Number(query)) || query === "" ? [] : [{ MentorID: Number(query) }]),
+    ],
+  };
+
+  const totalMentors = await prisma.mentor.count({ where: whereClause });
+  const totalPages = Math.max(1, Math.ceil(totalMentors / pageSize));
+  const currentPage = Math.min(requestedPage, totalPages);
+
   const mentors = await prisma.mentor.findMany({
-    where: {
-      CollegeID,
-      OR: [
-        { MentorName: { contains: query, mode: "insensitive" } },
-        { EmailAddress: { contains: query, mode: "insensitive" } },
-        { department: { DepartmentName: { contains: query, mode: "insensitive" } } },
-        ...(isNaN(Number(query)) || query === "" ? [] : [{ MentorID: Number(query) }]),
-      ],
-    },
+    where: whereClause,
+    orderBy: { MentorID: "desc" },
+    skip: (currentPage - 1) * pageSize,
+    take: pageSize,
     select: {
       MentorID: true, MentorName: true,
+      users: { select: { AccountStatus: true } },
       department: { select: { DepartmentName: true } },
       Education: true, EmailAddress: true, MobileNo: true, CreatedAt: true,
     },
@@ -48,12 +68,20 @@ export default async function MentorListPage(props: {
           <div className="flex flex-col sm:flex-row gap-3 flex-1">
             <Search placeholder="Search by Mentor Name, ID, or Email..." />
           </div>
-          <Link href="/admin/mentors/add">
-            <Button className="gap-2">
-              <UserPlus className="size-4" />
-              Add Mentor
-            </Button>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/admin/mentors/import">
+              <Button variant="outline" className="gap-2">
+                <Upload className="size-4" />
+                Import CSV
+              </Button>
+            </Link>
+            <Link href="/admin/mentors/add">
+              <Button className="gap-2">
+                <UserPlus className="size-4" />
+                Add Mentor
+              </Button>
+            </Link>
+          </div>
         </CardContent>
       </Card>
 
@@ -86,6 +114,7 @@ export default async function MentorListPage(props: {
                 <TableHead>Mentor Details</TableHead>
                 <TableHead>Designation</TableHead>
                 <TableHead>Contact Info</TableHead>
+                <TableHead>Account Status</TableHead>
                 <TableHead>Registration Date</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -121,6 +150,19 @@ export default async function MentorListPage(props: {
                     </div>
                   </TableCell>
                   <TableCell>
+                    <Badge
+                      variant={
+                        mentor.users.AccountStatus === "ACTIVE"
+                          ? "success"
+                          : mentor.users.AccountStatus === "SUSPENDED"
+                            ? "destructive"
+                            : "warning"
+                      }
+                    >
+                      {mentor.users.AccountStatus}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
                     <div className="text-sm text-foreground">
                       {new Date(mentor.CreatedAt!).toLocaleDateString("en-US", {
                         month: "short", day: "numeric", year: "numeric",
@@ -147,6 +189,12 @@ export default async function MentorListPage(props: {
             </TableBody>
           </Table>
         )}
+        <PaginationBar
+          currentPage={currentPage}
+          totalItems={totalMentors}
+          pageSize={pageSize}
+          itemLabel="mentors"
+        />
       </Card>
     </div>
   );

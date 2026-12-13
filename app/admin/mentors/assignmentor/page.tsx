@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { Users, UserCheck } from "lucide-react";
 import { EmptyState } from "@/app/components/EmptyState";
+import { PaginationBar } from "@/app/components/PaginationBar";
 import { trackedFetch } from "@/app/lib/trackedFetch";
 import {
   DESCRIPTION_MAX_LENGTH,
@@ -28,17 +29,29 @@ const MentorshipManager = () => {
   const [unassignedStudents, setUnassignedStudents] = useState<any[]>([]);
   const [mentors, setMentors] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activePage, setActivePage] = useState(1);
+  const [assignPage, setAssignPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const [formData, setFormData] = useState<{ [key: number]: any }>({});
 
-  const fetchData = async () => {
+  const fetchData = async (nextPageSize = pageSize) => {
     try {
       setLoading(true);
       const response = await trackedFetch("/api/mentorship", { cache: "no-store" });
       const data = await response.json();
-      if (data.activemappings) setActiveMappings(data.activemappings);
-      if (data.unassignedStudents)
+      if (data.activemappings) {
+        setActiveMappings(data.activemappings);
+        setActivePage((prev) =>
+          Math.min(prev, Math.max(1, Math.ceil(data.activemappings.length / nextPageSize)))
+        );
+      }
+      if (data.unassignedStudents) {
         setUnassignedStudents(data.unassignedStudents);
+        setAssignPage((prev) =>
+          Math.min(prev, Math.max(1, Math.ceil(data.unassignedStudents.length / nextPageSize)))
+        );
+      }
       if (data.mentors) setMentors(data.mentors);
     } catch (error) {
       console.error("Failed to fetch mentorship data", error);
@@ -155,8 +168,8 @@ const MentorshipManager = () => {
           <button
             onClick={() => setActiveTab("active")}
             className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === "active"
-              ? "bg-card text-primary shadow-sm"
-              : "text-muted-foreground hover:text-primary"
+              ? "bg-card text-black shadow-sm"
+              : "text-muted-foreground hover:text-black"
               }`}
           >
             Active Mappings
@@ -164,8 +177,8 @@ const MentorshipManager = () => {
           <button
             onClick={() => setActiveTab("assign")}
             className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === "assign"
-              ? "bg-card text-primary shadow-sm"
-              : "text-muted-foreground hover:text-primary"
+              ? "bg-card text-black shadow-sm"
+              : "text-muted-foreground hover:text-black"
               }`}
           >
             Assign New
@@ -189,210 +202,242 @@ const MentorshipManager = () => {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
-              <thead className="bg-muted border-b border-border">
-                <tr>
-                  <th className="px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                    Student Details
-                  </th>
-                  <th className="px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                    {activeTab === "active"
-                      ? "Assigned Mentor"
-                      : "Mentor & Description"}
-                  </th>
-                  <th className="px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                    {activeTab === "active"
-                      ? "Status & Date"
-                      : "Mentorship Period"}
-                  </th>
-                  <th className="px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">
-                    Action
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {/* ACTIVE TAB */}
-                {activeTab === "active" &&
-                  activeMappings.map((row, idx) => (
-                    <tr
-                      key={idx}
-                      className="hover:bg-muted transition-colors"
-                    >
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="h-10 w-10 rounded-full flex items-center justify-center font-bold text-sm bg-muted text-primary">
-                            {row.student?.StudentName?.charAt(
-                              0,
-                            ).toUpperCase() || "S"}
-                          </div>
-                          <div>
-                            <p className="font-bold text-sm text-foreground">
-                              {row.student?.StudentName}
+                <thead className="bg-muted border-b border-border">
+                  <tr>
+                    <th className="px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                      Student Details
+                    </th>
+                    <th className="px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                      {activeTab === "active"
+                        ? "Assigned Mentor"
+                        : "Mentor & Description"}
+                    </th>
+                    <th className="px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                      {activeTab === "active"
+                        ? "Status & Date"
+                        : "Mentorship Period"}
+                    </th>
+                    <th className="px-6 py-4 text-xs font-bold text-muted-foreground uppercase tracking-wider text-right">
+                      Action
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {/* ACTIVE TAB */}
+                  {activeTab === "active" &&
+                    activeMappings
+                      .slice((activePage - 1) * pageSize, activePage * pageSize)
+                      .map((row, idx) => (
+                        <tr
+                          key={idx}
+                          className="hover:bg-muted transition-colors"
+                        >
+                          <td className="px-6 py-4">
+                            <div className="flex items-center gap-3">
+                              <div className="h-10 w-10 rounded-full flex items-center justify-center font-bold text-sm bg-muted text-primary">
+                                {row.student?.StudentName?.charAt(
+                                  0,
+                                ).toUpperCase() || "S"}
+                              </div>
+                              <div>
+                                <p className="font-bold text-sm text-foreground">
+                                  {row.student?.StudentName}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                  ID: {row.student?.EnrollmentNo}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <p className="text-sm font-semibold text-foreground">
+                              {row.mentor?.MentorName}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                              ID: {row.student?.EnrollmentNo}
+                              {row.Description || "No Description"}
                             </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <p className="text-sm font-semibold text-foreground">
-                          {row.mentor?.MentorName}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {row.Description || "No Description"}
-                        </p>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${new Date(row.FromDate) > new Date()
-                              ? "bg-muted text-primary"
-                              : "bg-green-100 text-green-800"
-                            }`}
-                        >
-                          {new Date(row.FromDate) > new Date()
-                            ? "Upcoming"
-                            : "Active"}
-                        </span>
-                        <p className="text-[10px] text-muted-foreground mt-1">
-                          {new Date(row.FromDate) > new Date()
-                            ? `Starts: ${new Date(row.FromDate).toLocaleDateString()}`
-                            : row.ToDate
-                              ? `Ends: ${new Date(row.ToDate).toLocaleDateString()}`
-                              : "Ongoing"}
-                        </p>
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <button className="bg-red-50 text-red-600 px-4 py-1.5 rounded-lg text-sm font-bold hover:bg-red-100 transition-colors">
-                              End Early
-                            </button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>End Mentorship?</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                Are you sure you want to end this mentorship between{" "}
-                                <strong>{row.student?.StudentName}</strong> and{" "}
-                                <strong>{row.mentor?.MentorName}</strong>? This action cannot be undone.
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>Cancel</AlertDialogCancel>
-                              <AlertDialogAction
-                                onClick={() => handleUnassign(row.StudentMentorID)}
-                              >
-                                End Mentorship
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
-                      </td>
-                    </tr>
-                  ))}
+                          </td>
+                          <td className="px-6 py-4">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${new Date(row.FromDate) > new Date()
+                                ? "bg-muted text-primary"
+                                : "bg-green-100 text-green-800"
+                                }`}
+                            >
+                              {new Date(row.FromDate) > new Date()
+                                ? "Upcoming"
+                                : "Active"}
+                            </span>
+                            <p className="text-[10px] text-muted-foreground mt-1">
+                              {new Date(row.FromDate) > new Date()
+                                ? `Starts: ${new Date(row.FromDate).toLocaleDateString()}`
+                                : row.ToDate
+                                  ? `Ends: ${new Date(row.ToDate).toLocaleDateString()}`
+                                  : "Ongoing"}
+                            </p>
+                          </td>
+                          <td className="px-6 py-4 text-right">
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <button className="bg-red-50 text-red-600 px-4 py-1.5 rounded-lg text-sm font-bold hover:bg-red-100 transition-colors">
+                                  End Early
+                                </button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>End Mentorship?</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    Are you sure you want to end this mentorship between{" "}
+                                    <strong>{row.student?.StudentName}</strong> and{" "}
+                                    <strong>{row.mentor?.MentorName}</strong>? This action cannot be undone.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    onClick={() => handleUnassign(row.StudentMentorID)}
+                                  >
+                                    End Mentorship
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </td>
+                        </tr>
+                      ))}
 
-                {/* ASSIGN TAB */}
-                {activeTab === "assign" &&
-                  unassignedStudents.map((student) => (
-                    <tr
-                      key={student.StudentID}
-                      className="hover:bg-muted transition-colors"
-                    >
-                      <td className="px-6 py-4">
-                        <p className="font-bold text-sm text-foreground">
-                          {student.StudentName}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          Dept: {student.department?.DepartmentName || "General"}
-                        </p>
-                      </td>
-                      <td className="px-6 py-4 min-w-[200px]">
-                        <div className="flex flex-col gap-2">
-                          <select
-                            className="w-full bg-muted border border-border rounded-lg text-sm py-2 px-3 outline-none focus:ring-1 focus:ring-primary"
-                            onChange={(e) =>
-                              handleInputChange(
-                                student.StudentID,
-                                "mentorId",
-                                e.target.value,
-                              )
-                            }
-                            value={formData[student.StudentID]?.mentorId || ""}
-                          >
-                            <option value="">Select Mentor...</option>
-                            {mentors.map((m) => (
-                              <option key={m.MentorID} value={m.MentorID}>
-                                {m.MentorName}
-                              </option>
-                            ))}
-                          </select>
-                          <input
-                            type="text"
-                            maxLength={DESCRIPTION_MAX_LENGTH}
-                            value={formData[student.StudentID]?.description || ""}
-                            placeholder="Mentorship description (max 4000 chars)..."
-                            className="w-full bg-muted border border-border rounded-lg text-xs py-2 px-3 outline-none"
-                            onChange={(e) =>
-                              handleInputChange(
-                                student.StudentID,
-                                "description",
-                                e.target.value,
-                              )
-                            }
-                          />
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex flex-col gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-bold text-muted-foreground w-10">
-                              FROM<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
-                            </span>
-                            <input
-                              type="date"
-                              className="text-xs border rounded p-1 outline-none"
-                              onChange={(e) =>
-                                handleInputChange(
-                                  student.StudentID,
-                                  "fromDate",
-                                  e.target.value,
-                                )
-                              }
-                            />
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-bold text-muted-foreground w-8">
-                              TO
-                            </span>
-                            <input
-                              type="date"
-                              className="text-xs border rounded p-1 outline-none"
-                              onChange={(e) =>
-                                handleInputChange(
-                                  student.StudentID,
-                                  "toDate",
-                                  e.target.value,
-                                )
-                              }
-                            />
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <button
-                          onClick={() =>
-                            handleAssign(student.StudentID, student.CollegeID)
-                          }
-                          className="bg-primary text-white px-5 py-2 rounded-lg text-sm font-bold hover:bg-primary/90 shadow-sm transition-all"
+                  {/* ASSIGN TAB */}
+                  {activeTab === "assign" &&
+                    unassignedStudents
+                      .slice((assignPage - 1) * pageSize, assignPage * pageSize)
+                      .map((student) => (
+                        <tr
+                          key={student.StudentID}
+                          className="hover:bg-muted transition-colors"
                         >
-                          Assign
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
+                          <td className="px-6 py-4">
+                            <p className="font-bold text-sm text-foreground">
+                              {student.StudentName}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Dept: {student.department?.DepartmentName || "General"}
+                            </p>
+                          </td>
+                          <td className="px-6 py-4 min-w-[200px]">
+                            <div className="flex flex-col gap-2">
+                              <select
+                                className="w-full bg-muted border border-border rounded-lg text-sm py-2 px-3 outline-none focus:ring-1 focus:ring-primary"
+                                onChange={(e) =>
+                                  handleInputChange(
+                                    student.StudentID,
+                                    "mentorId",
+                                    e.target.value,
+                                  )
+                                }
+                                value={formData[student.StudentID]?.mentorId || ""}
+                              >
+                                <option value="">Select Mentor...</option>
+                                {mentors.map((m) => (
+                                  <option key={m.MentorID} value={m.MentorID}>
+                                    {m.MentorName}
+                                  </option>
+                                ))}
+                              </select>
+                              <input
+                                type="text"
+                                maxLength={DESCRIPTION_MAX_LENGTH}
+                                value={formData[student.StudentID]?.description || ""}
+                                placeholder="Mentorship description (max 4000 chars)..."
+                                className="w-full bg-muted border border-border rounded-lg text-xs py-2 px-3 outline-none"
+                                onChange={(e) =>
+                                  handleInputChange(
+                                    student.StudentID,
+                                    "description",
+                                    e.target.value,
+                                  )
+                                }
+                              />
+                            </div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="flex flex-col gap-2">
+                              <div className="flex items-center gap-2">
+                                <span className="text-[10px] font-bold text-muted-foreground w-10">
+                                  FROM<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                                </span>
+                                <input
+                                  type="date"
+                                  className="text-xs border rounded p-1 outline-none"
+                                  onChange={(e) =>
+                                    handleInputChange(
+                                      student.StudentID,
+                                      "fromDate",
+                                      e.target.value,
+                                    )
+                                  }
+                                />
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className="text-[10px] font-bold text-muted-foreground w-8">
+                                  TO
+                                </span>
+                                <input
+                                  type="date"
+                                  className="text-xs border rounded p-1 outline-none"
+                                  onChange={(e) =>
+                                    handleInputChange(
+                                      student.StudentID,
+                                      "toDate",
+                                      e.target.value,
+                                    )
+                                  }
+                                />
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 text-right">
+                            <button
+                              onClick={() =>
+                                handleAssign(student.StudentID, student.CollegeID)
+                              }
+                              className="bg-primary text-black px-5 py-2 rounded-lg text-sm font-bold hover:bg-primary/90 shadow-sm transition-all"
+                            >
+                              Assign
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {activeTab === "active" && activeMappings.length > 0 && (
+            <PaginationBar
+              currentPage={activePage}
+              totalItems={activeMappings.length}
+              pageSize={pageSize}
+              itemLabel="mappings"
+              onPageChange={setActivePage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setActivePage(1);
+                setAssignPage(1);
+              }}
+            />
+          )}
+          {activeTab === "assign" && unassignedStudents.length > 0 && (
+            <PaginationBar
+              currentPage={assignPage}
+              totalItems={unassignedStudents.length}
+              pageSize={pageSize}
+              itemLabel="students"
+              onPageChange={setAssignPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setActivePage(1);
+                setAssignPage(1);
+              }}
+            />
           )}
         </div>
       </main>

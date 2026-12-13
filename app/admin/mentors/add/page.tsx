@@ -24,6 +24,7 @@ export default function AddMentorPage() {
   const { navigate } = useNavProgress();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
+  const [sendInviteEmail, setSendInviteEmail] = useState(false);
   const [departmentOptions, setDepartmentOptions] = useState<
     Array<{ label: string; value: string }>
   >([]);
@@ -151,7 +152,7 @@ export default function AddMentorPage() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify({ ...parsed.data, sendInviteEmail }),
       });
 
       const data = await res.json();
@@ -189,6 +190,24 @@ export default function AddMentorPage() {
       onSubmit={handleSubmit}
       isLoading={loading}
       fieldErrors={fieldErrors}
+      footerSlot={
+        <label className="flex items-start gap-2.5 rounded-lg border border-border bg-muted/40 p-3 text-sm cursor-pointer">
+          <input
+            type="checkbox"
+            checked={sendInviteEmail}
+            onChange={(e) => setSendInviteEmail(e.target.checked)}
+            className="mt-0.5 size-4 rounded border-border accent-amber-500 cursor-pointer"
+          />
+          <div>
+            <span className="font-semibold text-foreground">
+              Send invitation email to the user
+            </span>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              If checked, sends a welcome email with the Mentora login link (no password). Unchecked creates the account silently for Google or Email OTP sign-in.
+            </p>
+          </div>
+        </label>
+      }
     />
   );
 }

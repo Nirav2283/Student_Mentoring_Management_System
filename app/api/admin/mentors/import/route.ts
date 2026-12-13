@@ -1,0 +1,238 @@
+import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { prisma } from "@/app/lib/prisma";
+import { getSessionUser } from "@/app/lib/auth";
+import { users_AccountStatus, users_Role } from "@/app/generated/prisma/client";
+import crypto from "crypto";
+import {
+  departmentSchema,
+  educationSchema,
+  emailSchema,
+  nameSchema,
+  optionalDescriptionSchema,
+  phoneSchema,
+  formatZodErrorMessage,
+} from "@/app/lib/validation";
+
+const MentorCsvRowSchema = z.object({
+  rowNumber: z.number().int().positive(),
+  MentorName: nameSchema,
+  DepartmentName: departmentSchema,
+  Education: educationSchema,
+  EmailAddress: emailSchema,
+  MobileNo: phoneSchema,
+  Description: optionalDescriptionSchema,
+});
+
+const ImportRequestSchema = z.object({
+  rows: z.array(z.record(z.string(), z.unknown())).min(1).max(250),
+  autoCreateDepartments: z.boolean().optional().default(true),
+});
+
+export async function POST(req: Request) {
+  try {
+    const sessionUser = await getSessionUser();
+    if (!sessionUser) {
+      return NextResponse.json(
+        { success: false, message: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+    if (sessionUser.Role !== "ADMIN") {
+      return NextResponse.json(
+        { success: false, message: "Forbidden: Admin access required" },
+        { status: 403 }
+      );
+    }
+
+    const body = await req.json().catch(() => null);
+    const bodyParsed = ImportRequestSchema.safeParse(body);
+    if (!bodyParsed.success) {
+      return NextResponse.json(
+        { success: false, message: formatZodErrorMessage(bodyParsed.error) },
+        { status: 400 }
+      );
+    }
+
+    const CollegeID = sessionUser.CollegeID;
+    const { rows, autoCreateDepartments } = bodyParsed.data;
+
+    const existingDepartments = await prisma.department.findMany({
+      where: { CollegeID },
+      select: { DepartmentID: true, DepartmentName: true },
+    });
+    const deptMap = new Map<string, number>();
+    for (const d of existingDepartments) {
+      deptMap.set(d.DepartmentName.trim().toLowerCase(), d.DepartmentID);
+    }
+
+    const validRows: Array<z.infer<typeof MentorCsvRowSchema>> = [];
+    const errors: Array<{
+      rowNumber: number;
+      email: string;
+      reason: string;
+    }> = [];
+
+    const seenEmailsInBatch = new Set<string>();
+
+    for (let i = 0; i < rows.length; i++) {
+      const raw = rows[i];
+      const rowNumber =
+        typeof raw.rowNumber === "number" ? raw.rowNumber : i + 2;
+
+      const parsed = MentorCsvRowSchema.safeParse({
+        rowNumber,
+        MentorName: raw.MentorName,
+        DepartmentName: raw.DepartmentName ?? raw.Department,
+        Education: raw.Education,
+        EmailAddress: raw.EmailAddress,
+        MobileNo: raw.MobileNo,
+        Description: raw.Description,
+      });
+
+      if (!parsed.success) {
+        errors.push({
+          rowNumber,
+          email: String(raw.EmailAddress ?? ""),
+          reason: formatZodErrorMessage(parsed.error),
+        });
+        continue;
+      }
+
+      const lowerEmail = parsed.data.EmailAddress.toLowerCase();
+      if (seenEmailsInBatch.has(lowerEmail)) {
+        errors.push({
+          rowNumber,
+          email: parsed.data.EmailAddress,
+          reason: "Duplicate email in CSV file.",
+        });
+        continue;
+      }
+
+      seenEmailsInBatch.add(lowerEmail);
+      validRows.push(parsed.data);
+    }
+
+    if (validRows.length === 0) {
+      return NextResponse.json({
+        success: true,
+        importedCount: 0,
+        skippedCount: errors.length,
+        errors,
+      });
+    }
+
+    const existingUsers = await prisma.users.findMany({
+      where: {
+        Email: {
+          in: validRows.map((r) => r.EmailAddress.toLowerCase()),
+          mode: "insensitive",
+        },
+      },
+      select: { Email: true },
+    });
+    const existingEmailSet = new Set(
+      existingUsers.map((u) => u.Email.trim().toLowerCase())
+    );
+
+    const rowsToInsert: Array<
+      z.infer<typeof MentorCsvRowSchema> & { DepartmentID: number }
+    > = [];
+
+    for (const r of validRows) {
+      if (existingEmailSet.has(r.EmailAddress.toLowerCase())) {
+        errors.push({
+          rowNumber: r.rowNumber,
+          email: r.EmailAddress,
+          reason: "An account with this email already exists.",
+        });
+        continue;
+      }
+
+      const deptKey = r.DepartmentName.trim().toLowerCase();
+      let deptId = deptMap.get(deptKey);
+
+      if (!deptId) {
+        if (!autoCreateDepartments) {
+          errors.push({
+            rowNumber: r.rowNumber,
+            email: r.EmailAddress,
+            reason: `Department "${r.DepartmentName}" does not exist.`,
+          });
+          continue;
+        }
+        const createdDept = await prisma.department.create({
+          data: {
+            CollegeID,
+            DepartmentName: r.DepartmentName.trim(),
+            IsActive: true,
+          },
+          select: { DepartmentID: true },
+        });
+        deptId = createdDept.DepartmentID;
+        deptMap.set(deptKey, deptId);
+      }
+
+      rowsToInsert.push({ ...r, DepartmentID: deptId });
+    }
+
+    let importedCount = 0;
+    if (rowsToInsert.length > 0) {
+      await prisma.$transaction(
+        async (tx) => {
+          const createdUsers = await tx.users.createManyAndReturn({
+            data: rowsToInsert.map((r) => ({
+              Name: r.MentorName.trim(),
+              Email: r.EmailAddress.trim().toLowerCase(),
+              PasswordHash: `$INVITED$${crypto.randomBytes(24).toString("hex")}`,
+              Role: users_Role.MENTOR,
+              CollegeID,
+              AccountStatus: users_AccountStatus.INVITED,
+              IsActive: true,
+              EmailVerified: false,
+            })),
+            select: { UserID: true, Email: true },
+          });
+
+          const userIdByEmail = new Map(
+            createdUsers.map((u) => [u.Email.toLowerCase(), u.UserID])
+          );
+
+          await tx.mentor.createMany({
+            data: rowsToInsert.map((r) => ({
+              UserID: userIdByEmail.get(r.EmailAddress.trim().toLowerCase())!,
+              CollegeID,
+              MentorName: r.MentorName.trim(),
+              EmailAddress: r.EmailAddress.trim().toLowerCase(),
+              DepartmentID: r.DepartmentID,
+              Education: r.Education.trim(),
+              MobileNo: r.MobileNo.trim(),
+              Description: r.Description ?? null,
+            })),
+          });
+
+          importedCount = rowsToInsert.length;
+        },
+        { maxWait: 10000, timeout: 30000 }
+      );
+    }
+
+    revalidatePath("/admin/mentors");
+    revalidatePath("/admin/departments");
+    revalidatePath("/admin/dashboard");
+
+    return NextResponse.json({
+      success: true,
+      importedCount,
+      skippedCount: errors.length,
+      errors,
+    });
+  } catch (err) {
+    console.error("Failed to bulk import mentors:", err);
+    return NextResponse.json(
+      { success: false, message: "Failed to import mentors. Please try again." },
+      { status: 500 }
+    );
+  }
+}

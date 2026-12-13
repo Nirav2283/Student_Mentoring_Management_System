@@ -28,6 +28,7 @@ export async function GET() {
             where: {
                 MentorID: mentor.MentorID,
                 CollegeID: user.CollegeID,
+                student: { NOT: { Status: false } },
                 OR: [
                     { ToDate: null },
                     { ToDate: { gt: new Date() } }

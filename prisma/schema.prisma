@@ -178,7 +178,9 @@ model users {
   Email             String        @unique(map: "Email") 
   PasswordHash      String        
   Role              users_Role
-  IsActive          Boolean?      @default(true)
+  AccountStatus     users_AccountStatus @default(ACTIVE)
+  GoogleSub         String?             @unique
+  IsActive          Boolean?            @default(true)
   CreatedAt         DateTime?     @default(now()) 
   UpdatedAt         DateTime?     @default(now()) 
   EmailVerified     Boolean?      @default(false)
@@ -186,10 +188,27 @@ model users {
   EmailVerifyExpiry DateTime?     
   mentor            mentor[]
   student           student[]
-  college           college       @relation(fields: [CollegeID], references: [CollegeID], onDelete: Cascade, map: "fk_users_college")
+  college           college             @relation(fields: [CollegeID], references: [CollegeID], onDelete: Cascade, map: "fk_users_college")
+  loginotp          loginotp[]
   usersession       usersession[]
 
   @@index([CollegeID], map: "fk_users_college_idx")
+}
+
+model loginotp {
+  OtpID      Int       @id @default(autoincrement())
+  UserID     Int
+  Email      String
+  OtpHash    String
+  ExpiresAt  DateTime
+  Attempts   Int       @default(0)
+  LastSentAt DateTime  @default(now())
+  ConsumedAt DateTime?
+  CreatedAt  DateTime  @default(now())
+  users      users     @relation(fields: [UserID], references: [UserID], onDelete: Cascade, map: "fk_loginotp_user")
+
+  @@index([Email], map: "idx_loginotp_email")
+  @@index([UserID], map: "idx_loginotp_user")
 }
 
 model usersession {
@@ -207,6 +226,12 @@ enum users_Role {
   ADMIN
   MENTOR
   STUDENT
+}
+
+enum users_AccountStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
 }
 
 enum studentmentoring_AttendanceStatus {

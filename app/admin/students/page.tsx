@@ -11,8 +11,11 @@ import { Button } from "@/app/components/ui/button";
 import { Badge } from "@/app/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/app/components/ui/table";
-import { UserPlus, Eye, Pencil, User, GraduationCap, Users } from "lucide-react";
+import { UserPlus, Eye, Pencil, User, GraduationCap, Users, Upload } from "lucide-react";
 import { EmptyState } from "@/app/components/EmptyState";
+import { PaginationBar } from "@/app/components/PaginationBar";
+
+const ALLOWED_PAGE_SIZES = [5, 10, 15, 20, 30] as const;
 
 async function deleteStudent(formData: FormData) {
   "use server";
@@ -40,30 +43,46 @@ async function deleteStudent(formData: FormData) {
 }
 
 export default async function StudentListPage(props: {
-  searchParams?: Promise<{ query?: string }>;
+  searchParams?: Promise<{ query?: string; page?: string; pageSize?: string }>;
 }) {
   const searchParams = await props.searchParams;
   const query = searchParams?.query || "";
+  const parsedSize = Number(searchParams?.pageSize || "10");
+  const pageSize = ALLOWED_PAGE_SIZES.includes(parsedSize as (typeof ALLOWED_PAGE_SIZES)[number])
+    ? parsedSize
+    : 10;
+  const parsedPage = Number(searchParams?.page || "1");
+  const requestedPage = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
   const user = await getSessionUser();
 
   if (!user || user.Role !== "ADMIN") redirect("/login");
 
   const CollegeID = user.CollegeID;
 
+  const whereClause = {
+    CollegeID,
+    OR: [
+      { StudentName: { contains: query, mode: "insensitive" as const } },
+      { EmailAddress: { contains: query, mode: "insensitive" as const } },
+      { department: { DepartmentName: { contains: query, mode: "insensitive" as const } } },
+      { EnrollmentNo: { contains: query, mode: "insensitive" as const } },
+      ...(isNaN(Number(query)) || query === "" ? [] : [{ StudentID: Number(query) }]),
+    ],
+  };
+
+  const totalStudents = await prisma.student.count({ where: whereClause });
+  const totalPages = Math.max(1, Math.ceil(totalStudents / pageSize));
+  const currentPage = Math.min(requestedPage, totalPages);
+
   const students = await prisma.student.findMany({
-    where: {
-      CollegeID,
-      OR: [
-        { StudentName: { contains: query, mode: "insensitive" } },
-        { EmailAddress: { contains: query, mode: "insensitive" } },
-        { department: { DepartmentName: { contains: query, mode: "insensitive" } } },
-        { EnrollmentNo: { contains: query, mode: "insensitive" } },
-        ...(isNaN(Number(query)) || query === "" ? [] : [{ StudentID: Number(query) }]),
-      ],
-    },
+    where: whereClause,
+    orderBy: { StudentID: "desc" },
+    skip: (currentPage - 1) * pageSize,
+    take: pageSize,
     select: {
       StudentID: true, EmailAddress: true, StudentName: true,
       Status: true, CurrentSem: true,
+      users: { select: { AccountStatus: true } },
       department: { select: { DepartmentName: true } },
       studentmentor: {
         where: { OR: [{ ToDate: null }, { ToDate: { gt: new Date() } }] },
@@ -87,6 +106,12 @@ export default async function StudentListPage(props: {
               <Button variant="outline" className="gap-2">
                 <GraduationCap className="size-4" />
                 Batch Promotion
+              </Button>
+            </Link>
+            <Link href="/admin/students/import">
+              <Button variant="outline" className="gap-2">
+                <Upload className="size-4" />
+                Import CSV
               </Button>
             </Link>
             <Link href="/admin/students/add">
@@ -129,6 +154,7 @@ export default async function StudentListPage(props: {
                 <TableHead>Department</TableHead>
                 <TableHead>Mentor</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead>Account Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -165,6 +191,19 @@ export default async function StudentListPage(props: {
                       <Badge variant="warning">Inactive</Badge>
                     )}
                   </TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={
+                        student.users.AccountStatus === "ACTIVE"
+                          ? "success"
+                          : student.users.AccountStatus === "SUSPENDED"
+                            ? "destructive"
+                            : "warning"
+                      }
+                    >
+                      {student.users.AccountStatus}
+                    </Badge>
+                  </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                       <Link href={`/admin/students/${student.StudentID}`}>
@@ -188,6 +227,12 @@ export default async function StudentListPage(props: {
             </TableBody>
           </Table>
         )}
+        <PaginationBar
+          currentPage={currentPage}
+          totalItems={totalStudents}
+          pageSize={pageSize}
+          itemLabel="students"
+        />
       </Card>
     </div>
   );
