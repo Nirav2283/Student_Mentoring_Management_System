@@ -50,6 +50,7 @@ interface UniversalFormProps {
   fieldErrors?: Record<string, string>;
   isLoading?: boolean;
   initialData?: any;
+  footerSlot?: React.ReactNode;
 }
 
 const InputField = ({
@@ -175,6 +176,7 @@ export default function AddStudentMentor({
   fieldErrors = {},
   isLoading = false,
   initialData = {},
+  footerSlot,
 }: UniversalFormProps) {
   return (
     <div className="bg-background text-foreground font-sans min-h-screen flex flex-col">
@@ -251,6 +253,8 @@ export default function AddStudentMentor({
                     {idx !== sections.length - 1 && <Separator />}
                   </div>
                 ))}
+
+                {footerSlot}
 
                 <div className="pt-4 flex gap-3">
                   <Button variant="outline" type="button" disabled={isLoading} className="flex-1">

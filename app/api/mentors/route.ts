@@ -1,13 +1,12 @@
-import { generatePassword } from "@/app/lib/generatepassword";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
-import bcrypt from "bcrypt";
 import { NextResponse } from "next/server";
 import { users_Role } from "@/app/generated/prisma/client";
 import { revalidatePath } from "next/cache";
-import { sendMentorEmail } from "@/app/lib/mentormail";
 import { MentorFormSchema, formatZodErrorMessage } from "@/app/lib/validation";
 import { getSafePrismaConflict } from "@/app/lib/prismaError";
+import { createInvitedUser, getAppBaseUrl } from "@/app/lib/userOnboarding";
+import { sendUserInviteEmail } from "@/app/lib/loginOtpMail";
 
 export async function POST(req: Request) {
   try {
@@ -56,19 +55,14 @@ export async function POST(req: Request) {
       );
     }
 
-    const password = generatePassword();
-    const hashedpassword = await bcrypt.hash(password, 10);
+    const sendInviteEmail = body?.sendInviteEmail === true;
 
     const mentor = await prisma.$transaction(async (tx) => {
-      const user = await tx.users.create({
-        data: {
-          Name: MentorName,
-          Email: EmailAddress,
-          PasswordHash: hashedpassword,
-          Role: users_Role.MENTOR,
-          CollegeID,
-          EmailVerified: true,
-        },
+      const user = await createInvitedUser(tx, {
+        Name: MentorName,
+        Email: EmailAddress,
+        Role: users_Role.MENTOR,
+        CollegeID,
       });
 
       return tx.mentor.create({
@@ -76,7 +70,7 @@ export async function POST(req: Request) {
           UserID: user.UserID,
           CollegeID,
           MentorName,
-          EmailAddress,
+          EmailAddress: EmailAddress.trim().toLowerCase(),
           DepartmentID,
           Education,
           MobileNo,
@@ -85,10 +79,19 @@ export async function POST(req: Request) {
       });
     });
 
-    try {
-      await sendMentorEmail(MentorName, password, EmailAddress);
-    } catch (mailError) {
-      console.error("Email service failed:", mailError);
+    if (sendInviteEmail) {
+      try {
+        const collegeName = sessionUser.college?.CollegeName || "Your College";
+        await sendUserInviteEmail(
+          EmailAddress.trim().toLowerCase(),
+          MentorName,
+          "MENTOR",
+          collegeName,
+          `${getAppBaseUrl(req)}/login`
+        );
+      } catch (mailError) {
+        console.error("Email service failed:", mailError);
+      }
     }
 
     revalidatePath("/admin/mentors");

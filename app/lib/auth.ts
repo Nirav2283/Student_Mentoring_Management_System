@@ -20,6 +20,7 @@ export const getSessionUser = cache(async () => {
           Name: true,
           Email: true,
           Role: true,
+          AccountStatus: true,
           IsActive: true,
           student: {
             select: {
@@ -41,7 +42,12 @@ export const getSessionUser = cache(async () => {
     session?.users?.Role === "STUDENT" &&
     session.users.student.some((s) => s.Status === false);
 
-  if (!session?.users || session.users.IsActive === false || isInactiveStudent) {
+  if (
+    !session?.users ||
+    session.users.IsActive === false ||
+    session.users.AccountStatus === "SUSPENDED" ||
+    isInactiveStudent
+  ) {
     return null;
   }
 

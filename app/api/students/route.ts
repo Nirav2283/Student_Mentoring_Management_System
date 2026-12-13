@@ -1,13 +1,12 @@
-import { generatePassword } from "@/app/lib/generatepassword";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
-import bcrypt from "bcrypt";
 import { NextResponse } from "next/server";
 import { users_Role } from "@/app/generated/prisma/client";
-import { sendStudentEmail } from "@/app/lib/studentmail";
 import { revalidatePath } from "next/cache";
 import { StudentFormSchema, formatZodErrorMessage } from "@/app/lib/validation";
 import { getSafePrismaConflict } from "@/app/lib/prismaError";
+import { createInvitedUser, getAppBaseUrl } from "@/app/lib/userOnboarding";
+import { sendUserInviteEmail } from "@/app/lib/loginOtpMail";
 
 export async function POST(req: Request) {
   try {
@@ -61,19 +60,14 @@ export async function POST(req: Request) {
       );
     }
 
-    const password = generatePassword();
-    const hashedpassword = await bcrypt.hash(password, 10);
+    const sendInviteEmail = body?.sendInviteEmail === true;
 
     const student = await prisma.$transaction(async (tx) => {
-      const user = await tx.users.create({
-        data: {
-          Name: StudentName,
-          Email: EmailAddress,
-          PasswordHash: hashedpassword,
-          Role: users_Role.STUDENT,
-          CollegeID,
-          EmailVerified: true,
-        },
+      const user = await createInvitedUser(tx, {
+        Name: StudentName,
+        Email: EmailAddress,
+        Role: users_Role.STUDENT,
+        CollegeID,
       });
 
       return tx.student.create({
@@ -82,7 +76,7 @@ export async function POST(req: Request) {
           CollegeID,
           StudentName,
           EnrollmentNo,
-          EmailAddress,
+          EmailAddress: EmailAddress.trim().toLowerCase(),
           DepartmentID,
           CurrentSem,
           MobileNo,
@@ -92,10 +86,19 @@ export async function POST(req: Request) {
       });
     });
 
-    try {
-      await sendStudentEmail(StudentName, password, EmailAddress);
-    } catch (mailError) {
-      console.error("Email service failed:", mailError);
+    if (sendInviteEmail) {
+      try {
+        const collegeName = sessionUser.college?.CollegeName || "Your College";
+        await sendUserInviteEmail(
+          EmailAddress.trim().toLowerCase(),
+          StudentName,
+          "STUDENT",
+          collegeName,
+          `${getAppBaseUrl(req)}/login`
+        );
+      } catch (mailError) {
+        console.error("Email service failed:", mailError);
+      }
     }
 
     revalidatePath("/admin/students");

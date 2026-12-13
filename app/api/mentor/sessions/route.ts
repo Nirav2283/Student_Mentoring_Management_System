@@ -55,6 +55,7 @@ export async function POST(req: Request) {
             include: {
                 student: {
                     select: {
+                        Status: true,
                         StudentName: true,
                         EnrollmentNo: true,
                         department: { select: { DepartmentName: true } },
@@ -80,6 +81,13 @@ export async function POST(req: Request) {
             return NextResponse.json(
                 { success: false, message: "Unauthorized access to student assignment" },
                 { status: 403 }
+            );
+        }
+
+        if (assignment.student.Status === false) {
+            return NextResponse.json(
+                { success: false, message: "Cannot record a session for an inactive student" },
+                { status: 400 }
             );
         }
 

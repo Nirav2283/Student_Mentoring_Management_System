@@ -101,12 +101,14 @@ export async function GET(req: Request) {
     });
 
     const profile = (await userInfoRes.json().catch(() => null)) as {
+      sub?: string;
       email?: string;
       email_verified?: boolean;
       name?: string;
+      hd?: string;
     } | null;
 
-    if (!userInfoRes.ok || !profile?.email || !profile.email_verified) {
+    if (!userInfoRes.ok || !profile?.sub || !profile?.email || !profile.email_verified) {
       return redirectWithError(
         baseUrl,
         fallbackPath,
@@ -114,7 +116,13 @@ export async function GET(req: Request) {
       );
     }
 
+    const googleSub = profile.sub.trim();
     const email = profile.email.trim();
+    const lowerEmail = email.toLowerCase();
+    const isGoogleManagedEmail =
+      lowerEmail.endsWith("@gmail.com") ||
+      lowerEmail.endsWith("@googlemail.com") ||
+      Boolean(profile.hd);
     const displayName = (profile.name || email.split("@")[0]).trim().slice(0, 100);
 
     if (parsedState.mode === "setup-admin") {
@@ -177,6 +185,8 @@ export async function GET(req: Request) {
             PasswordHash: unusablePasswordHash,
             Role: "ADMIN",
             CollegeID: collegeId,
+            AccountStatus: "ACTIVE",
+            GoogleSub: googleSub,
             EmailVerified: true,
           },
         });
@@ -221,13 +231,22 @@ export async function GET(req: Request) {
       return NextResponse.redirect(new URL("/admin/dashboard", baseUrl));
     }
 
-    // Login mode
-    const user = await prisma.users.findUnique({
-      where: { Email: email },
+    // Login mode: match by GoogleSub first, then by verified college Email
+    let user = await prisma.users.findUnique({
+      where: { GoogleSub: googleSub },
       include: {
         student: { select: { Status: true } },
       },
     });
+
+    if (!user) {
+      user = await prisma.users.findFirst({
+        where: { Email: { equals: email, mode: "insensitive" } },
+        include: {
+          student: { select: { Status: true } },
+        },
+      });
+    }
 
     if (!user) {
       return redirectWithError(
@@ -240,20 +259,44 @@ export async function GET(req: Request) {
     const isInactiveStudent =
       user.Role === "STUDENT" && user.student.some((s) => s.Status === false);
 
-    if (user.IsActive === false || isInactiveStudent) {
+    if (
+      user.IsActive === false ||
+      user.AccountStatus === "SUSPENDED" ||
+      isInactiveStudent
+    ) {
       return redirectWithError(
         baseUrl,
         "/login",
-        "Your account is inactive. Please contact your administrator."
+        "Your account is inactive or suspended. Please contact your administrator."
+      );
+    }
+
+    if (user.GoogleSub && user.GoogleSub !== googleSub) {
+      return redirectWithError(
+        baseUrl,
+        "/login",
+        "This account is already linked to a different Google account."
+      );
+    }
+
+    // For Google accounts using third-party email addresses Google doesn't manage,
+    // require prior email verification (e.g. via Email OTP) before linking GoogleSub.
+    if (!user.GoogleSub && !isGoogleManagedEmail && !user.EmailVerified) {
+      return redirectWithError(
+        baseUrl,
+        "/login",
+        "Please verify your email once using Email OTP before linking Google Sign-In."
       );
     }
 
     const sessionToken = crypto.randomUUID();
     await prisma.$transaction(async (tx) => {
-      if (!user.EmailVerified) {
+      if (!user.EmailVerified || user.GoogleSub !== googleSub || user.AccountStatus !== "ACTIVE") {
         await tx.users.update({
           where: { UserID: user.UserID },
           data: {
+            GoogleSub: googleSub,
+            AccountStatus: "ACTIVE",
             EmailVerified: true,
             EmailVerifyToken: null,
             EmailVerifyExpiry: null,

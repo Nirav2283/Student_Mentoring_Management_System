@@ -4,10 +4,10 @@ import { redirect } from "next/navigation";
 import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/components/ui/card";
 import { Badge } from "@/app/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
-import { Separator } from "@/app/components/ui/separator";
-import { GraduationCap, Users, MessageSquare, UserX } from "lucide-react";
+import { GraduationCap, Users, MessageSquare } from "lucide-react";
 import SendRemindersCard from "@/app/components/SendRemindersCard";
+import WeeklyMentoringChart, { type WeeklyDayPoint } from "@/app/components/WeeklyMentoringChart";
+import CurrentMentorStatusCard from "@/app/components/CurrentMentorStatusCard";
 
 const StatCard = ({ icon: Icon, label, value, trend, subtext }: any) => (
   <Card className="hover:shadow-md transition-all">
@@ -80,6 +80,7 @@ export default async function DashboardPage() {
         DateOfMentoring: true,
         studentmentor: {
           select: {
+            StudentID: true,
             MentorID: true,
             mentor: {
               select: { department: { select: { DepartmentName: true } } },
@@ -136,13 +137,53 @@ export default async function DashboardPage() {
 
   const deptCounts: Record<string, number> = {};
   const sessionsThisMonthByMentor: Record<number, number> = {};
+  const dailyStudentSets: Record<string, Set<number>> = {};
+  const dailySessionCounts: Record<string, number> = {};
+
   sessionsByDeptRaw.forEach((s) => {
     const dept = s.studentmentor.mentor?.department?.DepartmentName || "General";
     deptCounts[dept] = (deptCounts[dept] || 0) + 1;
-    if (s.DateOfMentoring && s.DateOfMentoring >= monthStart) {
-      const mId = s.studentmentor.MentorID;
-      sessionsThisMonthByMentor[mId] = (sessionsThisMonthByMentor[mId] || 0) + 1;
+    if (s.DateOfMentoring) {
+      const dateKey = s.DateOfMentoring.toISOString().slice(0, 10);
+      if (!dailyStudentSets[dateKey]) dailyStudentSets[dateKey] = new Set();
+      dailyStudentSets[dateKey].add(s.studentmentor.StudentID);
+      dailySessionCounts[dateKey] = (dailySessionCounts[dateKey] || 0) + 1;
+
+      if (s.DateOfMentoring >= monthStart) {
+        const mId = s.studentmentor.MentorID;
+        sessionsThisMonthByMentor[mId] = (sessionsThisMonthByMentor[mId] || 0) + 1;
+      }
     }
+  });
+
+  // Build Monday-Sunday buckets for the current week
+  const dayOfWeek = now.getDay();
+  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
+  const pad2 = (n: number) => String(n).padStart(2, "0");
+  const formatLocalKey = (d: Date) =>
+    `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  const todayKey = formatLocalKey(now);
+
+  const weeklyData: WeeklyDayPoint[] = Array.from({ length: 7 }, (_, i) => {
+    const dayDate = new Date(
+      weekStart.getFullYear(),
+      weekStart.getMonth(),
+      weekStart.getDate() + i
+    );
+    const key = formatLocalKey(dayDate);
+    const studentSet = dailyStudentSets[key];
+    return {
+      dayShort: dayDate.toLocaleDateString("en-US", { weekday: "short" }),
+      dayFull: dayDate.toLocaleDateString("en-US", { weekday: "long" }),
+      dateLabel: dayDate.toLocaleDateString("en-US", {
+        day: "numeric",
+        month: "short",
+      }),
+      studentsMentored: studentSet ? studentSet.size : 0,
+      sessionsCount: dailySessionCounts[key] || 0,
+      isToday: key === todayKey,
+    };
   });
 
   const mentorsWithWorkload = [...mentors]
@@ -172,6 +213,9 @@ export default async function DashboardPage() {
         upcomingCountTwoDays={upcomingCountTwoDays}
         upcomingCountSevenDays={upcomingCountSevenDays}
       />
+
+      {/* Weekly Mentoring Graph */}
+      <WeeklyMentoringChart data={weeklyData} />
 
       {/* Analytics Visualization Section */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -243,54 +287,15 @@ export default async function DashboardPage() {
       </div>
 
       {/* Recent Activity / Status */}
-      {mentors.length !== 0 ? (
-        <Card>
-          <CardHeader className="border-b border-border">
-            <CardTitle>Current Mentor Status</CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            <div className="divide-y divide-border">
-              {mentorsWithWorkload.map((mentor) => (
-                <div key={mentor.MentorID} className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-muted/50 transition-colors">
-                  <div className="flex items-center gap-3">
-                    <Avatar>
-                      <AvatarFallback>{mentor.MentorName?.[0]}</AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <p className="text-sm font-bold">{mentor.MentorName}</p>
-                      <p className="text-xs text-muted-foreground">{mentor.department?.DepartmentName?.toUpperCase() || "GENERAL"}</p>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {mentor.activeMentees === 0 ? (
-                      <Badge variant="outline">Unassigned</Badge>
-                    ) : (
-                      <Badge variant="secondary">
-                        {mentor.activeMentees} {mentor.activeMentees === 1 ? "mentee" : "mentees"}
-                      </Badge>
-                    )}
-                    <Badge variant={mentor.sessionsThisMonth > 0 ? "success" : "outline"}>
-                      {mentor.sessionsThisMonth} {mentor.sessionsThisMonth === 1 ? "session" : "sessions"} this month
-                    </Badge>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      ) : (
-        <Card>
-          <CardHeader className="border-b border-border">
-            <CardTitle>Current Mentor Status</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col items-center justify-center gap-2 py-10 text-center">
-            <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center text-muted-foreground">
-              <UserX className="size-5" />
-            </div>
-            <p className="text-sm font-semibold text-muted-foreground">No mentor Found</p>
-          </CardContent>
-        </Card>
-      )}
+      <CurrentMentorStatusCard
+        mentors={mentorsWithWorkload.map((m) => ({
+          MentorID: m.MentorID,
+          MentorName: m.MentorName,
+          departmentName: m.department?.DepartmentName ?? null,
+          activeMentees: m.activeMentees,
+          sessionsThisMonth: m.sessionsThisMonth,
+        }))}
+      />
     </div>
   );
 }

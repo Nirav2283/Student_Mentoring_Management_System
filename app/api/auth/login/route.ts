@@ -42,22 +42,32 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid login" }, { status: 401 });
     }
 
+    const isInactiveStudent =
+      user.Role === "STUDENT" && user.student.some((s) => s.Status === false);
+
+    if (user.IsActive === false || user.AccountStatus === "SUSPENDED" || isInactiveStudent) {
+      return NextResponse.json(
+        { error: "Your account is inactive or suspended. Please contact your administrator." },
+        { status: 403 },
+      );
+    }
+
+    if (user.AccountStatus === "INVITED") {
+      return NextResponse.json(
+        {
+          error:
+            "Your account is not activated yet. Please sign in with Google or Email OTP to activate your account.",
+        },
+        { status: 403 },
+      );
+    }
+
     const isMatch = await bcrypt.compare(Password, user.PasswordHash);
 
     if (!isMatch) {
       return NextResponse.json(
         { error: "Username or Password is incorrect" },
         { status: 401 },
-      );
-    }
-
-    const isInactiveStudent =
-      user.Role === "STUDENT" && user.student.some((s) => s.Status === false);
-
-    if (user.IsActive === false || isInactiveStudent) {
-      return NextResponse.json(
-        { error: "Your account is inactive. Please contact your administrator." },
-        { status: 403 },
       );
     }
 

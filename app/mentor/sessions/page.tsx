@@ -356,40 +356,6 @@ const SessionRecordForm = () => {
           <p className="text-muted-foreground text-sm font-medium">Capture session outcomes and detailed mentor evaluation of student progress.</p>
         </div>
 
-        {message && (
-          <div className={`p-4 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${message.type === 'success' ? 'bg-green-50 text-green-700 border border-green-100' : 'bg-red-50 text-red-700 border border-red-100'}`}>
-            <div className="flex items-center gap-3">
-              {message.type === 'success' ? <CheckCircle2 className="w-5 h-5 shrink-0" /> : <AlertCircle className="w-5 h-5 shrink-0" />}
-              <p className="text-sm font-bold">{message.text}</p>
-            </div>
-            {savedSummary && message.type === 'success' && (
-              <div className="flex flex-wrap items-center gap-2">
-                <NotifyParentWhatsAppButton
-                  parentMobileNo={savedSummary.parentMobileNo}
-                  studentName={savedSummary.studentName}
-                  attendanceStatus={savedSummary.attendanceStatus}
-                  stressLevel={savedSummary.stressLevel}
-                  dateOfMentoring={savedSummary.dateOfMentoring}
-                  nextMentoringDate={savedSummary.nextMentoringDate}
-                  agenda={savedSummary.agenda}
-                  issuesDiscussed={savedSummary.issuesDiscussed}
-                  description={savedSummary.description}
-                  absentRemarks={savedSummary.absentRemarks}
-                />
-                {savedSummary.studentId && (
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/mentor/students/${savedSummary.studentId}`)}
-                    className="px-3 py-1.5 rounded-md border border-green-300 bg-white text-xs font-bold text-green-800 hover:bg-green-100 transition-colors"
-                  >
-                    View Student Profile
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-
         <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-8 pb-12">
 
           {/* 1. Student Identification */}
@@ -566,7 +532,9 @@ const SessionRecordForm = () => {
             <div className="p-6 flex flex-col gap-6">
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-sm font-bold">Session Agenda</label>
+                  <label className="text-sm font-bold">
+                    Session Agenda<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                  </label>
                   <span className="text-[11px] text-muted-foreground">{formData.MentoringMeetingAgenda.length} / 500</span>
                 </div>
                 <input
@@ -574,6 +542,7 @@ const SessionRecordForm = () => {
                   value={formData.MentoringMeetingAgenda}
                   onChange={handleChange}
                   maxLength={500}
+                  required
                   className={`w-full bg-muted rounded-lg py-3 px-4 focus:ring-2 focus:ring-primary/20 text-sm font-medium ${fieldErrors.MentoringMeetingAgenda ? 'border border-red-500' : 'border-none'}`}
                   placeholder="E.g., Academic progress review and internship planning"
                   type="text"
@@ -760,7 +729,9 @@ const SessionRecordForm = () => {
             <div className="p-6 flex flex-col gap-6">
               <div className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <label className="text-sm font-bold">Mentor Feedback on Progress (Description)</label>
+                  <label className="text-sm font-bold">
+                    Mentor Feedback on Progress (Description)<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                  </label>
                   <div className="flex items-center gap-2">
                     {undoDrafts.Description !== undefined && (
                       <button
@@ -794,6 +765,7 @@ const SessionRecordForm = () => {
                   value={formData.Description}
                   onChange={handleChange}
                   maxLength={DESCRIPTION_MAX_LENGTH}
+                  required
                   className={`w-full bg-muted rounded-lg py-3 px-4 focus:ring-2 focus:ring-primary/20 resize-none text-sm font-medium ${fieldErrors.Description ? 'border border-red-500' : 'border-none'}`}
                   placeholder="Assess achievements since last session..."
                   rows={3}
@@ -898,8 +870,42 @@ const SessionRecordForm = () => {
             </div> */}
           </div>
 
+          {message && (
+            <div className={`p-4 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${message.type === 'success' ? 'bg-green-50 text-green-700 border border-green-100' : 'bg-red-50 text-red-700 border border-red-100'}`}>
+              <div className="flex items-center gap-3">
+                {message.type === 'success' ? <CheckCircle2 className="w-5 h-5 shrink-0" /> : <AlertCircle className="w-5 h-5 shrink-0" />}
+                <p className="text-sm font-bold">{message.text}</p>
+              </div>
+              {savedSummary && message.type === 'success' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <NotifyParentWhatsAppButton
+                    parentMobileNo={savedSummary.parentMobileNo}
+                    studentName={savedSummary.studentName}
+                    attendanceStatus={savedSummary.attendanceStatus}
+                    stressLevel={savedSummary.stressLevel}
+                    dateOfMentoring={savedSummary.dateOfMentoring}
+                    nextMentoringDate={savedSummary.nextMentoringDate}
+                    agenda={savedSummary.agenda}
+                    issuesDiscussed={savedSummary.issuesDiscussed}
+                    description={savedSummary.description}
+                    absentRemarks={savedSummary.absentRemarks}
+                  />
+                  {savedSummary.studentId && (
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/mentor/students/${savedSummary.studentId}`)}
+                      className="px-3 py-1.5 rounded-md border border-green-300 bg-white text-xs font-bold text-green-800 hover:bg-green-100 transition-colors"
+                    >
+                      View Student Profile
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Submit Actions */}
-          <div className="flex items-center justify-end gap-4 mt-6">
+          <div className="flex items-center justify-end gap-4 mt-2">
             <button
               className="px-6 py-3 rounded-lg text-sm font-bold text-muted-foreground hover:bg-card transition-colors"
               type="button"
