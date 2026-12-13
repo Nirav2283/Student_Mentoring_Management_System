@@ -5,6 +5,7 @@ import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
 import { useNavProgress } from "@/app/components/NavigationProgress";
+import { ProfilePhotoUploader } from "@/app/components/ProfilePhotoUploader";
 import {
   DESCRIPTION_MAX_LENGTH,
   StudentFormSchema,
@@ -28,6 +29,7 @@ export default function AddStudentPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [sendInviteEmail, setSendInviteEmail] = useState(false);
+  const [pendingPhoto, setPendingPhoto] = useState<File | null>(null);
   const [departmentOptions, setDepartmentOptions] = useState<
     Array<{ label: string; value: string }>
   >([]);
@@ -125,6 +127,18 @@ export default function AddStudentPage() {
       const data = await res.json();
 
       if (data.success) {
+        const createdUserId = data.student?.UserID;
+        if (pendingPhoto && createdUserId) {
+          const photoData = new FormData();
+          photoData.append("file", pendingPhoto);
+          const photoRes = await fetch(`/api/users/${createdUserId}/profile-image`, {
+            method: "POST",
+            body: photoData,
+          });
+          if (!photoRes.ok) {
+            toast.warning("Student created, but profile photo upload failed.");
+          }
+        }
         toast.success("Student added successfully!");
         router.refresh();
         navigate("/admin/students");
@@ -157,6 +171,12 @@ export default function AddStudentPage() {
       onSubmit={handleSubmit}
       fieldErrors={fieldErrors}
       isLoading={loading}
+      photoSlot={
+        <ProfilePhotoUploader
+          name="New Student"
+          onPendingFileChange={setPendingPhoto}
+        />
+      }
       footerSlot={
         <label className="flex items-start gap-2.5 rounded-lg border border-border bg-muted/40 p-3 text-sm cursor-pointer">
           <input

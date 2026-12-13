@@ -8,6 +8,7 @@ import { GraduationCap, Users, MessageSquare } from "lucide-react";
 import SendRemindersCard from "@/app/components/SendRemindersCard";
 import WeeklyMentoringChart, { type WeeklyDayPoint } from "@/app/components/WeeklyMentoringChart";
 import CurrentMentorStatusCard from "@/app/components/CurrentMentorStatusCard";
+import { createSignedProfileImageUrls } from "@/app/lib/supabaseStorage";
 
 const StatCard = ({ icon: Icon, label, value, trend, subtext }: any) => (
   <Card className="hover:shadow-md transition-all">
@@ -63,6 +64,7 @@ export default async function DashboardPage() {
       select: {
         MentorID: true,
         MentorName: true,
+        users: { select: { ProfileImagePath: true } },
         department: { select: { DepartmentName: true } },
         studentmentor: {
           where: {
@@ -186,11 +188,18 @@ export default async function DashboardPage() {
     };
   });
 
+  const mentorSignedUrlMap = await createSignedProfileImageUrls(
+    mentors.map((m) => m.users?.ProfileImagePath)
+  );
+
   const mentorsWithWorkload = [...mentors]
     .map((m) => ({
       ...m,
       activeMentees: m.studentmentor.length,
       sessionsThisMonth: sessionsThisMonthByMentor[m.MentorID] || 0,
+      profileImageUrl: m.users?.ProfileImagePath
+        ? mentorSignedUrlMap[m.users.ProfileImagePath] ?? null
+        : null,
     }))
     .sort((a, b) => b.activeMentees - a.activeMentees);
 
@@ -294,6 +303,7 @@ export default async function DashboardPage() {
           departmentName: m.department?.DepartmentName ?? null,
           activeMentees: m.activeMentees,
           sessionsThisMonth: m.sessionsThisMonth,
+          profileImageUrl: m.profileImageUrl,
         }))}
       />
     </div>

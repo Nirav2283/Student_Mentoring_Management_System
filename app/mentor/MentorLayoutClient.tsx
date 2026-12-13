@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useNavProgress } from "@/app/components/NavigationProgress";
 import { Logout } from "../actions/logout";
 import { Button } from "@/app/components/ui/button";
-import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
+import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 import {
   LayoutDashboard, Users, CalendarDays, User, LogOut, Menu, X,
 } from "lucide-react";
@@ -109,11 +109,11 @@ function MentorLayoutContent({ children, user }: { children: React.ReactNode; us
                   <p className="text-xs text-muted-foreground">{user.email}</p>
                   <p className="text-[11px] text-muted-foreground font-semibold">{user.collegeName}</p>
                 </div>
-                <Avatar className="size-9">
-                  <AvatarFallback className="bg-primary text-primary-foreground text-sm font-bold">
-                    {user.name?.charAt(0)}
-                  </AvatarFallback>
-                </Avatar>
+                <ProfileAvatar
+                  name={user.name}
+                  src={user.profileImageUrl}
+                  className="size-9 bg-primary text-primary-foreground"
+                />
               </div>
             )}
           </div>

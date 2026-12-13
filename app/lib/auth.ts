@@ -22,6 +22,7 @@ export const getSessionUser = cache(async () => {
           Role: true,
           AccountStatus: true,
           IsActive: true,
+          ProfileImagePath: true,
           student: {
             select: {
               Status: true,

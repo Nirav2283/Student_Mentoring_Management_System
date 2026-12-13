@@ -1,4 +1,5 @@
 import { getSessionUser } from "@/app/lib/auth";
+import { createSignedProfileImageUrl } from "@/app/lib/supabaseStorage";
 import { redirect } from "next/navigation";
 import MentorLayoutClient from "./MentorLayoutClient";
 
@@ -23,11 +24,16 @@ export default async function DashboardLayout({
     }
   }
 
+  const profileImageUrl = await createSignedProfileImageUrl(
+    sessionUser.ProfileImagePath
+  );
+
   const user = {
     name: sessionUser.Name,
     email: sessionUser.Email,
     role: sessionUser.Role,
     collegeName: sessionUser.college?.CollegeName || "Unknown College",
+    profileImageUrl,
   };
 
   return <MentorLayoutClient user={user}>{children}</MentorLayoutClient>;

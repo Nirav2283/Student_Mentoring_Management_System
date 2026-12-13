@@ -1,12 +1,13 @@
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { createSignedProfileImageUrls } from "@/app/lib/supabaseStorage";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import React from "react";
 import { Users, Clock, Phone, Mail, Edit, GraduationCap } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/components/ui/card";
 import { Badge } from "@/app/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
+import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 import { Button } from "@/app/components/ui/button";
 
 export default async function MentorProfileView({
@@ -23,7 +24,10 @@ export default async function MentorProfileView({
 
   const mentor = await prisma.mentor.findFirst({
     where: { MentorID, CollegeID: user.CollegeID },
-    include: { department: { select: { DepartmentName: true } } },
+    include: {
+      department: { select: { DepartmentName: true } },
+      users: { select: { ProfileImagePath: true } },
+    },
   });
   if (!mentor) notFound();
 
@@ -41,11 +45,23 @@ export default async function MentorProfileView({
     ? await prisma.studentmentor.findMany({
         where: { MentorID, CollegeID: user.CollegeID },
         include: {
-          student: true,
+          student: {
+            include: {
+              users: { select: { ProfileImagePath: true } },
+            },
+          },
           studentmentoring: { orderBy: { DateOfMentoring: "desc" } },
         },
       })
     : [];
+
+  const signedUrlMap = await createSignedProfileImageUrls([
+    mentor.users?.ProfileImagePath,
+    ...studentslist.map((row) => row.student.users?.ProfileImagePath),
+  ]);
+  const mentorPhotoUrl = mentor.users?.ProfileImagePath
+    ? signedUrlMap[mentor.users.ProfileImagePath] ?? null
+    : null;
 
   const getInitials = (name: string) =>
     name?.split(" ").map((n) => n[0]).join("").toUpperCase() || "M";
@@ -56,11 +72,12 @@ export default async function MentorProfileView({
       <Card>
         <CardContent className="p-8">
           <div className="flex flex-col md:flex-row gap-6 items-center md:items-start">
-            <Avatar className="size-24 rounded-2xl text-3xl">
-              <AvatarFallback className="rounded-2xl text-3xl font-bold bg-primary text-primary-foreground">
-                {getInitials(mentor?.MentorName ?? "")}
-              </AvatarFallback>
-            </Avatar>
+            <ProfileAvatar
+              name={mentor?.MentorName ?? ""}
+              src={mentorPhotoUrl}
+              size="xl"
+              className="size-24 rounded-2xl bg-primary text-primary-foreground text-3xl"
+            />
 
             <div className="flex-1 text-center md:text-left">
               <div className="flex flex-wrap items-center gap-3 mb-1 justify-center md:justify-start">
@@ -154,11 +171,14 @@ export default async function MentorProfileView({
                   className="p-4 hover:bg-muted/50 transition-colors flex items-center justify-between"
                 >
                   <div className="flex items-center gap-4">
-                    <Avatar className="size-10">
-                      <AvatarFallback className="text-xs font-bold">
-                        {initials}
-                      </AvatarFallback>
-                    </Avatar>
+                    <ProfileAvatar
+                      name={student.StudentName}
+                      src={
+                        student.users?.ProfileImagePath
+                          ? signedUrlMap[student.users.ProfileImagePath]
+                          : null
+                      }
+                    />
                     <div>
                       <p className="text-sm font-bold text-foreground">{student.StudentName}</p>
                       <p className="text-xs text-muted-foreground">

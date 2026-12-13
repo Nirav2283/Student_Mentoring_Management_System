@@ -3,9 +3,10 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/app/lib/prisma';
 import { getSessionUser } from '@/app/lib/auth';
+import { createSignedProfileImageUrl } from '@/app/lib/supabaseStorage';
 import { ChevronRight, Calendar, MessageSquare } from 'lucide-react';
 import { Card, CardContent } from '@/app/components/ui/card';
-import { Avatar, AvatarFallback } from '@/app/components/ui/avatar';
+import { ProfileAvatar } from '@/app/components/ProfileAvatar';
 import { Button } from '@/app/components/ui/button';
 import FeedbackFormClient from './FeedbackFormClient';
 
@@ -32,7 +33,17 @@ export default async function SessionFeedbackPage({
         student: { UserID: user.UserID, CollegeID: user.CollegeID },
       },
     },
-    include: { studentmentor: { include: { mentor: true } } },
+    include: {
+      studentmentor: {
+        include: {
+          mentor: {
+            include: {
+              users: { select: { ProfileImagePath: true } },
+            },
+          },
+        },
+      },
+    },
   });
 
   if (!session) {
@@ -49,6 +60,9 @@ export default async function SessionFeedbackPage({
   }
 
   const mentorName = session.studentmentor.mentor.MentorName;
+  const mentorPhotoUrl = await createSignedProfileImageUrl(
+    session.studentmentor.mentor.users?.ProfileImagePath
+  );
   const dateStr = session.DateOfMentoring
     ? new Date(session.DateOfMentoring).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
     : "TBA";
@@ -85,11 +99,12 @@ export default async function SessionFeedbackPage({
                 <h3 className="text-[11px] font-black uppercase tracking-widest text-muted-foreground mb-6">Session Summary</h3>
 
                 <div className="flex items-center gap-4 mb-8">
-                  <Avatar className="size-14">
-                    <AvatarFallback className="text-xl font-bold bg-primary text-primary-foreground">
-                      {getInitials(mentorName)}
-                    </AvatarFallback>
-                  </Avatar>
+                  <ProfileAvatar
+                    name={mentorName}
+                    src={mentorPhotoUrl}
+                    size="lg"
+                    className="size-14 bg-primary text-primary-foreground text-xl font-bold"
+                  />
                   <div>
                     <p className="text-foreground font-bold text-lg leading-tight">{mentorName}</p>
                   </div>

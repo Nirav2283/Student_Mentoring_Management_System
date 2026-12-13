@@ -9,7 +9,8 @@ import Search from "@/app/ui/Search";
 import { Card, CardContent } from "@/app/components/ui/card";
 import { Button } from "@/app/components/ui/button";
 import { Badge } from "@/app/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
+import { ProfileAvatar } from "@/app/components/ProfileAvatar";
+import { createSignedProfileImageUrls } from "@/app/lib/supabaseStorage";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/app/components/ui/table";
 import { UserPlus, Eye, Pencil, User, GraduationCap, Users, Upload } from "lucide-react";
 import { EmptyState } from "@/app/components/EmptyState";
@@ -82,7 +83,7 @@ export default async function StudentListPage(props: {
     select: {
       StudentID: true, EmailAddress: true, StudentName: true,
       Status: true, CurrentSem: true,
-      users: { select: { AccountStatus: true } },
+      users: { select: { AccountStatus: true, ProfileImagePath: true } },
       department: { select: { DepartmentName: true } },
       studentmentor: {
         where: { OR: [{ ToDate: null }, { ToDate: { gt: new Date() } }] },
@@ -92,6 +93,10 @@ export default async function StudentListPage(props: {
       },
     },
   });
+
+  const signedUrlMap = await createSignedProfileImageUrls(
+    students.map((s) => s.users.ProfileImagePath)
+  );
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -163,9 +168,14 @@ export default async function StudentListPage(props: {
                 <TableRow key={student.StudentID} className="group">
                   <TableCell>
                     <div className="flex items-center gap-4">
-                      <Avatar>
-                        <AvatarFallback>{student.StudentName[0]}</AvatarFallback>
-                      </Avatar>
+                      <ProfileAvatar
+                        name={student.StudentName}
+                        src={
+                          student.users.ProfileImagePath
+                            ? signedUrlMap[student.users.ProfileImagePath]
+                            : null
+                        }
+                      />
                       <div>
                         <div className="text-sm font-bold text-foreground">{student.StudentName}</div>
                         <div className="text-xs text-muted-foreground">{student.EmailAddress}</div>

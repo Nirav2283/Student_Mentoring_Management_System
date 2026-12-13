@@ -1,0 +1,262 @@
+import { NextResponse } from "next/server";
+import sharp from "sharp";
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/app/lib/prisma";
+import { getSessionUser } from "@/app/lib/auth";
+import {
+  PROFILE_IMAGES_BUCKET,
+  buildProfileImagePath,
+  createSignedProfileImageUrl,
+  getSupabaseAdminClient,
+  isSupabaseStorageConfigured,
+} from "@/app/lib/supabaseStorage";
+
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
+const ALLOWED_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+]);
+
+function revalidateProfilePaths() {
+  revalidatePath("/admin/students");
+  revalidatePath("/admin/mentors");
+  revalidatePath("/admin/mentors/assignmentor");
+  revalidatePath("/admin/dashboard");
+  revalidatePath("/mentor/students");
+  revalidatePath("/mentor/dashboard");
+  revalidatePath("/student/dashboard");
+  revalidatePath("/student/profile");
+}
+
+export async function POST(
+  req: Request,
+  context: { params: Promise<{ userId: string }> }
+) {
+  try {
+    const sessionUser = await getSessionUser();
+    if (!sessionUser) {
+      return NextResponse.json(
+        { success: false, message: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+    if (sessionUser.Role !== "ADMIN") {
+      return NextResponse.json(
+        { success: false, message: "Only administrators can manage profile photos." },
+        { status: 403 }
+      );
+    }
+
+    if (!isSupabaseStorageConfigured()) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            "Supabase Storage is not configured. Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env.",
+        },
+        { status: 500 }
+      );
+    }
+
+    const { userId: rawUserId } = await context.params;
+    const targetUserId = Number(rawUserId);
+    if (!Number.isInteger(targetUserId) || targetUserId <= 0) {
+      return NextResponse.json(
+        { success: false, message: "Invalid user ID." },
+        { status: 400 }
+      );
+    }
+
+    const targetUser = await prisma.users.findFirst({
+      where: {
+        UserID: targetUserId,
+        CollegeID: sessionUser.CollegeID,
+      },
+      select: {
+        UserID: true,
+        CollegeID: true,
+        ProfileImagePath: true,
+      },
+    });
+
+    if (!targetUser) {
+      return NextResponse.json(
+        { success: false, message: "User not found in your college." },
+        { status: 404 }
+      );
+    }
+
+    const formData = await req.formData().catch(() => null);
+    const file = formData?.get("file");
+    if (!(file instanceof File)) {
+      return NextResponse.json(
+        { success: false, message: "Please select an image file to upload." },
+        { status: 400 }
+      );
+    }
+
+    if (!ALLOWED_MIME_TYPES.has(file.type.toLowerCase())) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Invalid file type. Only JPEG, PNG, and WebP images are allowed.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Image must be smaller than 5 MB.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const inputBuffer = Buffer.from(await file.arrayBuffer());
+    const webpBuffer = await sharp(inputBuffer)
+      .rotate()
+      .resize(512, 512, { fit: "cover" })
+      .webp({ quality: 82 })
+      .toBuffer();
+
+    const newPath = buildProfileImagePath(targetUser.CollegeID, targetUser.UserID);
+    const supabase = getSupabaseAdminClient();
+
+    // Always upload the new image before deleting the previous one
+    const { error: uploadError } = await supabase.storage
+      .from(PROFILE_IMAGES_BUCKET)
+      .upload(newPath, webpBuffer, {
+        contentType: "image/webp",
+        cacheControl: "3600",
+        upsert: false,
+      });
+
+    if (uploadError) {
+      console.error("Supabase storage upload error:", uploadError);
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Failed to upload image to storage: ${uploadError.message}`,
+        },
+        { status: 500 }
+      );
+    }
+
+    const previousPath = targetUser.ProfileImagePath;
+    try {
+      await prisma.users.update({
+        where: { UserID: targetUser.UserID },
+        data: {
+          ProfileImagePath: newPath,
+          ProfileImageUpdatedAt: new Date(),
+        },
+      });
+    } catch (dbErr) {
+      // Roll back newly uploaded object if DB update fails
+      await supabase.storage.from(PROFILE_IMAGES_BUCKET).remove([newPath]);
+      throw dbErr;
+    }
+
+    if (previousPath && previousPath !== newPath) {
+      await supabase.storage
+        .from(PROFILE_IMAGES_BUCKET)
+        .remove([previousPath])
+        .catch(() => null);
+    }
+
+    const signedUrl = await createSignedProfileImageUrl(newPath);
+    revalidateProfilePaths();
+
+    return NextResponse.json({
+      success: true,
+      profileImagePath: newPath,
+      signedUrl,
+    });
+  } catch (err) {
+    console.error("Profile image upload error:", err);
+    return NextResponse.json(
+      { success: false, message: "Unable to process profile image." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(
+  _req: Request,
+  context: { params: Promise<{ userId: string }> }
+) {
+  try {
+    const sessionUser = await getSessionUser();
+    if (!sessionUser) {
+      return NextResponse.json(
+        { success: false, message: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+    if (sessionUser.Role !== "ADMIN") {
+      return NextResponse.json(
+        { success: false, message: "Only administrators can remove profile photos." },
+        { status: 403 }
+      );
+    }
+
+    const { userId: rawUserId } = await context.params;
+    const targetUserId = Number(rawUserId);
+    if (!Number.isInteger(targetUserId) || targetUserId <= 0) {
+      return NextResponse.json(
+        { success: false, message: "Invalid user ID." },
+        { status: 400 }
+      );
+    }
+
+    const targetUser = await prisma.users.findFirst({
+      where: {
+        UserID: targetUserId,
+        CollegeID: sessionUser.CollegeID,
+      },
+      select: {
+        UserID: true,
+        ProfileImagePath: true,
+      },
+    });
+
+    if (!targetUser) {
+      return NextResponse.json(
+        { success: false, message: "User not found in your college." },
+        { status: 404 }
+      );
+    }
+
+    const previousPath = targetUser.ProfileImagePath;
+    await prisma.users.update({
+      where: { UserID: targetUser.UserID },
+      data: {
+        ProfileImagePath: null,
+        ProfileImageUpdatedAt: new Date(),
+      },
+    });
+
+    if (previousPath && isSupabaseStorageConfigured()) {
+      const supabase = getSupabaseAdminClient();
+      await supabase.storage
+        .from(PROFILE_IMAGES_BUCKET)
+        .remove([previousPath])
+        .catch(() => null);
+    }
+
+    revalidateProfilePaths();
+
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.error("Profile image delete error:", err);
+    return NextResponse.json(
+      { success: false, message: "Unable to remove profile image." },
+      { status: 500 }
+    );
+  }
+}

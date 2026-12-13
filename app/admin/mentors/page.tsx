@@ -8,7 +8,8 @@ import DeleteMentorButton from "./DeleteMentorButton";
 import { Card, CardContent } from "@/app/components/ui/card";
 import { Button } from "@/app/components/ui/button";
 import { Badge } from "@/app/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
+import { ProfileAvatar } from "@/app/components/ProfileAvatar";
+import { createSignedProfileImageUrls } from "@/app/lib/supabaseStorage";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/app/components/ui/table";
 import { UserPlus, Eye, Pencil, Mail, Phone, Users, Upload } from "lucide-react";
 import { EmptyState } from "@/app/components/EmptyState";
@@ -54,11 +55,15 @@ export default async function MentorListPage(props: {
     take: pageSize,
     select: {
       MentorID: true, MentorName: true,
-      users: { select: { AccountStatus: true } },
+      users: { select: { AccountStatus: true, ProfileImagePath: true } },
       department: { select: { DepartmentName: true } },
       Education: true, EmailAddress: true, MobileNo: true, CreatedAt: true,
     },
   });
+
+  const signedUrlMap = await createSignedProfileImageUrls(
+    mentors.map((m) => m.users.ProfileImagePath)
+  );
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -124,9 +129,14 @@ export default async function MentorListPage(props: {
                 <TableRow key={mentor.MentorID} className="group">
                   <TableCell>
                     <div className="flex items-center gap-4">
-                      <Avatar>
-                        <AvatarFallback>{mentor.MentorName[0]}</AvatarFallback>
-                      </Avatar>
+                      <ProfileAvatar
+                        name={mentor.MentorName}
+                        src={
+                          mentor.users.ProfileImagePath
+                            ? signedUrlMap[mentor.users.ProfileImagePath]
+                            : null
+                        }
+                      />
                       <div>
                         <div className="text-sm font-bold text-foreground">{mentor.MentorName}</div>
                         <div className="text-xs text-muted-foreground">ID: {mentor.MentorID}</div>

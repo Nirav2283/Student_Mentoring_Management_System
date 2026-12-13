@@ -1,4 +1,5 @@
 import { getSessionUser } from "@/app/lib/auth";
+import { createSignedProfileImageUrl } from "@/app/lib/supabaseStorage";
 import { redirect } from "next/navigation";
 import AdminLayoutClient from "./AdminLayoutClient";
 
@@ -23,10 +24,15 @@ export default async function DashboardLayout({
     }
   }
 
+  const profileImageUrl = await createSignedProfileImageUrl(
+    sessionUser.ProfileImagePath
+  );
+
   const user = {
     name: sessionUser.Name,
     email: sessionUser.Email,
     collegeName: sessionUser.college?.CollegeName || "Unknown College", // Handle optional college
+    profileImageUrl,
   };
 
   return <AdminLayoutClient user={user}>{children}</AdminLayoutClient>;

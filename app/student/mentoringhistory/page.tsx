@@ -3,12 +3,13 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getSessionUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
+import { createSignedProfileImageUrls } from "@/app/lib/supabaseStorage";
 import { Calendar, CheckCircle2, TrendingUp, Eye, MessageSquare } from 'lucide-react';
 import { EmptyState } from '@/app/components/EmptyState';
 import { PaginationBar } from '@/app/components/PaginationBar';
 import { Card, CardContent } from '@/app/components/ui/card';
 import { Badge } from '@/app/components/ui/badge';
-import { Avatar, AvatarFallback } from '@/app/components/ui/avatar';
+import { ProfileAvatar } from '@/app/components/ProfileAvatar';
 import { Button } from '@/app/components/ui/button';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/app/components/ui/table';
 
@@ -34,17 +35,26 @@ export default async function MentoringHistoryPage(props: {
       student: { UserID: sessionUser.UserID, CollegeID: sessionUser.CollegeID },
     },
     include: {
-      mentor: true,
+      mentor: {
+        include: {
+          users: { select: { ProfileImagePath: true } },
+        },
+      },
       studentmentoring: { orderBy: { DateOfMentoring: 'desc' } },
     },
   });
+
+  const mentorSignedUrlMap = await createSignedProfileImageUrls(
+    mentoringData.map((md) => md.mentor.users?.ProfileImagePath)
+  );
 
   const sessions = mentoringData.flatMap(md =>
     md.studentmentoring.map(s => ({
       ...s,
       mentorName: md.mentor.MentorName,
-      mentorInitials: md.mentor.MentorName
-        .trim().split(" ").map((n) => n[0]).filter(Boolean).join("").toUpperCase().substring(0, 2),
+      mentorPhotoUrl: md.mentor.users?.ProfileImagePath
+        ? mentorSignedUrlMap[md.mentor.users.ProfileImagePath] ?? null
+        : null,
     }))
   ).sort((a, b) => {
     const dateA = a.DateOfMentoring ? new Date(a.DateOfMentoring).getTime() : 0;
@@ -146,9 +156,11 @@ export default async function MentoringHistoryPage(props: {
                     <TableCell className="font-bold text-foreground">{formatDate(session.DateOfMentoring)}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        <Avatar className="size-8">
-                          <AvatarFallback className="text-[11px] font-bold">{session.mentorInitials}</AvatarFallback>
-                        </Avatar>
+                        <ProfileAvatar
+                          name={session.mentorName}
+                          src={session.mentorPhotoUrl}
+                          size="sm"
+                        />
                         <span className="text-sm font-medium text-foreground">{session.mentorName}</span>
                       </div>
                     </TableCell>

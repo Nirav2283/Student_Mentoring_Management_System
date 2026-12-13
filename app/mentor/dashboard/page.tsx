@@ -4,10 +4,11 @@ import { redirect } from "next/navigation";
 import { Users, Calendar, TrendingUp, MessageCircle } from "lucide-react";
 import { getSessionUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
+import { createSignedProfileImageUrls } from "@/app/lib/supabaseStorage";
 import { buildStudentReminderMessage, buildWhatsAppUrl } from "@/app/lib/whatsapp";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/components/ui/card";
 import { Badge } from "@/app/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
+import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/app/components/ui/table";
 import { EmptyState } from "@/app/components/EmptyState";
 
@@ -48,7 +49,13 @@ const MentorshipDashboard = async () => {
       },
       select: {
         StudentMentorID: true,
-        student: { select: { StudentName: true, MobileNo: true } },
+        student: {
+          select: {
+            StudentName: true,
+            MobileNo: true,
+            users: { select: { ProfileImagePath: true } },
+          },
+        },
         studentmentoring: {
           orderBy: { CreatedAt: "desc" },
           take: 1,
@@ -59,6 +66,10 @@ const MentorshipDashboard = async () => {
   ]);
 
   if (!mentor) return <div>Mentor not found</div>;
+
+  const studentSignedUrlMap = await createSignedProfileImageUrls(
+    activeStudentMentors.map((sm) => sm.student.users?.ProfileImagePath)
+  );
 
   const upcomingList = activeStudentMentors.filter((sm) => {
     const lastSession = sm.studentmentoring[0];
@@ -136,11 +147,15 @@ const MentorshipDashboard = async () => {
                       <TableCell className="text-sm font-medium">{dateText}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-3">
-                          <Avatar className="size-8">
-                            <AvatarFallback className="text-xs">
-                              {sm.student.StudentName.split(" ").map((n: string) => n[0]).join("")}
-                            </AvatarFallback>
-                          </Avatar>
+                          <ProfileAvatar
+                            name={sm.student.StudentName}
+                            src={
+                              sm.student.users?.ProfileImagePath
+                                ? studentSignedUrlMap[sm.student.users.ProfileImagePath]
+                                : null
+                            }
+                            size="sm"
+                          />
                           <span className="text-sm font-medium">{sm.student.StudentName}</span>
                         </div>
                       </TableCell>
@@ -206,11 +221,15 @@ const MentorshipDashboard = async () => {
                   <TableRow key={sm.StudentMentorID}>
                     <TableCell>
                       <div className="flex items-center gap-3">
-                        <Avatar className="size-8">
-                          <AvatarFallback className="text-xs">
-                            {sm.student.StudentName.split(" ").map((n: string) => n[0]).join("")}
-                          </AvatarFallback>
-                        </Avatar>
+                        <ProfileAvatar
+                          name={sm.student.StudentName}
+                          src={
+                            sm.student.users?.ProfileImagePath
+                              ? studentSignedUrlMap[sm.student.users.ProfileImagePath]
+                              : null
+                          }
+                          size="sm"
+                        />
                         <span className="text-sm font-medium">{sm.student.StudentName}</span>
                       </div>
                     </TableCell>

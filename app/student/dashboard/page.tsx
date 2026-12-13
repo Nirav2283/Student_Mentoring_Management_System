@@ -7,9 +7,10 @@ import {
 } from "lucide-react";
 import { getSessionUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
+import { createSignedProfileImageUrl } from "@/app/lib/supabaseStorage";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/components/ui/card";
 import { Badge } from "@/app/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
+import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 import { Button } from "@/app/components/ui/button";
 
 const StudentDashboard = async () => {
@@ -27,7 +28,12 @@ const StudentDashboard = async () => {
       },
       orderBy: { CreatedAt: "desc" },
       include: {
-        mentor: { include: { department: { select: { DepartmentName: true } } } },
+        mentor: {
+          include: {
+            department: { select: { DepartmentName: true } },
+            users: { select: { ProfileImagePath: true } },
+          },
+        },
       },
     }),
     prisma.studentmentor.findMany({
@@ -44,6 +50,9 @@ const StudentDashboard = async () => {
 
   const assignmentIds = allAssignments.map((a) => a.StudentMentorID);
   const mentorData = activeAssignment?.mentor ?? null;
+  const mentorPhotoUrl = await createSignedProfileImageUrl(
+    mentorData?.users?.ProfileImagePath
+  );
 
   const [sessionCount, recentSessions, pendingIntake] = await Promise.all([
     assignmentIds.length > 0
@@ -140,11 +149,12 @@ const StudentDashboard = async () => {
                     <h3 className="text-xl font-bold text-foreground">{mentorData.MentorName}</h3>
                     <p className="text-muted-foreground text-sm font-medium">{mentorData.department?.DepartmentName || "General"}</p>
                   </div>
-                  <Avatar className="size-16">
-                    <AvatarFallback className="text-2xl font-black bg-primary text-primary-foreground">
-                      {getInitials(mentorData.MentorName)}
-                    </AvatarFallback>
-                  </Avatar>
+                  <ProfileAvatar
+                    name={mentorData.MentorName}
+                    src={mentorPhotoUrl}
+                    size="lg"
+                    className="size-16 bg-primary text-primary-foreground text-2xl font-black"
+                  />
                 </div>
                 <div className="mt-6 space-y-3">
                   <div className="flex items-center gap-3 text-muted-foreground">

@@ -1,11 +1,13 @@
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { createSignedProfileImageUrl } from "@/app/lib/supabaseStorage";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { Brain, CheckCircle, UserCheck, X, AlertCircle, ClipboardList } from "lucide-react";
 import { EmptyState } from "@/app/components/EmptyState";
 import { PrintStudentDossierControls } from "@/app/components/PrintStudentDossier";
 import { NotifyParentWhatsAppButton } from "@/app/components/NotifyParentWhatsApp";
+import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 
 export default async function StudentProfile({
   params,
@@ -30,6 +32,7 @@ export default async function StudentProfile({
     include: {
       college: { select: { CollegeName: true } },
       department: { select: { DepartmentName: true } },
+      users: { select: { ProfileImagePath: true } },
       studentmentor: {
         where: { CollegeID: user.CollegeID },
         orderBy: { CreatedAt: "desc" },
@@ -43,6 +46,10 @@ export default async function StudentProfile({
   });
 
   if (!student) notFound();
+
+  const studentPhotoUrl = await createSignedProfileImageUrl(
+    student.users?.ProfileImagePath
+  );
 
   // FlatMap to collect all sessions from all mentors the student has had
   const sessions = student?.studentmentor?.flatMap((sm: any) => sm.studentmentoring) ?? [];
@@ -148,11 +155,12 @@ export default async function StudentProfile({
           <div className="lg:col-span-2 min-w-0 bg-card rounded-xl shadow-sm border border-border p-6">
             <div className="flex items-start justify-between mb-6">
               <div className="flex items-center gap-5">
-                <div className="w-24 h-24 rounded-2xl bg-primary ring-4 ring-border flex items-center justify-center">
-                  <span className="text-white text-3xl font-bold">
-                    {getInitials(student?.StudentName ?? "")}
-                  </span>
-                </div>
+                <ProfileAvatar
+                  name={student?.StudentName ?? ""}
+                  src={studentPhotoUrl}
+                  size="xl"
+                  className="size-24 rounded-2xl bg-primary text-primary-foreground text-3xl ring-4 ring-border"
+                />
                 <div>
                   <div className="flex items-center gap-3">
                     <h2 className="text-2xl font-bold tracking-tight text-foreground">

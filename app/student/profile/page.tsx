@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { getSessionUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
+import { createSignedProfileImageUrl } from "@/app/lib/supabaseStorage";
+import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 
 export default async function StudentProfile() {
   const sessionUser = await getSessionUser();
@@ -26,6 +28,9 @@ export default async function StudentProfile() {
     },
     include: { department: { select: { DepartmentName: true } } },
   });
+  const profilePhotoUrl = await createSignedProfileImageUrl(
+    sessionUser.ProfileImagePath
+  );
   // const initials = "JD";
   const getInitials = (name?: string) => {
   if (!name) return "A";
@@ -46,10 +51,12 @@ export default async function StudentProfile() {
         {/* Profile Header Area */}
         <div className="mb-12">
           <div className="flex flex-col md:flex-row items-center md:items-end gap-6">
-            {/* Initials Avatar */}
-            <div className="size-32 rounded-3xl bg-amber-50 border-2 border-amber-300 shadow-sm flex items-center justify-center text-4xl font-black text-amber-600 tracking-tight">
-              {getInitials(sessionUser?.Name)}
-            </div>
+            <ProfileAvatar
+              name={sessionUser?.Name}
+              src={profilePhotoUrl}
+              size="xl"
+              className="size-32 rounded-3xl bg-amber-50 border-2 border-amber-300 shadow-sm text-4xl font-black text-amber-600"
+            />
             <div className="flex-1 text-center md:text-left space-y-1">
               <h1 className="text-4xl font-black text-foreground tracking-tight">
                 {sessionUser?.Name}

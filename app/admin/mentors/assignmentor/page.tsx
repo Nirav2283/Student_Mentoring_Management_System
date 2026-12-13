@@ -8,7 +8,7 @@ import { PaginationBar } from "@/app/components/PaginationBar";
 import { ThemedSelect } from "@/app/components/ui/themed-select";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
-import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
+import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 import {
   Table,
   TableHeader,
@@ -238,11 +238,10 @@ const MentorshipManager = () => {
                       <TableRow key={idx} className="group">
                         <TableCell>
                           <div className="flex items-center gap-4">
-                            <Avatar>
-                              <AvatarFallback>
-                                {row.student?.StudentName?.charAt(0).toUpperCase() || "S"}
-                              </AvatarFallback>
-                            </Avatar>
+                            <ProfileAvatar
+                              name={row.student?.StudentName}
+                              src={row.studentPhotoUrl}
+                            />
                             <div>
                               <div className="text-sm font-bold text-foreground">
                                 {row.student?.StudentName}

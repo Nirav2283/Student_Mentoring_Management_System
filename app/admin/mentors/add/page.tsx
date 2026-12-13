@@ -5,6 +5,7 @@ import AddStudentMentor from "@/app/ui/AddStudentMentor";
 import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
 import { useNavProgress } from "@/app/components/NavigationProgress";
+import { ProfilePhotoUploader } from "@/app/components/ProfilePhotoUploader";
 import {
   DESCRIPTION_MAX_LENGTH,
   MentorFormSchema,
@@ -25,6 +26,7 @@ export default function AddMentorPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [sendInviteEmail, setSendInviteEmail] = useState(false);
+  const [pendingPhoto, setPendingPhoto] = useState<File | null>(null);
   const [departmentOptions, setDepartmentOptions] = useState<
     Array<{ label: string; value: string }>
   >([]);
@@ -166,6 +168,19 @@ export default function AddMentorPage() {
         return;
       }
 
+      const createdUserId = data.mentor?.UserID;
+      if (pendingPhoto && createdUserId) {
+        const photoData = new FormData();
+        photoData.append("file", pendingPhoto);
+        const photoRes = await fetch(`/api/users/${createdUserId}/profile-image`, {
+          method: "POST",
+          body: photoData,
+        });
+        if (!photoRes.ok) {
+          toast.warning("Mentor created, but profile photo upload failed.");
+        }
+      }
+
       toast.success("Mentor added successfully!");
       navigate("/admin/mentors");
     } catch (err) {
@@ -190,6 +205,12 @@ export default function AddMentorPage() {
       onSubmit={handleSubmit}
       isLoading={loading}
       fieldErrors={fieldErrors}
+      photoSlot={
+        <ProfilePhotoUploader
+          name="New Mentor"
+          onPendingFileChange={setPendingPhoto}
+        />
+      }
       footerSlot={
         <label className="flex items-start gap-2.5 rounded-lg border border-border bg-muted/40 p-3 text-sm cursor-pointer">
           <input

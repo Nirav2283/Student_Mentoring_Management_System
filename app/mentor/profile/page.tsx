@@ -13,6 +13,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
+import { createSignedProfileImageUrl } from "@/app/lib/supabaseStorage";
+import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 const ProfileSettings = async () => {
   const sessionUser = await getSessionUser();
   if (!sessionUser || sessionUser.Role !== "MENTOR") redirect("/login");
@@ -24,6 +26,9 @@ const ProfileSettings = async () => {
     },
     include: { department: { select: { DepartmentName: true } } },
   });
+  const profilePhotoUrl = await createSignedProfileImageUrl(
+    sessionUser.ProfileImagePath
+  );
 
   const getInitials = (name?: string) => {
     if (!name) return "A";
@@ -45,11 +50,12 @@ const ProfileSettings = async () => {
             {/* Profile Header Card */}
             <div className="bg-card rounded-xl shadow-sm border border-border p-6 flex flex-col items-center text-center">
               <div className="relative">
-                <div className="w-32 h-32 rounded-full border-4 border-amber-300 bg-gradient-to-br from-amber-400 to-yellow-500 shadow-lg flex items-center justify-center">
-                  <span className="text-white text-4xl font-black tracking-wider">
-                    {getInitials(sessionUser?.Name)}
-                  </span>
-                </div>
+                <ProfileAvatar
+                  name={sessionUser?.Name}
+                  src={profilePhotoUrl}
+                  size="xl"
+                  className="w-32 h-32 rounded-full border-4 border-amber-300 bg-gradient-to-br from-amber-400 to-yellow-500 shadow-lg text-white text-4xl font-black"
+                />
               </div>
 
               <div className="mt-4">

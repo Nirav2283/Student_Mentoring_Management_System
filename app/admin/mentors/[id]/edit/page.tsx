@@ -5,6 +5,7 @@ import AddStudentMentor from "@/app/ui/AddStudentMentor";
 import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
 import { useNavProgress } from "@/app/components/NavigationProgress";
+import { ProfilePhotoUploader } from "@/app/components/ProfilePhotoUploader";
 import {
   DESCRIPTION_MAX_LENGTH,
   MentorFormSchema,
@@ -27,6 +28,8 @@ export default function EditMentorPage({ params }: { params: Promise<{ id: strin
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [initialData, setInitialData] = useState<any>(null);
+  const [mentorUserId, setMentorUserId] = useState<number | undefined>(undefined);
+  const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null);
   const [fetching, setFetching] = useState(true);
   const [departmentOptions, setDepartmentOptions] = useState<
     Array<{ label: string; value: string }>
@@ -122,6 +125,8 @@ export default function EditMentorPage({ params }: { params: Promise<{ id: strin
 
         if (data.success) {
           const m = data.mentor;
+          setMentorUserId(m.UserID);
+          setProfileImageUrl(data.profileImageUrl ?? null);
           setInitialData({
             "mentor-name": m.MentorName ?? "",
             "mentor-id": m.DepartmentID ? String(m.DepartmentID) : "",
@@ -215,6 +220,16 @@ export default function EditMentorPage({ params }: { params: Promise<{ id: strin
       isLoading={loading}
       fieldErrors={fieldErrors}
       initialData={initialData}
+      photoSlot={
+        mentorUserId ? (
+          <ProfilePhotoUploader
+            name={initialData?.["mentor-name"] || "Mentor"}
+            userId={mentorUserId}
+            initialImageUrl={profileImageUrl}
+            onUploaded={setProfileImageUrl}
+          />
+        ) : null
+      }
     />
   );
 }

@@ -1,5 +1,6 @@
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { createSignedProfileImageUrl } from "@/app/lib/supabaseStorage";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { Brain, CheckCircle, UserCheck, AlertCircle, Edit, ClipboardList } from "lucide-react";
@@ -7,7 +8,7 @@ import { EmptyState } from "@/app/components/EmptyState";
 import { PrintStudentDossierControls } from "@/app/components/PrintStudentDossier";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/components/ui/card";
 import { Badge } from "@/app/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
+import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 import { Button } from "@/app/components/ui/button";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/app/components/ui/table";
 
@@ -28,6 +29,7 @@ export default async function StudentProfile({
     include: {
       college: { select: { CollegeName: true } },
       department: { select: { DepartmentName: true } },
+      users: { select: { ProfileImagePath: true } },
       studentmentor: {
         where: { CollegeID: user.CollegeID },
         orderBy: { CreatedAt: "desc" },
@@ -37,6 +39,10 @@ export default async function StudentProfile({
   });
 
   if (!student) notFound();
+
+  const studentPhotoUrl = await createSignedProfileImageUrl(
+    student.users?.ProfileImagePath
+  );
 
   const sessions = student?.studentmentor?.flatMap((sm: any) => sm.studentmentoring) ?? [];
   sessions.sort((a: any, b: any) => {
@@ -118,11 +124,12 @@ export default async function StudentProfile({
           <CardContent className="p-6">
             <div className="flex items-start justify-between mb-6">
               <div className="flex items-center gap-5">
-                <Avatar className="size-24 rounded-2xl">
-                  <AvatarFallback className="rounded-2xl text-3xl font-bold bg-primary text-primary-foreground">
-                    {getInitials(student?.StudentName ?? "")}
-                  </AvatarFallback>
-                </Avatar>
+                <ProfileAvatar
+                  name={student?.StudentName ?? ""}
+                  src={studentPhotoUrl}
+                  size="xl"
+                  className="size-24 rounded-2xl bg-primary text-primary-foreground text-3xl"
+                />
                 <div>
                   <div className="flex items-center gap-3">
                     <h2 className="text-2xl font-bold tracking-tight text-foreground">

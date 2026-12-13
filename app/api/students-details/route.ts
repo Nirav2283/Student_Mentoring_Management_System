@@ -1,5 +1,6 @@
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { createSignedProfileImageUrl } from "@/app/lib/supabaseStorage";
 import { NextResponse } from "next/server";
 
 export async function GET(req: Request) {
@@ -21,13 +22,22 @@ export async function GET(req: Request) {
   try {
     const student = await prisma.student.findFirst({
       where: { StudentID: studentId, CollegeID: user.CollegeID },
+      include: {
+        users: {
+          select: { ProfileImagePath: true },
+        },
+      },
     });
 
     if (!student) {
       return NextResponse.json({ success: false, message: "Student not found" }, { status: 404 });
     }
 
-    return NextResponse.json({ success: true, student });
+    const profileImageUrl = await createSignedProfileImageUrl(
+      student.users?.ProfileImagePath
+    );
+
+    return NextResponse.json({ success: true, student, profileImageUrl });
   } catch (err) {
     console.error("Error fetching student details:", err);
     return NextResponse.json({ success: false, message: "Server error" }, { status: 500 });

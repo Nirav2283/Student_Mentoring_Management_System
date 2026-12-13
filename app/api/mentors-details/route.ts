@@ -1,5 +1,6 @@
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { createSignedProfileImageUrl } from "@/app/lib/supabaseStorage";
 import { NextResponse } from "next/server";
 
 export async function GET(req: Request) {
@@ -21,13 +22,22 @@ export async function GET(req: Request) {
   try {
     const mentor = await prisma.mentor.findFirst({
       where: { MentorID: mentorId, CollegeID: user.CollegeID },
+      include: {
+        users: {
+          select: { ProfileImagePath: true },
+        },
+      },
     });
 
     if (!mentor) {
       return NextResponse.json({ success: false, message: "Mentor not found" }, { status: 404 });
     }
 
-    return NextResponse.json({ success: true, mentor });
+    const profileImageUrl = await createSignedProfileImageUrl(
+      mentor.users?.ProfileImagePath
+    );
+
+    return NextResponse.json({ success: true, mentor, profileImageUrl });
   } catch (err) {
     console.error("Error fetching mentor details:", err);
     return NextResponse.json({ success: false, message: "Server error" }, { status: 500 });

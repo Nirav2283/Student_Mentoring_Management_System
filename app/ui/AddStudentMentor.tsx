@@ -51,6 +51,7 @@ interface UniversalFormProps {
   fieldErrors?: Record<string, string>;
   isLoading?: boolean;
   initialData?: any;
+  photoSlot?: React.ReactNode;
   footerSlot?: React.ReactNode;
 }
 
@@ -174,6 +175,7 @@ export default function AddStudentMentor({
   fieldErrors = {},
   isLoading = false,
   initialData = {},
+  photoSlot,
   footerSlot,
 }: UniversalFormProps) {
   return (
@@ -226,6 +228,7 @@ export default function AddStudentMentor({
                   onSubmit(data);
                 }}
               >
+                {photoSlot}
                 {sections.map((section, idx) => (
                   <div key={idx} className="space-y-4">
                     <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest flex items-center gap-2">

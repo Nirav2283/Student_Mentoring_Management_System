@@ -9,11 +9,14 @@ import { Input } from '@/app/components/ui/input';
 import { Label } from '@/app/components/ui/label';
 import { Card, CardContent } from '@/app/components/ui/card';
 import { toast } from 'sonner';
+import { ProfilePhotoUploader } from '@/app/components/ProfilePhotoUploader';
 
 type Props = {
   initialData: {
+    userId?: number;
     name: string;
     email: string;
+    profileImageUrl?: string | null;
   };
 };
 
@@ -71,19 +74,11 @@ const AdminProfileSetting = ({ initialData }: Props) => {
             </div>
 
             <div className="space-y-8">
-              <Card>
-                <CardContent className="p-8 flex items-center gap-8">
-                  <div className="size-20 rounded-2xl bg-primary flex items-center justify-center text-white text-3xl font-bold shrink-0">
-                    {getInitials(adminName)}
-                  </div>
-                  <div>
-                    <h4 className="font-bold mb-1">Profile Picture</h4>
-                    <p className="text-muted-foreground text-sm mb-4">
-                      Visual identity for internal mentor directories.
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
+              <ProfilePhotoUploader
+                name={adminName || initialData.name || "Admin"}
+                userId={initialData.userId}
+                initialImageUrl={initialData.profileImageUrl ?? null}
+              />
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <div>

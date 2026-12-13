@@ -1,5 +1,6 @@
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { createSignedProfileImageUrls } from "@/app/lib/supabaseStorage";
 import { NextResponse } from "next/server";
 import { MentorshipAssignmentSchema, formatZodErrorMessage } from "@/app/lib/validation";
 
@@ -30,7 +31,12 @@ export async function GET() {
         student: { NOT: { Status: false } },
       },
       include: {
-        student: { include: { department: { select: { DepartmentName: true } } } },
+        student: {
+          include: {
+            department: { select: { DepartmentName: true } },
+            users: { select: { ProfileImagePath: true } },
+          },
+        },
         mentor: { include: { department: { select: { DepartmentName: true } } } },
         college: true,
       },
@@ -66,7 +72,22 @@ export async function GET() {
     }),
   ]);
 
-  return NextResponse.json({ unassignedStudents, activemappings, mentors });
+  const signedUrlMap = await createSignedProfileImageUrls(
+    activemappings.map((m) => m.student.users?.ProfileImagePath)
+  );
+
+  const enrichedActiveMappings = activemappings.map((m) => ({
+    ...m,
+    studentPhotoUrl: m.student.users?.ProfileImagePath
+      ? signedUrlMap[m.student.users.ProfileImagePath] ?? null
+      : null,
+  }));
+
+  return NextResponse.json({
+    unassignedStudents,
+    activemappings: enrichedActiveMappings,
+    mentors,
+  });
 }
 
 export async function POST(req: Request) {

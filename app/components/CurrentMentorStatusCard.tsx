@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/components/ui/card";
 import { Badge } from "@/app/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
+import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 import { UserX } from "lucide-react";
 import { PaginationBar } from "@/app/components/PaginationBar";
 
@@ -13,6 +13,7 @@ export interface MentorStatusItem {
   departmentName: string | null;
   activeMentees: number;
   sessionsThisMonth: number;
+  profileImageUrl?: string | null;
 }
 
 interface CurrentMentorStatusCardProps {
@@ -59,9 +60,10 @@ export default function CurrentMentorStatusCard({
               className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-muted/50 transition-colors"
             >
               <div className="flex items-center gap-3">
-                <Avatar>
-                  <AvatarFallback>{mentor.MentorName?.[0]}</AvatarFallback>
-                </Avatar>
+                <ProfileAvatar
+                  name={mentor.MentorName}
+                  src={mentor.profileImageUrl}
+                />
                 <div>
                   <p className="text-sm font-bold">{mentor.MentorName}</p>
                   <p className="text-xs text-muted-foreground">

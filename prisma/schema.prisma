@@ -184,9 +184,11 @@ model users {
   CreatedAt         DateTime?     @default(now()) 
   UpdatedAt         DateTime?     @default(now()) 
   EmailVerified     Boolean?      @default(false)
-  EmailVerifyToken  String?       
-  EmailVerifyExpiry DateTime?     
-  mentor            mentor[]
+  EmailVerifyToken      String?
+  EmailVerifyExpiry     DateTime?
+  ProfileImagePath      String?
+  ProfileImageUpdatedAt DateTime?
+  mentor                mentor[]
   student           student[]
   college           college             @relation(fields: [CollegeID], references: [CollegeID], onDelete: Cascade, map: "fk_users_college")
   loginotp          loginotp[]

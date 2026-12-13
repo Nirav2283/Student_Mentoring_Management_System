@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Search, Eye, Users, X, ChevronDown } from "lucide-react";
 import { Card, CardContent } from "@/app/components/ui/card";
 import { Badge } from "@/app/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/app/components/ui/avatar";
+import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import {
@@ -26,6 +26,7 @@ export interface MentorAssignedStudent {
   EnrollmentNo: string;
   Department: string | null;
   CurrentSem: number | null;
+  profileImageUrl?: string | null;
 }
 
 function getInitials(name: string): string {
@@ -207,11 +208,11 @@ export default function MentorStudentsClient({
                     <TableRow key={student.StudentID} className="group">
                       <TableCell>
                         <div className="flex items-center gap-4">
-                          <Avatar className="size-9">
-                            <AvatarFallback className="text-xs font-bold">
-                              {getInitials(student.StudentName)}
-                            </AvatarFallback>
-                          </Avatar>
+                          <ProfileAvatar
+                            name={student.StudentName}
+                            src={student.profileImageUrl}
+                            size="sm"
+                          />
                           <span className="text-sm font-bold text-foreground">
                             {student.StudentName}
                           </span>

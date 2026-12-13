@@ -5,6 +5,7 @@ import { useState, useEffect, use } from "react";
 import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
 import { useNavProgress } from "@/app/components/NavigationProgress";
+import { ProfilePhotoUploader } from "@/app/components/ProfilePhotoUploader";
 import {
   DESCRIPTION_MAX_LENGTH,
   StudentFormSchema,
@@ -29,6 +30,8 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [initialData, setInitialData] = useState<any>(null);
+  const [studentUserId, setStudentUserId] = useState<number | undefined>(undefined);
+  const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null);
   const [fetching, setFetching] = useState(true);
   const [departmentOptions, setDepartmentOptions] = useState<
     Array<{ label: string; value: string }>
@@ -81,6 +84,8 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
 
         if (data.success) {
           const s = data.student;
+          setStudentUserId(s.UserID);
+          setProfileImageUrl(data.profileImageUrl ?? null);
           setInitialData({
             "student-name": s.StudentName ?? "",
             "enrollment": s.EnrollmentNo ?? "",
@@ -176,6 +181,16 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
       fieldErrors={fieldErrors}
       isLoading={loading}
       initialData={initialData}
+      photoSlot={
+        studentUserId ? (
+          <ProfilePhotoUploader
+            name={initialData?.["student-name"] || "Student"}
+            userId={studentUserId}
+            initialImageUrl={profileImageUrl}
+            onUploaded={setProfileImageUrl}
+          />
+        ) : null
+      }
     />
   );
 }

@@ -2,6 +2,7 @@ import React from "react";
 import { redirect } from "next/navigation";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { createSignedProfileImageUrls } from "@/app/lib/supabaseStorage";
 import MentorStudentsClient from "./MentorStudentsClient";
 
 export default async function StudentListPage() {
@@ -23,10 +24,15 @@ export default async function StudentListPage() {
           EnrollmentNo: true,
           department: { select: { DepartmentName: true } },
           CurrentSem: true,
+          users: { select: { ProfileImagePath: true } },
         },
       },
     },
   });
+
+  const signedUrlMap = await createSignedProfileImageUrls(
+    assignedStudents.map((item) => item.student.users?.ProfileImagePath)
+  );
 
   const students = assignedStudents.map((item) => ({
     StudentID: item.student.StudentID,
@@ -34,6 +40,9 @@ export default async function StudentListPage() {
     EnrollmentNo: item.student.EnrollmentNo,
     Department: item.student.department?.DepartmentName ?? null,
     CurrentSem: item.student.CurrentSem,
+    profileImageUrl: item.student.users?.ProfileImagePath
+      ? signedUrlMap[item.student.users.ProfileImagePath] ?? null
+      : null,
   }));
 
   return <MentorStudentsClient students={students} />;
