@@ -35,6 +35,7 @@ import {
   AlertDialogTrigger,
 } from "@/app/components/ui/alert-dialog";
 import { EmptyState } from "@/app/components/EmptyState";
+import { PaginationBar } from "@/app/components/PaginationBar";
 import {
   Building2,
   Plus,
@@ -68,6 +69,8 @@ export default function DepartmentsClient({
   const [departments, setDepartments] = useState<DepartmentRow[]>(initialDepartments);
   const [activeTab, setActiveTab] = useState<"list" | "form">("list");
   const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -440,7 +443,12 @@ export default function DepartmentsClient({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredDepartments.map((dept) => (
+                  {filteredDepartments
+                    .slice(
+                      (Math.min(page, Math.max(1, Math.ceil(filteredDepartments.length / pageSize))) - 1) * pageSize,
+                      Math.min(page, Math.max(1, Math.ceil(filteredDepartments.length / pageSize))) * pageSize
+                    )
+                    .map((dept) => (
                     <TableRow key={dept.DepartmentID} className="group">
                       <TableCell>
                         <div className="font-bold text-sm text-foreground">
@@ -529,6 +537,19 @@ export default function DepartmentsClient({
                   ))}
                 </TableBody>
               </Table>
+            )}
+            {filteredDepartments.length > 0 && (
+              <PaginationBar
+                currentPage={Math.min(page, Math.max(1, Math.ceil(filteredDepartments.length / pageSize)))}
+                totalItems={filteredDepartments.length}
+                pageSize={pageSize}
+                itemLabel="departments"
+                onPageChange={(nextPage) => setPage(nextPage)}
+                onPageSizeChange={(nextSize) => {
+                  setPageSize(nextSize);
+                  setPage(1);
+                }}
+              />
             )}
           </Card>
         </>

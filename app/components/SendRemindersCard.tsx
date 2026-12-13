@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/components/ui/card";
 import { Button } from "@/app/components/ui/button";
 import { Badge } from "@/app/components/ui/badge";
+import { ThemedSelect } from "@/app/components/ui/themed-select";
 
 export default function SendRemindersCard({
   upcomingCountTwoDays,
@@ -81,17 +82,20 @@ export default function SendRemindersCard({
       <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-0">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span>Window:</span>
-          <select
-            value={daysAhead}
-            onChange={(e) => setDaysAhead(Number(e.target.value))}
-            disabled={sending}
-            aria-label="Reminder window"
-            className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-          >
-            <option value={0}>Today only</option>
-            <option value={2}>Next 2 days (48h)</option>
-            <option value={7}>Next 7 days</option>
-          </select>
+          <div className="w-44">
+            <ThemedSelect
+              ariaLabel="Reminder window"
+              value={String(daysAhead)}
+              onChange={(val) => setDaysAhead(Number(val))}
+              disabled={sending}
+              triggerClassName="h-9 bg-background py-1.5 text-xs font-medium"
+              options={[
+                { value: "0", label: "Today only" },
+                { value: "2", label: "Next 2 days (48h)" },
+                { value: "7", label: "Next 7 days" },
+              ]}
+            />
+          </div>
 
           {lastResult && (
             <span className="inline-flex items-center gap-1 text-foreground font-medium ml-1">

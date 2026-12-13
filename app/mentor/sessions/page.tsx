@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { trackedFetch } from "@/app/lib/trackedFetch";
 import { useNavProgress } from "@/app/components/NavigationProgress";
 import { NotifyParentWhatsAppButton } from "@/app/components/NotifyParentWhatsApp";
+import { ThemedSelect } from "@/app/components/ui/themed-select";
 import {
   DESCRIPTION_MAX_LENGTH,
   MentoringSessionSchema,
@@ -369,23 +370,30 @@ const SessionRecordForm = () => {
                 <label className="text-sm font-bold text-foreground">
                   Select Student<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
                 </label>
-                <div className="relative flex items-center">
-                  <Search className="absolute left-3 w-5 h-5 text-primary pointer-events-none" />
-                  <select
-                    name="StudentMentorID"
-                    value={formData.StudentMentorID}
-                    onChange={handleChange}
-                    className={`w-full bg-muted rounded-lg py-3 pl-11 pr-10 focus:ring-2 focus:ring-primary/20 appearance-none cursor-pointer text-sm font-medium ${fieldErrors.StudentMentorID ? 'border border-red-500' : 'border-none'}`}
-                  >
-                    <option value="">{fetchingStudents ? 'Loading students...' : 'Select a mentee...'}</option>
-                    {students.map(student => (
-                      <option key={student.StudentMentorID} value={student.StudentMentorID}>
-                        {student.StudentName} ({student.Department})
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="absolute right-3 w-5 h-5 text-muted-foreground pointer-events-none" />
-                </div>
+                <ThemedSelect
+                  name="StudentMentorID"
+                  value={formData.StudentMentorID}
+                  onChange={(val) =>
+                    setFormData((prev) => ({ ...prev, StudentMentorID: val }))
+                  }
+                  placeholder={fetchingStudents ? 'Loading students...' : 'Select a mentee...'}
+                  searchable
+                  searchPlaceholder="Search student by name or department..."
+                  emptyText="No matching students"
+                  error={Boolean(fieldErrors.StudentMentorID)}
+                  leadingIcon={<Search className="w-4 h-4" />}
+                  triggerClassName="bg-muted py-3 border-transparent"
+                  options={[
+                    {
+                      value: "",
+                      label: fetchingStudents ? 'Loading students...' : 'Select a mentee...',
+                    },
+                    ...students.map((student) => ({
+                      value: String(student.StudentMentorID),
+                      label: `${student.StudentName} (${student.Department})`,
+                    })),
+                  ]}
+                />
                 {fieldErrors.StudentMentorID && <p className="text-xs font-medium text-red-600">{fieldErrors.StudentMentorID}</p>}
               </div>
 
@@ -639,19 +647,19 @@ const SessionRecordForm = () => {
                   <label className="text-sm font-bold">
                     Learner Type<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
                   </label>
-                  <div className="relative flex items-center">
-                    <select
-                      name="LearnerType"
-                      value={formData.LearnerType}
-                      onChange={handleChange}
-                      className="w-full bg-muted border-none rounded-lg py-3 px-4 focus:ring-2 focus:ring-primary/20 cursor-pointer text-sm font-medium appearance-none"
-                    >
-                      <option value="AVERAGE">Average</option>
-                      <option value="FAST">Fast</option>
-                      <option value="ADVANCED">Advanced</option>
-                    </select>
-                    <ChevronsUpDown className="absolute right-3 w-4 h-4 text-muted-foreground pointer-events-none" />
-                  </div>
+                  <ThemedSelect
+                    name="LearnerType"
+                    value={formData.LearnerType}
+                    onChange={(val) =>
+                      setFormData((prev) => ({ ...prev, LearnerType: val }))
+                    }
+                    triggerClassName="bg-muted py-3 border-transparent"
+                    options={[
+                      { value: "AVERAGE", label: "Average" },
+                      { value: "FAST", label: "Fast" },
+                      { value: "ADVANCED", label: "Advanced" },
+                    ]}
+                  />
                 </div>
               </div>
             </div>
@@ -811,19 +819,19 @@ const SessionRecordForm = () => {
                 <label className="text-sm font-bold text-foreground">
                   Student Stress Evaluation<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
                 </label>
-                <div className="relative flex items-center">
-                  <select
-                    name="StressLevel"
-                    value={formData.StressLevel}
-                    onChange={handleChange}
-                    className="w-full bg-muted border-none rounded-lg py-3 px-4 focus:ring-2 focus:ring-primary/20 appearance-none cursor-pointer text-sm font-medium"
-                  >
-                    <option value="LOW">Low (Stable / Minimal Stress)</option>
-                    <option value="MEDIUM">Medium (Moderate / Manageable)</option>
-                    <option value="HIGH">High (Slightly Overwhelmed / High Stress)</option>
-                  </select>
-                  <ChevronDown className="absolute right-3 w-5 h-5 text-muted-foreground pointer-events-none" />
-                </div>
+                <ThemedSelect
+                  name="StressLevel"
+                  value={formData.StressLevel}
+                  onChange={(val) =>
+                    setFormData((prev) => ({ ...prev, StressLevel: val }))
+                  }
+                  triggerClassName="bg-muted py-3 border-transparent"
+                  options={[
+                    { value: "LOW", label: "Low (Stable / Minimal Stress)" },
+                    { value: "MEDIUM", label: "Medium (Moderate / Manageable)" },
+                    { value: "HIGH", label: "High (Slightly Overwhelmed / High Stress)" },
+                  ]}
+                />
                 <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest mt-1">
                   Select the student&apos;s observed stress state.
                 </p>

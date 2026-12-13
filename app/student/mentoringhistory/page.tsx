@@ -3,15 +3,28 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getSessionUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
-import { Calendar, CheckCircle2, TrendingUp, Eye, MessageSquare, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Calendar, CheckCircle2, TrendingUp, Eye, MessageSquare } from 'lucide-react';
 import { EmptyState } from '@/app/components/EmptyState';
+import { PaginationBar } from '@/app/components/PaginationBar';
 import { Card, CardContent } from '@/app/components/ui/card';
 import { Badge } from '@/app/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/app/components/ui/avatar';
 import { Button } from '@/app/components/ui/button';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/app/components/ui/table';
 
-export default async function MentoringHistoryPage() {
+const ALLOWED_PAGE_SIZES = [5, 10, 15, 20, 30] as const;
+
+export default async function MentoringHistoryPage(props: {
+  searchParams?: Promise<{ page?: string; pageSize?: string }>;
+}) {
+  const searchParams = await props.searchParams;
+  const parsedSize = Number(searchParams?.pageSize || "10");
+  const pageSize = ALLOWED_PAGE_SIZES.includes(parsedSize as (typeof ALLOWED_PAGE_SIZES)[number])
+    ? parsedSize
+    : 10;
+  const parsedPage = Number(searchParams?.page || "1");
+  const requestedPage = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+
   const sessionUser = await getSessionUser();
   if (!sessionUser || sessionUser.Role !== "STUDENT") redirect("/login");
 
@@ -40,6 +53,12 @@ export default async function MentoringHistoryPage() {
   });
 
   const totalSessions = sessions.length;
+  const totalPages = Math.max(1, Math.ceil(totalSessions / pageSize));
+  const currentPage = Math.min(requestedPage, totalPages);
+  const paginatedSessions = sessions.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  );
   const presentSessions = sessions.filter(s => s.AttendanceStatus === 'PRESENT').length;
   const attendanceRate = totalSessions > 0 ? Math.round((presentSessions / totalSessions) * 100) : 0;
 
@@ -113,7 +132,7 @@ export default async function MentoringHistoryPage() {
           <>
             <Table>
               <TableHeader>
-                <TableRow className="bg-muted">
+                <TableRow className="bg-muted/50">
                   <TableHead>Date</TableHead>
                   <TableHead>Mentor</TableHead>
                   <TableHead>Agenda</TableHead>
@@ -122,7 +141,7 @@ export default async function MentoringHistoryPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {sessions.map((session) => (
+                {paginatedSessions.map((session) => (
                   <TableRow key={session.StudentMentoringID} className="group">
                     <TableCell className="font-bold text-foreground">{formatDate(session.DateOfMentoring)}</TableCell>
                     <TableCell>
@@ -167,21 +186,12 @@ export default async function MentoringHistoryPage() {
               </TableBody>
             </Table>
 
-            {/* Pagination */}
-            <div className="px-6 py-4 border-t border-border flex items-center justify-between">
-              <p className="text-sm text-muted-foreground">
-                Showing <span className="font-bold text-foreground">1</span> to <span className="font-bold text-foreground">{sessions.length}</span> of <span className="font-bold text-foreground">{sessions.length}</span> sessions
-              </p>
-              <div className="flex gap-1">
-                <Button variant="outline" size="icon" className="size-9" disabled>
-                  <ChevronLeft className="size-4" />
-                </Button>
-                <Button variant="outline" size="sm" className="border-primary bg-muted text-primary font-bold">1</Button>
-                <Button variant="outline" size="icon" className="size-9" disabled>
-                  <ChevronRight className="size-4" />
-                </Button>
-              </div>
-            </div>
+            <PaginationBar
+              currentPage={currentPage}
+              totalItems={totalSessions}
+              pageSize={pageSize}
+              itemLabel="sessions"
+            />
           </>
         )}
       </Card>

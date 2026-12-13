@@ -7,7 +7,8 @@ import { Label } from "@/app/components/ui/label";
 import { Textarea } from "@/app/components/ui/textarea";
 import { Card, CardContent } from "@/app/components/ui/card";
 import { Separator } from "@/app/components/ui/separator";
-import { CheckCircle, ChevronDown, Loader2 } from "lucide-react";
+import { CheckCircle, Loader2 } from "lucide-react";
+import { ThemedSelect } from "@/app/components/ui/themed-select";
 
 interface SelectOption {
   label: string;
@@ -112,30 +113,27 @@ const InputField = ({
           placeholder={placeholder}
         />
       ) : options ? (
-        <div className="relative">
-          <select
-            id={id}
-            name={id}
-            defaultValue={defaultValue ?? ""}
-            className={`flex h-11 w-full appearance-none rounded-md border bg-background px-3 pr-9 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
-              isError
-                ? "border-destructive focus-visible:ring-destructive bg-destructive/5"
-                : "border-input"
-            }`}
-          >
-            <option value="">{placeholder}</option>
-            {options.map((opt) => {
-              const value = typeof opt === "string" ? opt : opt.value;
-              const optLabel = typeof opt === "string" ? opt : opt.label;
-              return (
-                <option key={value} value={value}>
-                  {optLabel}
-                </option>
-              );
-            })}
-          </select>
-          <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-        </div>
+        <ThemedSelect
+          id={id}
+          name={id}
+          defaultValue={defaultValue ?? ""}
+          placeholder={placeholder}
+          error={isError}
+          searchable={
+            label.toLowerCase().includes("department") ||
+            id.toLowerCase().includes("department")
+          }
+          searchPlaceholder="Search department..."
+          emptyText="No departments found"
+          triggerClassName="h-11 bg-background"
+          options={[
+            { value: "", label: placeholder },
+            ...options.map((opt) => ({
+              value: typeof opt === "string" ? opt : opt.value,
+              label: typeof opt === "string" ? opt : opt.label,
+            })),
+          ]}
+        />
       ) : (
         <Input
           id={id}

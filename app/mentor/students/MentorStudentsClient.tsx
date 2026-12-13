@@ -17,6 +17,8 @@ import {
   TableCell,
 } from "@/app/components/ui/table";
 import { EmptyState } from "@/app/components/EmptyState";
+import { PaginationBar } from "@/app/components/PaginationBar";
+import { ThemedSelect } from "@/app/components/ui/themed-select";
 
 export interface MentorAssignedStudent {
   StudentID: number;
@@ -43,6 +45,8 @@ export default function MentorStudentsClient({
 }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const departments = useMemo(() => {
     const set = new Set<string>();
@@ -125,21 +129,24 @@ export default function MentorStudentsClient({
               </div>
 
               <div className="flex items-center gap-2">
-                <div className="relative">
-                  <select
-                    aria-label="Filter by department"
+                <div className="w-52">
+                  <ThemedSelect
+                    ariaLabel="Filter by department"
                     value={departmentFilter}
-                    onChange={(e) => setDepartmentFilter(e.target.value)}
-                    className="appearance-none pl-3 pr-9 py-2.5 rounded-lg border border-border bg-card text-sm text-foreground focus:ring-2 focus:ring-ring outline-none cursor-pointer"
-                  >
-                    <option value="ALL">All Departments</option>
-                    {departments.map((dept) => (
-                      <option key={dept} value={dept}>
-                        {dept}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                    onChange={(val) => setDepartmentFilter(val)}
+                    options={[
+                      { value: "ALL", label: "All Departments" },
+                      ...departments.map((dept) => ({
+                        value: dept,
+                        label: dept,
+                      })),
+                    ]}
+                    placeholder="All Departments"
+                    searchable
+                    searchPlaceholder="Search department..."
+                    emptyText="No departments found"
+                    triggerClassName="py-2.5"
+                  />
                 </div>
 
                 {hasActiveFilter && (
@@ -182,7 +189,7 @@ export default function MentorStudentsClient({
             <>
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-muted">
+                  <TableRow className="bg-muted/50">
                     <TableHead>Student Name</TableHead>
                     <TableHead>Enrollment Number</TableHead>
                     <TableHead>Department</TableHead>
@@ -191,7 +198,12 @@ export default function MentorStudentsClient({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredStudents.map((student) => (
+                  {filteredStudents
+                    .slice(
+                      (Math.min(page, Math.max(1, Math.ceil(filteredStudents.length / pageSize))) - 1) * pageSize,
+                      Math.min(page, Math.max(1, Math.ceil(filteredStudents.length / pageSize))) * pageSize
+                    )
+                    .map((student) => (
                     <TableRow key={student.StudentID} className="group">
                       <TableCell>
                         <div className="flex items-center gap-4">
@@ -234,16 +246,17 @@ export default function MentorStudentsClient({
                 </TableBody>
               </Table>
 
-              <div className="px-6 py-4 border-t border-border flex items-center justify-between">
-                <p className="text-sm text-muted-foreground font-medium">
-                  Showing{" "}
-                  <span className="text-foreground">
-                    {filteredStudents.length}
-                  </span>{" "}
-                  of <span className="text-foreground">{students.length}</span>{" "}
-                  students
-                </p>
-              </div>
+              <PaginationBar
+                currentPage={Math.min(page, Math.max(1, Math.ceil(filteredStudents.length / pageSize)))}
+                totalItems={filteredStudents.length}
+                pageSize={pageSize}
+                itemLabel="students"
+                onPageChange={(nextPage) => setPage(nextPage)}
+                onPageSizeChange={(nextSize) => {
+                  setPageSize(nextSize);
+                  setPage(1);
+                }}
+              />
             </>
           )}
         </Card>

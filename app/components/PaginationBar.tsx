@@ -4,6 +4,7 @@ import React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
+import { ThemedSelect } from "@/app/components/ui/themed-select";
 
 export const ALLOWED_PAGE_SIZES = [5, 10, 15, 20, 30] as const;
 
@@ -97,18 +98,19 @@ export function PaginationBar({
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
           <span>Rows:</span>
-          <select
-            aria-label="Records per page"
-            value={pageSize}
-            onChange={(e) => handlePageSizeSelect(Number(e.target.value))}
-            className="h-8 rounded-md border border-border bg-card px-2 text-xs font-bold text-foreground outline-none focus:ring-2 focus:ring-ring cursor-pointer"
-          >
-            {ALLOWED_PAGE_SIZES.map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
+          <div className="w-20">
+            <ThemedSelect
+              ariaLabel="Records per page"
+              value={String(pageSize)}
+              onChange={(val) => handlePageSizeSelect(Number(val))}
+              triggerClassName="h-8 py-1 px-2 text-xs font-bold"
+              menuClassName="min-w-[80px]"
+              options={ALLOWED_PAGE_SIZES.map((size) => ({
+                value: String(size),
+                label: String(size),
+              }))}
+            />
+          </div>
         </div>
 
         {totalPages > 1 && (

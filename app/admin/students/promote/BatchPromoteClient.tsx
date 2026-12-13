@@ -8,6 +8,8 @@ import { trackedFetch } from "@/app/lib/trackedFetch";
 import { DESCRIPTION_MAX_LENGTH } from "@/app/lib/validation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/components/ui/card";
 import { EmptyState } from "@/app/components/EmptyState";
+import { PaginationBar } from "@/app/components/PaginationBar";
+import { ThemedSelect } from "@/app/components/ui/themed-select";
 import { Button } from "@/app/components/ui/button";
 import { Badge } from "@/app/components/ui/badge";
 import {
@@ -113,6 +115,8 @@ export default function BatchPromoteClient() {
   const [statusFilter, setStatusFilter] = useState<"ACTIVE" | "INACTIVE" | "ALL">(
     "ACTIVE",
   );
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   // Selection
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -540,17 +544,17 @@ export default function BatchPromoteClient() {
                     <span className="text-xs font-semibold text-muted-foreground">
                       Max Semester:
                     </span>
-                    <select
-                      value={maxSem}
-                      onChange={(e) => setMaxSem(Number(e.target.value))}
-                      className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold"
-                    >
-                      {[4, 6, 8, 10].map((sem) => (
-                        <option key={sem} value={sem}>
-                          Semester {sem}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="w-36">
+                      <ThemedSelect
+                        value={String(maxSem)}
+                        onChange={(val) => setMaxSem(Number(val))}
+                        triggerClassName="bg-background py-1.5 text-xs font-semibold"
+                        options={[4, 6, 8, 10].map((sem) => ({
+                          value: String(sem),
+                          label: `Semester ${sem}`,
+                        }))}
+                      />
+                    </div>
                   </div>
                 )}
               </div>
@@ -561,17 +565,17 @@ export default function BatchPromoteClient() {
                 <span className="text-xs font-semibold text-muted-foreground">
                   Move selected students to:
                 </span>
-                <select
-                  value={targetSem}
-                  onChange={(e) => setTargetSem(Number(e.target.value))}
-                  className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-semibold"
-                >
-                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((sem) => (
-                    <option key={sem} value={sem}>
-                      Semester {sem}
-                    </option>
-                  ))}
-                </select>
+                <div className="w-40">
+                  <ThemedSelect
+                    value={String(targetSem)}
+                    onChange={(val) => setTargetSem(Number(val))}
+                    triggerClassName="bg-background py-1.5 text-xs font-semibold"
+                    options={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((sem) => ({
+                      value: String(sem),
+                      label: `Semester ${sem}`,
+                    }))}
+                  />
+                </div>
               </div>
             )}
           </CardContent>
@@ -630,18 +634,22 @@ export default function BatchPromoteClient() {
                   <label className="block text-xs font-semibold text-muted-foreground mb-1">
                     New Mentor for Batch<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
                   </label>
-                  <select
+                  <ThemedSelect
                     value={newMentorId}
-                    onChange={(e) => setNewMentorId(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-medium"
-                  >
-                    <option value="">Select Mentor...</option>
-                    {mentors.map((m) => (
-                      <option key={m.MentorID} value={String(m.MentorID)}>
-                        {m.MentorName} ({m.Department} · {m.activeMentees} active)
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setNewMentorId(val)}
+                    placeholder="Select Mentor..."
+                    searchable
+                    searchPlaceholder="Search mentor by name or department..."
+                    emptyText="No mentors found"
+                    triggerClassName="bg-background py-2"
+                    options={[
+                      { value: "", label: "Select Mentor..." },
+                      ...mentors.map((m) => ({
+                        value: String(m.MentorID),
+                        label: `${m.MentorName} (${m.Department} · ${m.activeMentees} active)`,
+                      })),
+                    ]}
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -710,46 +718,49 @@ export default function BatchPromoteClient() {
                 />
               </div>
 
-              <select
+              <ThemedSelect
                 value={departmentFilter}
-                onChange={(e) => setDepartmentFilter(e.target.value)}
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-medium"
-              >
-                <option value="ALL">All Departments</option>
-                {departments.map((dept) => (
-                  <option key={dept} value={dept}>
-                    {dept}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setDepartmentFilter(val)}
+                placeholder="All Departments"
+                searchable
+                searchPlaceholder="Search department..."
+                emptyText="No departments found"
+                triggerClassName="bg-background py-2"
+                options={[
+                  { value: "ALL", label: "All Departments" },
+                  ...departments.map((dept) => ({
+                    value: dept,
+                    label: dept,
+                  })),
+                ]}
+              />
 
-              <select
+              <ThemedSelect
                 value={semesterFilter}
-                onChange={(e) => setSemesterFilter(e.target.value)}
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-medium"
-              >
-                <option value="ALL">All Semesters</option>
-                {semesters.map((sem) => (
-                  <option key={sem} value={String(sem)}>
-                    Semester {sem}
-                  </option>
-                ))}
-                <option value="UNSET">Semester Unset</option>
-              </select>
+                onChange={(val) => setSemesterFilter(val)}
+                triggerClassName="bg-background py-2"
+                options={[
+                  { value: "ALL", label: "All Semesters" },
+                  ...semesters.map((sem) => ({
+                    value: String(sem),
+                    label: `Semester ${sem}`,
+                  })),
+                  { value: "UNSET", label: "Semester Unset" },
+                ]}
+              />
 
-              <select
+              <ThemedSelect
                 value={statusFilter}
-                onChange={(e) =>
-                  setStatusFilter(
-                    e.target.value as "ACTIVE" | "INACTIVE" | "ALL",
-                  )
+                onChange={(val) =>
+                  setStatusFilter(val as "ACTIVE" | "INACTIVE" | "ALL")
                 }
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm font-medium"
-              >
-                <option value="ACTIVE">Active Students</option>
-                <option value="INACTIVE">Graduated / Inactive</option>
-                <option value="ALL">All Statuses</option>
-              </select>
+                triggerClassName="bg-background py-2"
+                options={[
+                  { value: "ACTIVE", label: "Active Students" },
+                  { value: "INACTIVE", label: "Graduated / Inactive" },
+                  { value: "ALL", label: "All Statuses" },
+                ]}
+              />
             </div>
 
             {/* Action CTA + Confirmation Dialog */}
@@ -881,7 +892,12 @@ export default function BatchPromoteClient() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredStudents.map((student) => {
+                {filteredStudents
+                  .slice(
+                    (Math.min(page, Math.max(1, Math.ceil(filteredStudents.length / pageSize))) - 1) * pageSize,
+                    Math.min(page, Math.max(1, Math.ceil(filteredStudents.length / pageSize))) * pageSize
+                  )
+                  .map((student) => {
                     const isSelected = selectedIds.includes(student.StudentID);
                     const outcome = getStudentOutcomePreview(student);
 
@@ -984,6 +1000,19 @@ export default function BatchPromoteClient() {
                   })}
               </TableBody>
             </Table>
+            )}
+            {filteredStudents.length > 0 && (
+              <PaginationBar
+                currentPage={Math.min(page, Math.max(1, Math.ceil(filteredStudents.length / pageSize)))}
+                totalItems={filteredStudents.length}
+                pageSize={pageSize}
+                itemLabel="students"
+                onPageChange={(nextPage) => setPage(nextPage)}
+                onPageSizeChange={(nextSize) => {
+                  setPageSize(nextSize);
+                  setPage(1);
+                }}
+              />
             )}
           </div>
         </CardContent>
