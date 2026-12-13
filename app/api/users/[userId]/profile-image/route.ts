@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import sharp from "sharp";
 import { revalidatePath } from "next/cache";
 
 export const runtime = "nodejs";
@@ -121,11 +120,21 @@ export async function POST(
     }
 
     const inputBuffer = Buffer.from(await file.arrayBuffer());
-    const webpBuffer = await sharp(inputBuffer)
-      .rotate()
-      .resize(512, 512, { fit: "cover" })
-      .webp({ quality: 82 })
-      .toBuffer();
+    let outputBuffer: Buffer = inputBuffer;
+    let outputContentType = file.type.toLowerCase() === "image/webp" ? "image/webp" : file.type.toLowerCase();
+
+    try {
+      const sharpMod = await import("sharp");
+      const sharpFn = sharpMod.default;
+      outputBuffer = await sharpFn(inputBuffer)
+        .rotate()
+        .resize(512, 512, { fit: "cover" })
+        .webp({ quality: 82 })
+        .toBuffer();
+      outputContentType = "image/webp";
+    } catch (sharpErr) {
+      console.warn("Sharp unavailable in runtime; using client-cropped image:", sharpErr);
+    }
 
     const newPath = buildProfileImagePath(targetUser.CollegeID, targetUser.UserID);
     const supabase = getSupabaseAdminClient();
@@ -133,8 +142,8 @@ export async function POST(
     // Always upload the new image before deleting the previous one
     const { error: uploadError } = await supabase.storage
       .from(PROFILE_IMAGES_BUCKET)
-      .upload(newPath, webpBuffer, {
-        contentType: "image/webp",
+      .upload(newPath, outputBuffer, {
+        contentType: outputContentType,
         cacheControl: "3600",
         upsert: false,
       });
