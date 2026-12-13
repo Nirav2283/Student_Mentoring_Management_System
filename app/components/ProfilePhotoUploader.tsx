@@ -32,9 +32,10 @@ async function getCroppedImageBlob(
     img.src = imageSrc;
   });
 
+  const targetSize = Math.min(1024, Math.max(1, Math.round(pixelCrop.width)));
   const canvas = document.createElement("canvas");
-  canvas.width = pixelCrop.width;
-  canvas.height = pixelCrop.height;
+  canvas.width = targetSize;
+  canvas.height = targetSize;
   const ctx = canvas.getContext("2d");
   if (!ctx) {
     throw new Error("Canvas context unavailable");
@@ -48,8 +49,8 @@ async function getCroppedImageBlob(
     pixelCrop.height,
     0,
     0,
-    pixelCrop.width,
-    pixelCrop.height
+    targetSize,
+    targetSize
   );
 
   return new Promise<Blob>((resolve, reject) => {
@@ -62,9 +63,20 @@ async function getCroppedImageBlob(
         resolve(blob);
       },
       "image/webp",
-      0.92
+      0.85
     );
   });
+}
+
+async function parseJsonSafe(res: Response): Promise<{ success?: boolean; message?: string; signedUrl?: string | null }> {
+  const contentType = res.headers.get("content-type") || "";
+  if (!contentType.includes("application/json")) {
+    return {
+      success: false,
+      message: `Upload request failed (HTTP ${res.status}).`,
+    };
+  }
+  return res.json();
 }
 
 interface ProfilePhotoUploaderProps {
@@ -163,7 +175,7 @@ export function ProfilePhotoUploader({
           method: "POST",
           body: formData,
         });
-        const data = await res.json();
+        const data = await parseJsonSafe(res);
         if (!res.ok || !data.success) {
           toast.error(data.message || "Failed to upload profile photo.");
           return;
@@ -212,7 +224,7 @@ export function ProfilePhotoUploader({
       const res = await fetch(`/api/users/${userId}/profile-image`, {
         method: "DELETE",
       });
-      const data = await res.json();
+      const data = await parseJsonSafe(res);
       if (!res.ok || !data.success) {
         toast.error(data.message || "Failed to remove profile photo.");
         return;

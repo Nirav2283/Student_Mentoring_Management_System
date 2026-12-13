@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import sharp from "sharp";
 import { revalidatePath } from "next/cache";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
 import {
