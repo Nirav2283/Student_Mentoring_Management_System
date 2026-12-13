@@ -5,7 +5,7 @@ export const PROFILE_IMAGES_BUCKET = "profile-images";
 export const SIGNED_URL_EXPIRES_IN = 3600;
 
 function getSupabaseUrl(): string | undefined {
-  return process.env.PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+  return process.env.SUPABASE_URL || process.env.SUPABASE_URL;
 }
 
 function getSupabaseServiceKey(): string | undefined {
@@ -21,7 +21,7 @@ export function getSupabaseAdminClient(): SupabaseClient {
   const serviceKey = getSupabaseServiceKey();
   if (!url || !serviceKey) {
     throw new Error(
-      "Supabase storage is not configured. Please set PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY."
+      "Supabase storage is not configured. Please set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY."
     );
   }
   return createClient(url, serviceKey, {
