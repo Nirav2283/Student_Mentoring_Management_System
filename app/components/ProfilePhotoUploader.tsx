@@ -82,6 +82,9 @@ async function parseJsonSafe(res: Response): Promise<{ success?: boolean; messag
 interface ProfilePhotoUploaderProps {
   name: string;
   userId?: number;
+  uploadEndpoint?: string;
+  title?: string;
+  description?: string;
   initialImageUrl?: string | null;
   onPendingFileChange?: (file: File | null) => void;
   onUploaded?: (signedUrl: string | null) => void;
@@ -90,10 +93,15 @@ interface ProfilePhotoUploaderProps {
 export function ProfilePhotoUploader({
   name,
   userId,
+  uploadEndpoint,
+  title = "Profile Picture",
+  description = "Click to upload or drag & drop a JPEG, PNG, or WebP image (max 5 MB). Automatically cropped & optimized to WebP.",
   initialImageUrl = null,
   onPendingFileChange,
   onUploaded,
 }: ProfilePhotoUploaderProps) {
+  const resolvedEndpoint =
+    uploadEndpoint || (userId ? `/api/users/${userId}/profile-image` : undefined);
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -166,12 +174,12 @@ export function ProfilePhotoUploader({
         type: "image/webp",
       });
 
-      if (userId) {
-        // Immediate upload for existing user
+      if (resolvedEndpoint) {
+        // Immediate upload for existing user or college logo
         const formData = new FormData();
         formData.append("file", croppedFile);
 
-        const res = await fetch(`/api/users/${userId}/profile-image`, {
+        const res = await fetch(resolvedEndpoint, {
           method: "POST",
           body: formData,
         });
@@ -210,7 +218,7 @@ export function ProfilePhotoUploader({
   const handleRemovePhoto = async () => {
     if (!previewUrl) return;
 
-    if (!userId) {
+    if (!resolvedEndpoint) {
       if (objectPreviewUrl) URL.revokeObjectURL(objectPreviewUrl);
       setObjectPreviewUrl(null);
       setPreviewUrl(null);
@@ -221,7 +229,7 @@ export function ProfilePhotoUploader({
 
     try {
       setBusy(true);
-      const res = await fetch(`/api/users/${userId}/profile-image`, {
+      const res = await fetch(resolvedEndpoint, {
         method: "DELETE",
       });
       const data = await parseJsonSafe(res);
@@ -265,9 +273,9 @@ export function ProfilePhotoUploader({
 
         <div className="flex-1 space-y-2">
           <div>
-            <p className="text-sm font-bold text-foreground">Profile Picture</p>
+            <p className="text-sm font-bold text-foreground">{title}</p>
             <p className="text-xs text-muted-foreground">
-              Click to upload or drag &amp; drop a JPEG, PNG, or WebP image (max 5 MB).
+              {description}
             </p>
           </div>
 

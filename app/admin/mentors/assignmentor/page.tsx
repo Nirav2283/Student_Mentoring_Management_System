@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { toast } from "sonner";
-import { Users, UserCheck } from "lucide-react";
+import { Users, UserCheck, Search, X, Pencil } from "lucide-react";
+import { Input } from "@/app/components/ui/input";
 import { EmptyState } from "@/app/components/EmptyState";
 import { PaginationBar } from "@/app/components/PaginationBar";
 import { ThemedSelect } from "@/app/components/ui/themed-select";
@@ -20,7 +21,9 @@ import {
 import { trackedFetch } from "@/app/lib/trackedFetch";
 import {
   DESCRIPTION_MAX_LENGTH,
+  BulkMentorshipAssignmentSchema,
   MentorshipAssignmentSchema,
+  UpdateMentorshipDatesSchema,
   formatZodErrorMessage,
 } from "@/app/lib/validation";
 import {
@@ -44,8 +47,29 @@ const MentorshipManager = () => {
   const [activePage, setActivePage] = useState(1);
   const [assignPage, setAssignPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [departmentFilter, setDepartmentFilter] = useState("ALL");
 
   const [formData, setFormData] = useState<{ [key: number]: any }>({});
+  const [selectedStudentIds, setSelectedStudentIds] = useState<number[]>([]);
+  const [bulkMentorId, setBulkMentorId] = useState("");
+  const [bulkFromDate, setBulkFromDate] = useState(() =>
+    new Date().toISOString().split("T")[0]
+  );
+  const [bulkToDate, setBulkToDate] = useState("");
+  const [bulkDescription, setBulkDescription] = useState("");
+  const [bulkSubmitting, setBulkSubmitting] = useState(false);
+  const [selectedActiveIds, setSelectedActiveIds] = useState<number[]>([]);
+  const [bulkEnding, setBulkEnding] = useState(false);
+  const [editingMapping, setEditingMapping] = useState<{
+    studentMentorId: number;
+    studentName: string;
+    mentorName: string;
+    fromDate: string;
+    toDate: string;
+    description: string;
+  } | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const fetchData = async (nextPageSize = pageSize) => {
     try {
@@ -128,6 +152,242 @@ const MentorshipManager = () => {
     }
   };
 
+  const toggleStudentSelection = (studentId: number) => {
+    setSelectedStudentIds((prev) =>
+      prev.includes(studentId)
+        ? prev.filter((id) => id !== studentId)
+        : [...prev, studentId]
+    );
+  };
+
+  const departments = useMemo(() => {
+    const set = new Set<string>();
+    for (const row of activeMappings) {
+      const sDept = row.student?.department?.DepartmentName?.trim();
+      const mDept = row.mentor?.department?.DepartmentName?.trim();
+      if (sDept) set.add(sDept);
+      if (mDept) set.add(mDept);
+    }
+    for (const s of unassignedStudents) {
+      const dept = s.department?.DepartmentName?.trim();
+      if (dept) set.add(dept);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [activeMappings, unassignedStudents]);
+
+  const filteredActiveMappings = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return activeMappings.filter((row) => {
+      const studentDept = (row.student?.department?.DepartmentName || "").trim();
+      const mentorDept = (row.mentor?.department?.DepartmentName || "").trim();
+      if (
+        departmentFilter !== "ALL" &&
+        studentDept !== departmentFilter &&
+        mentorDept !== departmentFilter
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      const studentName = (row.student?.StudentName || "").toLowerCase();
+      const enrollmentNo = (row.student?.EnrollmentNo || "").toLowerCase();
+      const mentorName = (row.mentor?.MentorName || "").toLowerCase();
+      return (
+        studentName.includes(q) ||
+        enrollmentNo.includes(q) ||
+        mentorName.includes(q) ||
+        studentDept.toLowerCase().includes(q) ||
+        mentorDept.toLowerCase().includes(q)
+      );
+    });
+  }, [activeMappings, searchQuery, departmentFilter]);
+
+  const filteredUnassignedStudents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return unassignedStudents.filter((student) => {
+      const dept = (student.department?.DepartmentName || "").trim();
+      if (departmentFilter !== "ALL" && dept !== departmentFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const name = (student.StudentName || "").toLowerCase();
+      const enrollmentNo = (student.EnrollmentNo || "").toLowerCase();
+      return (
+        name.includes(q) ||
+        enrollmentNo.includes(q) ||
+        dept.toLowerCase().includes(q)
+      );
+    });
+  }, [unassignedStudents, searchQuery, departmentFilter]);
+
+  const hasActiveFilter = searchQuery.trim() !== "" || departmentFilter !== "ALL";
+
+  const clearFilters = () => {
+    setSearchQuery("");
+    setDepartmentFilter("ALL");
+    setActivePage(1);
+    setAssignPage(1);
+  };
+
+  const pagedActiveMappings = filteredActiveMappings.slice(
+    (activePage - 1) * pageSize,
+    activePage * pageSize
+  );
+  const allActivePageSelected =
+    pagedActiveMappings.length > 0 &&
+    pagedActiveMappings.every((m) => selectedActiveIds.includes(m.StudentMentorID));
+
+  const toggleActiveSelection = (studentMentorId: number) => {
+    setSelectedActiveIds((prev) =>
+      prev.includes(studentMentorId)
+        ? prev.filter((id) => id !== studentMentorId)
+        : [...prev, studentMentorId]
+    );
+  };
+
+  const toggleActivePageSelection = () => {
+    const pageIds = pagedActiveMappings.map((m) => m.StudentMentorID);
+    if (allActivePageSelected) {
+      setSelectedActiveIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+    } else {
+      setSelectedActiveIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+    }
+  };
+
+  const handleBulkEndEarly = async () => {
+    if (selectedActiveIds.length === 0) return;
+    try {
+      setBulkEnding(true);
+      const response = await trackedFetch("/api/mentorship", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentMentorIds: selectedActiveIds }),
+      });
+      const result = await response.json();
+      if (response.ok && result.success) {
+        toast.success(result.message || "Selected mentorships ended successfully!");
+        setSelectedActiveIds([]);
+        fetchData();
+      } else {
+        toast.error(result.message || "Failed to end selected mentorships.");
+      }
+    } catch (err) {
+      console.error("Bulk end error:", err);
+      toast.error("An unexpected error occurred.");
+    } finally {
+      setBulkEnding(false);
+    }
+  };
+
+  const toDateInput = (raw: string | Date | null | undefined) => {
+    if (!raw) return "";
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return "";
+    return d.toISOString().split("T")[0];
+  };
+
+  const openEditMapping = (row: any) => {
+    setEditingMapping({
+      studentMentorId: row.StudentMentorID,
+      studentName: row.student?.StudentName || "Student",
+      mentorName: row.mentor?.MentorName || "Mentor",
+      fromDate: toDateInput(row.FromDate),
+      toDate: toDateInput(row.ToDate),
+      description: row.Description || "",
+    });
+  };
+
+  const handleSaveEditDates = async () => {
+    if (!editingMapping) return;
+    const parsed = UpdateMentorshipDatesSchema.safeParse({
+      studentMentorId: editingMapping.studentMentorId,
+      fromDate: editingMapping.fromDate,
+      toDate: editingMapping.toDate,
+      description: editingMapping.description,
+    });
+
+    if (!parsed.success) {
+      toast.warning(formatZodErrorMessage(parsed.error));
+      return;
+    }
+
+    try {
+      setSavingEdit(true);
+      const response = await trackedFetch("/api/mentorship", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed.data),
+      });
+      const result = await response.json();
+      if (response.ok && result.success) {
+        toast.success(result.message || "Mentorship dates updated!");
+        setEditingMapping(null);
+        fetchData();
+      } else {
+        toast.error(result.message || "Failed to update mentorship dates.");
+      }
+    } catch (err) {
+      console.error("Update mentorship error:", err);
+      toast.error("An unexpected error occurred.");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const pagedUnassignedStudents = filteredUnassignedStudents.slice(
+    (assignPage - 1) * pageSize,
+    assignPage * pageSize
+  );
+  const allPageSelected =
+    pagedUnassignedStudents.length > 0 &&
+    pagedUnassignedStudents.every((s) => selectedStudentIds.includes(s.StudentID));
+
+  const togglePageSelection = () => {
+    const pageIds = pagedUnassignedStudents.map((s) => s.StudentID);
+    if (allPageSelected) {
+      setSelectedStudentIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+    } else {
+      setSelectedStudentIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+    }
+  };
+
+  const handleBulkAssign = async () => {
+    const parsed = BulkMentorshipAssignmentSchema.safeParse({
+      studentIds: selectedStudentIds,
+      mentorId: bulkMentorId,
+      fromDate: bulkFromDate,
+      toDate: bulkToDate,
+      description: bulkDescription,
+    });
+
+    if (!parsed.success) {
+      toast.warning(formatZodErrorMessage(parsed.error));
+      return;
+    }
+
+    try {
+      setBulkSubmitting(true);
+      const response = await trackedFetch("/api/mentorship", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed.data),
+      });
+      const result = await response.json();
+      if (response.ok && result.success) {
+        toast.success(result.message || "Bulk mentorship assigned successfully!");
+        setSelectedStudentIds([]);
+        setBulkDescription("");
+        fetchData();
+      } else {
+        toast.error(result.message || "Bulk assignment failed.");
+      }
+    } catch (err) {
+      console.error("Bulk assignment error:", err);
+      toast.error("An unexpected error occurred during bulk assignment.");
+    } finally {
+      setBulkSubmitting(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="p-10 text-center font-bold text-primary">
@@ -197,24 +457,344 @@ const MentorshipManager = () => {
           </button>
         </div>
 
+        {/* Search & Department Filter Bar */}
+        <div className="mb-6 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between rounded-xl border border-border bg-card p-4 shadow-sm">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+            <Input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setActivePage(1);
+                setAssignPage(1);
+              }}
+              placeholder={
+                activeTab === "active"
+                  ? "Search by student name, enrollment, mentor, or department..."
+                  : "Search by student name, enrollment, or department..."
+              }
+              className="pl-9 pr-9 h-10"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  setSearchQuery("");
+                  setActivePage(1);
+                  setAssignPage(1);
+                }}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                <X className="size-4" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <div className="w-56">
+              <ThemedSelect
+                ariaLabel="Filter by department"
+                value={departmentFilter}
+                onChange={(val) => {
+                  setDepartmentFilter(val);
+                  setActivePage(1);
+                  setAssignPage(1);
+                }}
+                options={[
+                  { value: "ALL", label: "All Departments" },
+                  ...departments.map((dept) => ({
+                    value: dept,
+                    label: dept,
+                  })),
+                ]}
+                placeholder="All Departments"
+                searchable
+                searchPlaceholder="Search department..."
+                emptyText="No departments found"
+                triggerClassName="h-10"
+              />
+            </div>
+
+            {hasActiveFilter && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={clearFilters}
+                className="h-10 gap-1.5"
+              >
+                <X className="size-3.5" />
+                Reset
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Bulk End Early Bar (Active Mappings Tab) */}
+        {activeTab === "active" && filteredActiveMappings.length > 0 && (
+          <div className="mb-6 rounded-xl border border-border bg-card p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <div>
+                <h2 className="text-sm font-bold text-foreground">
+                  Bulk End Mentorships
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Select multiple active mappings to end them together, or edit dates per row.
+                </p>
+              </div>
+              <Badge variant="secondary">
+                {selectedActiveIds.length} selected
+              </Badge>
+              {filteredActiveMappings.length > pagedActiveMappings.length && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedActiveIds(
+                      filteredActiveMappings.map((m) => m.StudentMentorID)
+                    )
+                  }
+                  className="text-xs font-semibold text-primary hover:underline"
+                >
+                  Select all {filteredActiveMappings.length}
+                </button>
+              )}
+              {selectedActiveIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedActiveIds([])}
+                  className="text-xs font-semibold text-muted-foreground hover:text-foreground hover:underline"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={bulkEnding || selectedActiveIds.length === 0}
+                >
+                  {bulkEnding
+                    ? "Ending..."
+                    : `End Selected Early (${selectedActiveIds.length})`}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>
+                    End {selectedActiveIds.length} Mentorship
+                    {selectedActiveIds.length === 1 ? "" : "s"}?
+                  </AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Are you sure you want to end the {selectedActiveIds.length} selected
+                    mentorship{selectedActiveIds.length === 1 ? "" : "s"} early? Past
+                    session history will be preserved, and these students will become
+                    available for reassignment.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleBulkEndEarly}>
+                    End Selected
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
+        )}
+
+        {/* Bulk Assignment Bar (Assign New Tab) */}
+        {activeTab === "assign" && filteredUnassignedStudents.length > 0 && (
+          <div className="mb-6 rounded-xl border border-border bg-card p-5 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-foreground">
+                  Bulk Mentor Assignment
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Select multiple students from the table below and assign them to one mentor in a single click.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 text-xs">
+                <Badge variant="secondary">
+                  {selectedStudentIds.length} selected
+                </Badge>
+                {filteredUnassignedStudents.length > pagedUnassignedStudents.length && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedStudentIds(filteredUnassignedStudents.map((s) => s.StudentID))
+                    }
+                    className="font-semibold text-primary hover:underline"
+                  >
+                    Select all {filteredUnassignedStudents.length}
+                  </button>
+                )}
+                {selectedStudentIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedStudentIds([])}
+                    className="font-semibold text-muted-foreground hover:text-foreground hover:underline"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+              <div className="md:col-span-4 space-y-1">
+                <label className="text-xs font-semibold text-muted-foreground">
+                  Mentor<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                </label>
+                <ThemedSelect
+                  value={bulkMentorId}
+                  onChange={(val) => setBulkMentorId(val)}
+                  options={mentors.map((m) => ({
+                    value: String(m.MentorID),
+                    label: m.MentorName,
+                  }))}
+                  placeholder="Select Mentor..."
+                  searchable
+                  searchPlaceholder="Search mentor..."
+                  emptyText="No mentors found"
+                  ariaLabel="Bulk select mentor"
+                  triggerClassName="bg-muted h-10"
+                />
+              </div>
+
+              <div className="md:col-span-2 space-y-1">
+                <label className="text-xs font-semibold text-muted-foreground">
+                  From Date<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                </label>
+                <input
+                  type="date"
+                  value={bulkFromDate}
+                  onChange={(e) => setBulkFromDate(e.target.value)}
+                  className="h-10 w-full rounded-lg border border-border bg-muted px-3 text-xs font-medium outline-none focus:ring-2 focus:ring-ring"
+                />
+              </div>
+
+              <div className="md:col-span-2 space-y-1">
+                <label className="text-xs font-semibold text-muted-foreground">
+                  To Date
+                </label>
+                <input
+                  type="date"
+                  value={bulkToDate}
+                  onChange={(e) => setBulkToDate(e.target.value)}
+                  className="h-10 w-full rounded-lg border border-border bg-muted px-3 text-xs font-medium outline-none focus:ring-2 focus:ring-ring"
+                />
+              </div>
+
+              <div className="md:col-span-2 space-y-1">
+                <label className="text-xs font-semibold text-muted-foreground">
+                  Description
+                </label>
+                <input
+                  type="text"
+                  maxLength={DESCRIPTION_MAX_LENGTH}
+                  value={bulkDescription}
+                  onChange={(e) => setBulkDescription(e.target.value)}
+                  placeholder="Optional note..."
+                  className="h-10 w-full rounded-lg border border-border bg-muted px-3 text-xs font-medium outline-none focus:ring-2 focus:ring-ring"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <Button
+                  type="button"
+                  disabled={
+                    bulkSubmitting ||
+                    selectedStudentIds.length === 0 ||
+                    !bulkMentorId
+                  }
+                  onClick={handleBulkAssign}
+                  className="w-full h-10"
+                >
+                  {bulkSubmitting
+                    ? "Assigning..."
+                    : `Assign (${selectedStudentIds.length})`}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Table Container */}
         <div className="bg-card border border-border rounded-xl overflow-hidden shadow-sm">
-          {activeTab === "active" && activeMappings.length === 0 ? (
+          {activeTab === "active" && filteredActiveMappings.length === 0 ? (
             <EmptyState
               icon={<UserCheck className="size-6" />}
-              title="No active mentorship mappings"
-              description="There are currently no students paired with mentors. Switch to the 'Assign New' tab to create pairings."
+              title={
+                activeMappings.length === 0
+                  ? "No active mentorship mappings"
+                  : "No matching mappings found"
+              }
+              description={
+                activeMappings.length === 0
+                  ? "There are currently no students paired with mentors. Switch to the 'Assign New' tab to create pairings."
+                  : "Try a different student name, mentor name, or department filter."
+              }
+              action={
+                hasActiveFilter ? (
+                  <Button variant="outline" onClick={clearFilters}>
+                    Clear Filters
+                  </Button>
+                ) : undefined
+              }
             />
-          ) : activeTab === "assign" && unassignedStudents.length === 0 ? (
+          ) : activeTab === "assign" && filteredUnassignedStudents.length === 0 ? (
             <EmptyState
               icon={<Users className="size-6" />}
-              title="All students are assigned"
-              description="Every active student currently has a mentor assigned, or no students have been added yet."
+              title={
+                unassignedStudents.length === 0
+                  ? "All students are assigned"
+                  : "No matching students found"
+              }
+              description={
+                unassignedStudents.length === 0
+                  ? "Every active student currently has a mentor assigned, or no students have been added yet."
+                  : "Try a different student name or department filter."
+              }
+              action={
+                hasActiveFilter ? (
+                  <Button variant="outline" onClick={clearFilters}>
+                    Clear Filters
+                  </Button>
+                ) : undefined
+              }
             />
           ) : (
             <Table>
               <TableHeader>
                 <TableRow className="bg-muted/50">
+                  <TableHead className="w-12">
+                    <input
+                      type="checkbox"
+                      aria-label={
+                        activeTab === "active"
+                          ? "Select all mappings on this page"
+                          : "Select all students on this page"
+                      }
+                      checked={
+                        activeTab === "active"
+                          ? allActivePageSelected
+                          : allPageSelected
+                      }
+                      onChange={
+                        activeTab === "active"
+                          ? toggleActivePageSelection
+                          : togglePageSelection
+                      }
+                      className="size-4 rounded border-border accent-amber-500 cursor-pointer"
+                    />
+                  </TableHead>
                   <TableHead>Student Details</TableHead>
                   <TableHead>
                     {activeTab === "active"
@@ -232,10 +812,22 @@ const MentorshipManager = () => {
               <TableBody>
                 {/* ACTIVE TAB */}
                 {activeTab === "active" &&
-                  activeMappings
-                    .slice((activePage - 1) * pageSize, activePage * pageSize)
-                    .map((row, idx) => (
-                      <TableRow key={idx} className="group">
+                  pagedActiveMappings.map((row) => {
+                    const isChecked = selectedActiveIds.includes(row.StudentMentorID);
+                    return (
+                      <TableRow
+                        key={row.StudentMentorID}
+                        className={`group ${isChecked ? "bg-primary/5" : ""}`}
+                      >
+                        <TableCell>
+                          <input
+                            type="checkbox"
+                            aria-label={`Select mentorship for ${row.student?.StudentName}`}
+                            checked={isChecked}
+                            onChange={() => toggleActiveSelection(row.StudentMentorID)}
+                            className="size-4 rounded border-border accent-amber-500 cursor-pointer"
+                          />
+                        </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-4">
                             <ProfileAvatar
@@ -281,45 +873,70 @@ const MentorshipManager = () => {
                           </p>
                         </TableCell>
                         <TableCell className="text-right">
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                              <Button
-                                type="button"
-                                variant="destructive"
-                                size="sm"
-                              >
-                                End Early
-                              </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>End Mentorship?</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  Are you sure you want to end this mentorship between{" "}
-                                  <strong>{row.student?.StudentName}</strong> and{" "}
-                                  <strong>{row.mentor?.MentorName}</strong>? This action cannot be undone.
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction
-                                  onClick={() => handleUnassign(row.StudentMentorID)}
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => openEditMapping(row)}
+                              className="gap-1.5"
+                            >
+                              <Pencil className="size-3.5" />
+                              Edit
+                            </Button>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="destructive"
+                                  size="sm"
                                 >
-                                  End Mentorship
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
+                                  End Early
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>End Mentorship?</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    Are you sure you want to end this mentorship between{" "}
+                                    <strong>{row.student?.StudentName}</strong> and{" "}
+                                    <strong>{row.mentor?.MentorName}</strong>? This action cannot be undone.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    onClick={() => handleUnassign(row.StudentMentorID)}
+                                  >
+                                    End Mentorship
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </div>
                         </TableCell>
                       </TableRow>
-                    ))}
+                    );
+                  })}
 
                 {/* ASSIGN TAB */}
                 {activeTab === "assign" &&
-                  unassignedStudents
-                    .slice((assignPage - 1) * pageSize, assignPage * pageSize)
-                    .map((student) => (
-                      <TableRow key={student.StudentID} className="group">
+                  pagedUnassignedStudents.map((student) => {
+                    const isChecked = selectedStudentIds.includes(student.StudentID);
+                    return (
+                      <TableRow
+                        key={student.StudentID}
+                        className={`group ${isChecked ? "bg-primary/5" : ""}`}
+                      >
+                        <TableCell>
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${student.StudentName}`}
+                            checked={isChecked}
+                            onChange={() => toggleStudentSelection(student.StudentID)}
+                            className="size-4 rounded border-border accent-amber-500 cursor-pointer"
+                          />
+                        </TableCell>
                         <TableCell>
                           <div className="font-bold text-sm text-foreground">
                             {student.StudentName}
@@ -413,14 +1030,15 @@ const MentorshipManager = () => {
                           </Button>
                         </TableCell>
                       </TableRow>
-                    ))}
+                    );
+                  })}
               </TableBody>
             </Table>
           )}
-          {activeTab === "active" && activeMappings.length > 0 && (
+          {activeTab === "active" && filteredActiveMappings.length > 0 && (
             <PaginationBar
               currentPage={activePage}
-              totalItems={activeMappings.length}
+              totalItems={filteredActiveMappings.length}
               pageSize={pageSize}
               itemLabel="mappings"
               onPageChange={setActivePage}
@@ -431,10 +1049,10 @@ const MentorshipManager = () => {
               }}
             />
           )}
-          {activeTab === "assign" && unassignedStudents.length > 0 && (
+          {activeTab === "assign" && filteredUnassignedStudents.length > 0 && (
             <PaginationBar
               currentPage={assignPage}
-              totalItems={unassignedStudents.length}
+              totalItems={filteredUnassignedStudents.length}
               pageSize={pageSize}
               itemLabel="students"
               onPageChange={setAssignPage}
@@ -446,6 +1064,117 @@ const MentorshipManager = () => {
             />
           )}
         </div>
+
+        {/* Edit Mentorship Dates Modal */}
+        {editingMapping && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+            <div className="w-full max-w-md rounded-2xl border border-border bg-card shadow-2xl overflow-hidden">
+              <div className="flex items-center justify-between border-b border-border px-5 py-4">
+                <div>
+                  <h3 className="text-base font-bold text-foreground">
+                    Edit Mentorship Dates
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {editingMapping.studentName} · {editingMapping.mentorName}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={savingEdit}
+                  onClick={() => setEditingMapping(null)}
+                  className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+
+              <div className="space-y-4 p-5">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-foreground">
+                    Start Date<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={editingMapping.fromDate}
+                    onChange={(e) =>
+                      setEditingMapping((prev) =>
+                        prev ? { ...prev, fromDate: e.target.value } : null
+                      )
+                    }
+                    className="h-10 w-full rounded-lg border border-border bg-muted px-3 text-sm font-medium outline-none focus:ring-2 focus:ring-ring"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-semibold text-foreground">
+                      End Date (Optional)
+                    </label>
+                    {editingMapping.toDate && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingMapping((prev) =>
+                            prev ? { ...prev, toDate: "" } : null
+                          )
+                        }
+                        className="text-xs font-semibold text-primary hover:underline"
+                      >
+                        Clear end date
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="date"
+                    value={editingMapping.toDate}
+                    onChange={(e) =>
+                      setEditingMapping((prev) =>
+                        prev ? { ...prev, toDate: e.target.value } : null
+                      )
+                    }
+                    className="h-10 w-full rounded-lg border border-border bg-muted px-3 text-sm font-medium outline-none focus:ring-2 focus:ring-ring"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-foreground">
+                    Description (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={DESCRIPTION_MAX_LENGTH}
+                    value={editingMapping.description}
+                    onChange={(e) =>
+                      setEditingMapping((prev) =>
+                        prev ? { ...prev, description: e.target.value } : null
+                      )
+                    }
+                    placeholder="Mentorship note..."
+                    className="h-10 w-full rounded-lg border border-border bg-muted px-3 text-sm font-medium outline-none focus:ring-2 focus:ring-ring"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={savingEdit}
+                    onClick={() => setEditingMapping(null)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={savingEdit}
+                    onClick={handleSaveEditDates}
+                  >
+                    {savingEdit ? "Saving..." : "Save Changes"}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
     </div>
   );

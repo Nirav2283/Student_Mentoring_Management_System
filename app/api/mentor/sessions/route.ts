@@ -91,6 +91,28 @@ export async function POST(req: Request) {
             );
         }
 
+        if (assignment.FromDate > new Date()) {
+            return NextResponse.json(
+                { success: false, message: "Cannot record a session for an upcoming mentorship before its start date" },
+                { status: 400 }
+            );
+        }
+
+        if (NextMentoringDate && assignment.ToDate) {
+            const nextDate = new Date(NextMentoringDate);
+            const pairingEnd = new Date(assignment.ToDate);
+            pairingEnd.setHours(23, 59, 59, 999);
+            if (nextDate > pairingEnd) {
+                return NextResponse.json(
+                    {
+                        success: false,
+                        message: `Next mentoring date cannot be after pairing end date (${assignment.ToDate.toISOString().split("T")[0]})`,
+                    },
+                    { status: 400 }
+                );
+            }
+        }
+
         const session = await prisma.$transaction(async (tx) => {
             if (IntakeID) {
                 const claimedIntake = await tx.prementoringintake.updateMany({

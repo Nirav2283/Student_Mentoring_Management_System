@@ -260,6 +260,72 @@ export const MentorshipAssignmentSchema = z
     }
   );
 
+export const BulkMentorshipAssignmentSchema = z
+  .object({
+    studentIds: z
+      .array(z.coerce.number().int().positive("Valid student is required"))
+      .min(1, "Please select at least one student")
+      .max(200, "You can assign up to 200 students at a time"),
+    mentorId: z.coerce
+      .number({ message: "Please select a mentor" })
+      .int("Please select a mentor")
+      .positive("Please select a mentor"),
+    fromDate: z
+      .string()
+      .trim()
+      .min(1, "Start date is required")
+      .refine((v) => !Number.isNaN(new Date(v).getTime()), "Invalid start date"),
+    toDate: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .refine((v) => !Number.isNaN(new Date(v).getTime()), "Invalid end date")
+        .optional()
+    ),
+    description: optionalDescriptionSchema,
+  })
+  .refine(
+    (data) => {
+      if (!data.toDate) return true;
+      return new Date(data.toDate) > new Date(data.fromDate);
+    },
+    {
+      message: "End date must be after start date",
+      path: ["toDate"],
+    }
+  );
+
+export const UpdateMentorshipDatesSchema = z
+  .object({
+    studentMentorId: z.coerce
+      .number()
+      .int()
+      .positive("Valid mentorship ID is required"),
+    fromDate: z
+      .string()
+      .trim()
+      .min(1, "Start date is required")
+      .refine((v) => !Number.isNaN(new Date(v).getTime()), "Invalid start date"),
+    toDate: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .refine((v) => !Number.isNaN(new Date(v).getTime()), "Invalid end date")
+        .optional()
+    ),
+    description: optionalDescriptionSchema,
+  })
+  .refine(
+    (data) => {
+      if (!data.toDate) return true;
+      return new Date(data.toDate) > new Date(data.fromDate);
+    },
+    {
+      message: "End date must be after start date",
+      path: ["toDate"],
+    }
+  );
+
 export const MentoringSessionSchema = z
   .object({
     StudentMentorID: z.coerce

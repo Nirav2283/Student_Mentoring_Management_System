@@ -24,14 +24,16 @@ export async function GET() {
             );
         }
 
+        const now = new Date();
         const assignedStudents = await prisma.studentmentor.findMany({
             where: {
                 MentorID: mentor.MentorID,
                 CollegeID: user.CollegeID,
+                FromDate: { lte: now },
                 student: { NOT: { Status: false } },
                 OR: [
                     { ToDate: null },
-                    { ToDate: { gt: new Date() } }
+                    { ToDate: { gt: now } }
                 ]
             },
             include: {
@@ -48,7 +50,8 @@ export async function GET() {
             StudentName: mapping.student.StudentName,
             Department: mapping.student.department?.DepartmentName || "Unassigned",
             ParentMobileNo: mapping.student.ParentMobileNo ?? null,
-            StudentMentorID: mapping.StudentMentorID
+            StudentMentorID: mapping.StudentMentorID,
+            ToDate: mapping.ToDate ? mapping.ToDate.toISOString().split("T")[0] : null,
         }));
 
         return NextResponse.json({ success: true, students });

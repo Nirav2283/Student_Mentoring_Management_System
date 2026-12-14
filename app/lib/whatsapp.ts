@@ -32,12 +32,31 @@ export function buildStudentReminderMessage(params: {
   studentName: string;
   mentorName: string;
   meetingDate?: Date | string | null;
+  pairingEndDate?: Date | string | null;
+  isPendingReminder?: boolean;
   isAbsentFollowUp?: boolean;
 }): string {
   const firstName = params.studentName.trim().split(/\s+/)[0] || params.studentName;
 
   if (params.isAbsentFollowUp) {
     return `Hi ${firstName}, I missed you at our recent mentoring session. Please reply with a convenient time so we can catch up soon. — ${params.mentorName}`;
+  }
+
+  if (params.isPendingReminder) {
+    if (params.pairingEndDate) {
+      const end = new Date(params.pairingEndDate);
+      const formattedEnd = Number.isNaN(end.getTime())
+        ? ""
+        : end.toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          });
+      if (formattedEnd) {
+        return `Hi ${firstName}, please connect with me for your pending mentoring session before ${formattedEnd}. — ${params.mentorName}`;
+      }
+    }
+    return `Hi ${firstName}, please connect with me for your pending mentoring session as soon as possible before the end of the semester. — ${params.mentorName}`;
   }
 
   if (params.meetingDate) {

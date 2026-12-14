@@ -2,7 +2,12 @@ import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
 import { createSignedProfileImageUrls } from "@/app/lib/supabaseStorage";
 import { NextResponse } from "next/server";
-import { MentorshipAssignmentSchema, formatZodErrorMessage } from "@/app/lib/validation";
+import {
+  BulkMentorshipAssignmentSchema,
+  MentorshipAssignmentSchema,
+  UpdateMentorshipDatesSchema,
+  formatZodErrorMessage,
+} from "@/app/lib/validation";
 
 export async function GET() {
   const now = new Date();
@@ -101,6 +106,95 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
+
+    // Bulk assignment branch
+    if (Array.isArray(body?.studentIds)) {
+      const bulkParsed = BulkMentorshipAssignmentSchema.safeParse(body);
+      if (!bulkParsed.success) {
+        return NextResponse.json(
+          { success: false, message: formatZodErrorMessage(bulkParsed.error) },
+          { status: 400 }
+        );
+      }
+
+      const uniqueStudentIds = Array.from(new Set(bulkParsed.data.studentIds));
+      const { mentorId, fromDate, toDate, description } = bulkParsed.data;
+      const parsedFromDate = new Date(fromDate);
+      const parsedToDate = toDate ? new Date(toDate) : null;
+      const now = new Date();
+
+      const bulkResult = await prisma.$transaction(async (tx) => {
+        const mentor = await tx.mentor.findFirst({
+          where: { MentorID: mentorId, CollegeID: user.CollegeID },
+          select: { MentorID: true },
+        });
+        if (!mentor) {
+          return { error: "Selected mentor not found in your college", status: 404 as const };
+        }
+
+        const activeStudents = await tx.student.findMany({
+          where: {
+            StudentID: { in: uniqueStudentIds },
+            CollegeID: user.CollegeID,
+            NOT: { Status: false },
+          },
+          select: { StudentID: true },
+        });
+        const validIds = activeStudents.map((s) => s.StudentID);
+        if (validIds.length === 0) {
+          return { error: "No eligible active students found to assign", status: 400 as const };
+        }
+
+        const alreadyAssigned = await tx.studentmentor.findMany({
+          where: {
+            StudentID: { in: validIds },
+            CollegeID: user.CollegeID,
+            OR: [{ ToDate: null }, { ToDate: { gt: now } }],
+          },
+          select: { StudentID: true },
+        });
+        const assignedSet = new Set(alreadyAssigned.map((a) => a.StudentID));
+        const toCreateIds = validIds.filter((id) => !assignedSet.has(id));
+
+        if (toCreateIds.length === 0) {
+          return {
+            error: "All selected students already have an active mentor assignment",
+            status: 409 as const,
+          };
+        }
+
+        await tx.studentmentor.createMany({
+          data: toCreateIds.map((sid) => ({
+            CollegeID: user.CollegeID,
+            MentorID: mentor.MentorID,
+            StudentID: sid,
+            Description: description || null,
+            FromDate: parsedFromDate,
+            ToDate: parsedToDate,
+          })),
+        });
+
+        return {
+          assignedCount: toCreateIds.length,
+          skippedCount: uniqueStudentIds.length - toCreateIds.length,
+        };
+      });
+
+      if ("error" in bulkResult) {
+        return NextResponse.json(
+          { success: false, message: bulkResult.error },
+          { status: bulkResult.status }
+        );
+      }
+
+      return NextResponse.json({
+        success: true,
+        assignedCount: bulkResult.assignedCount,
+        skippedCount: bulkResult.skippedCount,
+        message: `Assigned ${bulkResult.assignedCount} student${bulkResult.assignedCount === 1 ? "" : "s"} successfully.`,
+      });
+    }
+
     const parsed = MentorshipAssignmentSchema.safeParse(body);
 
     if (!parsed.success) {
@@ -181,6 +275,66 @@ export async function POST(req: Request) {
   }
 }
 
+export async function PATCH(req: Request) {
+  try {
+    const user = await getSessionUser();
+    if (!user) {
+      return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
+    }
+    if (user.Role !== "ADMIN") {
+      return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
+    }
+
+    const body = await req.json();
+    const parsed = UpdateMentorshipDatesSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, message: formatZodErrorMessage(parsed.error) },
+        { status: 400 }
+      );
+    }
+
+    const { studentMentorId, fromDate, toDate, description } = parsed.data;
+
+    const existing = await prisma.studentmentor.findFirst({
+      where: {
+        StudentMentorID: studentMentorId,
+        CollegeID: user.CollegeID,
+      },
+      select: { StudentMentorID: true },
+    });
+
+    if (!existing) {
+      return NextResponse.json(
+        { success: false, message: "Mentorship assignment not found" },
+        { status: 404 }
+      );
+    }
+
+    const updated = await prisma.studentmentor.update({
+      where: { StudentMentorID: studentMentorId },
+      data: {
+        FromDate: new Date(fromDate),
+        ToDate: toDate ? new Date(toDate) : null,
+        ...(description !== undefined ? { Description: description || null } : {}),
+        UpdatedAt: new Date(),
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: "Mentorship dates updated successfully.",
+      updated,
+    });
+  } catch (error) {
+    console.error("PATCH mentorship error:", error);
+    return NextResponse.json(
+      { success: false, message: "Failed to update mentorship dates" },
+      { status: 500 }
+    );
+  }
+}
+
 export async function DELETE(req: Request) {
   try {
     const user = await getSessionUser();
@@ -192,6 +346,44 @@ export async function DELETE(req: Request) {
     }
 
     const body = await req.json();
+
+    if (Array.isArray(body?.studentMentorIds)) {
+      const uniqueIds = Array.from(
+        new Set(
+          body.studentMentorIds
+            .map((id: unknown) => Number(id))
+            .filter((id: number) => Number.isInteger(id) && id > 0)
+        )
+      ) as number[];
+
+      if (uniqueIds.length === 0) {
+        return NextResponse.json(
+          { success: false, message: "Please select at least one mentorship to end." },
+          { status: 400 }
+        );
+      }
+      if (uniqueIds.length > 200) {
+        return NextResponse.json(
+          { success: false, message: "You can end up to 200 mentorships at a time." },
+          { status: 400 }
+        );
+      }
+
+      const result = await prisma.studentmentor.updateMany({
+        where: {
+          StudentMentorID: { in: uniqueIds },
+          CollegeID: user.CollegeID,
+        },
+        data: { ToDate: new Date() },
+      });
+
+      return NextResponse.json({
+        success: true,
+        endedCount: result.count,
+        message: `Ended ${result.count} mentorship${result.count === 1 ? "" : "s"} successfully.`,
+      });
+    }
+
     const studentMentorId = Number(body?.studentMentorId);
 
     if (!Number.isInteger(studentMentorId) || studentMentorId <= 0) {

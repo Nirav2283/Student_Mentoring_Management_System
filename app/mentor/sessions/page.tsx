@@ -21,6 +21,7 @@ interface Student {
   Department: string;
   ParentMobileNo?: string | null;
   StudentMentorID: number;
+  ToDate?: string | null;
 }
 
 interface TranscriptEntry {
@@ -283,6 +284,21 @@ const SessionRecordForm = () => {
       const firstErr = Object.values(errs)[0] || 'Please fix the highlighted fields';
       setMessage({ type: 'error', text: firstErr });
       toast.warning(firstErr);
+      return;
+    }
+
+    const activeStudentForCheck = students.find(
+      (s) => s.StudentMentorID === Number(formData.StudentMentorID)
+    );
+    if (
+      formData.NextMentoringDate &&
+      activeStudentForCheck?.ToDate &&
+      formData.NextMentoringDate > activeStudentForCheck.ToDate
+    ) {
+      const endMsg = `Next mentoring date cannot be after pairing end date (${activeStudentForCheck.ToDate}).`;
+      setFieldErrors({ NextMentoringDate: endMsg });
+      setMessage({ type: 'error', text: endMsg });
+      toast.warning(endMsg);
       return;
     }
 
@@ -863,10 +879,31 @@ const SessionRecordForm = () => {
                   name="NextMentoringDate"
                   value={formData.NextMentoringDate}
                   onChange={handleChange}
+                  min={formData.DateOfMentoring || undefined}
+                  max={
+                    students.find(
+                      (s) => s.StudentMentorID === Number(formData.StudentMentorID)
+                    )?.ToDate || undefined
+                  }
                   className={`w-full bg-muted rounded-lg py-3 pl-11 focus:ring-2 focus:ring-primary/20 cursor-pointer text-sm font-medium ${fieldErrors.NextMentoringDate ? 'border border-red-500' : 'border-none'}`}
                   type="date"
                 />
               </div>
+              {students.find(
+                (s) => s.StudentMentorID === Number(formData.StudentMentorID)
+              )?.ToDate && (
+                  <p className="text-xs text-muted-foreground">
+                    Pairing ends on{" "}
+                    <span className="font-semibold text-foreground">
+                      {new Date(
+                        students.find(
+                          (s) => s.StudentMentorID === Number(formData.StudentMentorID)
+                        )!.ToDate!
+                      ).toLocaleDateString()}
+                    </span>
+                    . Next mentoring date must be on or before this date.
+                  </p>
+                )}
               {fieldErrors.NextMentoringDate && <p className="text-xs font-medium text-red-600">{fieldErrors.NextMentoringDate}</p>}
             </div>
             {/* <div className="p-4 bg-primary/5 rounded-xl flex gap-4 w-full md:w-1/2">
@@ -919,7 +956,7 @@ const SessionRecordForm = () => {
               type="button"
               onClick={() => router.back()}
             >
-              Discard Draft
+              Discard
             </button>
             <button
               disabled={loading}

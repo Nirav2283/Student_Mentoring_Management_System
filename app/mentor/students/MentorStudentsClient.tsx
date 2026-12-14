@@ -2,7 +2,8 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { Search, Eye, Users, X, ChevronDown } from "lucide-react";
+import { Search, Eye, Users, X, MessageCircle } from "lucide-react";
+import { buildStudentReminderMessage, buildWhatsAppUrl } from "@/app/lib/whatsapp";
 import { Card, CardContent } from "@/app/components/ui/card";
 import { Badge } from "@/app/components/ui/badge";
 import { ProfileAvatar } from "@/app/components/ProfileAvatar";
@@ -24,8 +25,14 @@ export interface MentorAssignedStudent {
   StudentID: number;
   StudentName: string;
   EnrollmentNo: string;
+  MobileNo?: string | null;
   Department: string | null;
   CurrentSem: number | null;
+  pairingStatus: "ACTIVE" | "UPCOMING";
+  fromDate: string;
+  toDate?: string | null;
+  mentoringStatus: "UPCOMING" | "PENDING" | "CONDUCTED";
+  nextMentoringDate: string | null;
   profileImageUrl?: string | null;
 }
 
@@ -41,8 +48,10 @@ function getInitials(name: string): string {
 
 export default function MentorStudentsClient({
   students,
+  mentorName,
 }: {
   students: MentorAssignedStudent[];
+  mentorName: string;
 }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
@@ -195,6 +204,8 @@ export default function MentorStudentsClient({
                     <TableHead>Enrollment Number</TableHead>
                     <TableHead>Department</TableHead>
                     <TableHead>Current Semester</TableHead>
+                    <TableHead>Pairing Status</TableHead>
+                    <TableHead>Mentoring Status</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -229,8 +240,81 @@ export default function MentorStudentsClient({
                       <TableCell className="text-muted-foreground font-medium">
                         {student.CurrentSem ?? "-"}
                       </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col items-start gap-1">
+                          <Badge
+                            variant={
+                              student.pairingStatus === "UPCOMING"
+                                ? "secondary"
+                                : "success"
+                            }
+                          >
+                            {student.pairingStatus === "UPCOMING"
+                              ? "Upcoming"
+                              : "Active"}
+                          </Badge>
+                          {student.pairingStatus === "UPCOMING" && (
+                            <span className="text-[11px] text-muted-foreground">
+                              Starts: {new Date(student.fromDate).toLocaleDateString()}
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {student.mentoringStatus === "UPCOMING" ? (
+                          <Badge variant="outline">Not Started</Badge>
+                        ) : student.mentoringStatus === "PENDING" ? (
+                          <div className="flex flex-col items-start gap-1">
+                            <Badge variant="warning">Pending</Badge>
+                            {student.nextMentoringDate && (
+                              <span className="text-[11px] text-muted-foreground">
+                                Next: {new Date(student.nextMentoringDate).toLocaleDateString()}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="flex flex-col items-start gap-1">
+                            <Badge variant="success">Conducted</Badge>
+                            <span className="text-[11px] text-muted-foreground">
+                              Next:{" "}
+                              {student.nextMentoringDate
+                                ? new Date(student.nextMentoringDate).toLocaleDateString()
+                                : "Not scheduled"}
+                            </span>
+                          </div>
+                        )}
+                      </TableCell>
                       <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex items-center justify-end gap-2">
+                          {student.pairingStatus === "ACTIVE" &&
+                            (() => {
+                              const waUrl = buildWhatsAppUrl(
+                                student.MobileNo,
+                                buildStudentReminderMessage({
+                                  studentName: student.StudentName,
+                                  mentorName,
+                                  meetingDate:
+                                    student.mentoringStatus === "CONDUCTED"
+                                      ? student.nextMentoringDate
+                                      : null,
+                                  pairingEndDate: student.toDate ?? null,
+                                  isPendingReminder:
+                                    student.mentoringStatus === "PENDING",
+                                })
+                              );
+                              return waUrl ? (
+                                <a
+                                  href={waUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={`Connect with ${student.StudentName} on WhatsApp`}
+                                  className="inline-flex items-center gap-1 rounded-md border border-emerald-600/30 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
+                                >
+                                  <MessageCircle className="size-3.5" />
+                                  WhatsApp
+                                </a>
+                              ) : null;
+                            })()}
                           <Link href={`/mentor/students/${student.StudentID}`}>
                             <Button
                               variant="ghost"

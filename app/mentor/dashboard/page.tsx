@@ -1,7 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Users, Calendar, TrendingUp, MessageCircle } from "lucide-react";
+import { Users, Calendar, TrendingUp, MessageCircle, Clock } from "lucide-react";
 import { getSessionUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
 import { createSignedProfileImageUrls } from "@/app/lib/supabaseStorage";
@@ -36,6 +36,11 @@ const MentorshipDashboard = async () => {
   if (!sessionUser || sessionUser.Role !== "MENTOR") redirect("/login");
 
   const now = new Date();
+  const todayStart = new Date(now);
+  todayStart.setHours(0, 0, 0, 0);
+  const todayEnd = new Date(now);
+  todayEnd.setHours(23, 59, 59, 999);
+
   const [mentor, activeStudentMentors] = await Promise.all([
     prisma.mentor.findFirst({
       where: { UserID: sessionUser.UserID, CollegeID: sessionUser.CollegeID },
@@ -45,21 +50,30 @@ const MentorshipDashboard = async () => {
       where: {
         CollegeID: sessionUser.CollegeID,
         mentor: { UserID: sessionUser.UserID, CollegeID: sessionUser.CollegeID },
+        student: { NOT: { Status: false } },
         OR: [{ ToDate: null }, { ToDate: { gt: now } }],
       },
       select: {
         StudentMentorID: true,
+        FromDate: true,
+        ToDate: true,
         student: {
           select: {
             StudentName: true,
             MobileNo: true,
+            CurrentSem: true,
+            department: { select: { DepartmentName: true } },
             users: { select: { ProfileImagePath: true } },
           },
         },
         studentmentoring: {
-          orderBy: { CreatedAt: "desc" },
+          orderBy: [{ DateOfMentoring: "desc" }, { CreatedAt: "desc" }],
           take: 1,
-          select: { NextMentoringDate: true, AttendanceStatus: true },
+          select: {
+            DateOfMentoring: true,
+            NextMentoringDate: true,
+            AttendanceStatus: true,
+          },
         },
       },
     }),
@@ -71,15 +85,51 @@ const MentorshipDashboard = async () => {
     activeStudentMentors.map((sm) => sm.student.users?.ProfileImagePath)
   );
 
-  const upcomingList = activeStudentMentors.filter((sm) => {
+  const upcomingPairings = activeStudentMentors.filter(
+    (sm) => sm.FromDate > todayEnd
+  );
+  const currentPairings = activeStudentMentors.filter(
+    (sm) => sm.FromDate <= todayEnd
+  );
+
+  const upcomingList = currentPairings.filter((sm) => {
     const lastSession = sm.studentmentoring[0];
-    return !lastSession || (lastSession.NextMentoringDate && lastSession.NextMentoringDate >= now);
+    return Boolean(
+      lastSession?.NextMentoringDate &&
+        lastSession.NextMentoringDate >= todayStart
+    );
   });
 
-  const pendingList = activeStudentMentors.filter((sm) => {
-    const lastSession = sm.studentmentoring[0];
-    return lastSession && lastSession.AttendanceStatus === "ABSENT";
-  });
+  const getDaysRemaining = (toDate: Date | null) => {
+    if (!toDate) return null;
+    const endDay = new Date(toDate);
+    endDay.setHours(0, 0, 0, 0);
+    return Math.round(
+      (endDay.getTime() - todayStart.getTime()) / (1000 * 60 * 60 * 24)
+    );
+  };
+
+  const pendingList = currentPairings
+    .filter((sm) => {
+      const lastSession = sm.studentmentoring[0];
+      if (!lastSession) return true;
+      const isAbsent = lastSession.AttendanceStatus === "ABSENT";
+      const isOverdue = Boolean(
+        lastSession.NextMentoringDate &&
+          lastSession.NextMentoringDate < todayStart
+      );
+      return isAbsent || isOverdue;
+    })
+    .sort((a, b) => {
+      const aDays = getDaysRemaining(a.ToDate);
+      const bDays = getDaysRemaining(b.ToDate);
+      const aExpiring = aDays !== null && aDays >= 0 && aDays <= 7;
+      const bExpiring = bDays !== null && bDays >= 0 && bDays <= 7;
+      if (aExpiring && !bExpiring) return -1;
+      if (!aExpiring && bExpiring) return 1;
+      if (aExpiring && bExpiring) return (aDays as number) - (bDays as number);
+      return 0;
+    });
 
   return (
     <div className="space-y-8 animate-fade-in">
@@ -94,8 +144,9 @@ const MentorshipDashboard = async () => {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <StatCard label="Total Students" value={activeStudentMentors.length} />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <StatCard label="Active Mentees" value={currentPairings.length} />
+        <StatCard label="Upcoming Pairings" value={upcomingPairings.length} />
         <StatCard label="Upcoming Meetings" value={upcomingList.length} />
         <StatCard label="Pending Mentoring" value={pendingList.length}
           trend={pendingList.length > 0 ? "Requires attention" : "Everything clear"}
@@ -130,7 +181,7 @@ const MentorshipDashboard = async () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {upcomingList.map((sm) => {
+                {upcomingList.slice(0, 5).map((sm) => {
                   const lastSession = sm.studentmentoring[0];
                   const dateText = lastSession?.NextMentoringDate
                     ? new Date(lastSession.NextMentoringDate).toLocaleDateString() : "Never Mentored";
@@ -186,11 +237,14 @@ const MentorshipDashboard = async () => {
 
         {/* Pending Students */}
         <Card>
-          <CardHeader>
+          <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="flex items-center gap-2">
               <Users className="size-5 text-foreground" />
               Pending Students
             </CardTitle>
+            <Link href="/mentor/students" className="text-sm text-muted-foreground font-semibold hover:text-foreground">
+              View All
+            </Link>
           </CardHeader>
           {pendingList.length === 0 ? (
             <EmptyState
@@ -208,17 +262,32 @@ const MentorshipDashboard = async () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {pendingList.map((sm) => {
+                {pendingList.slice(0, 5).map((sm) => {
+                  const lastSession = sm.studentmentoring[0];
+                  const isAbsent = lastSession?.AttendanceStatus === "ABSENT";
+                  const isUnmentored = !lastSession;
+                  const daysRemaining = getDaysRemaining(sm.ToDate);
+                  const isExpiringSoon =
+                    daysRemaining !== null && daysRemaining >= 0 && daysRemaining <= 7;
                   const waUrl = buildWhatsAppUrl(
                     sm.student.MobileNo,
                     buildStudentReminderMessage({
                       studentName: sm.student.StudentName,
                       mentorName: mentor.MentorName,
-                      isAbsentFollowUp: true,
+                      pairingEndDate: sm.ToDate,
+                      isPendingReminder: true,
+                      isAbsentFollowUp: isAbsent,
                     })
                   );
                   return (
-                  <TableRow key={sm.StudentMentorID}>
+                  <TableRow
+                    key={sm.StudentMentorID}
+                    className={
+                      isExpiringSoon
+                        ? "bg-amber-500/5 hover:bg-amber-500/10"
+                        : undefined
+                    }
+                  >
                     <TableCell>
                       <div className="flex items-center gap-3">
                         <ProfileAvatar
@@ -234,7 +303,38 @@ const MentorshipDashboard = async () => {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="destructive">Absent in last session</Badge>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {isUnmentored ? (
+                          <Badge variant="warning">
+                            Paired: {new Date(sm.FromDate).toLocaleDateString()} · Not mentored
+                          </Badge>
+                        ) : isAbsent ? (
+                          <Badge variant="destructive">Absent in last session</Badge>
+                        ) : (
+                          <Badge variant="warning">
+                            Missed:{" "}
+                            {lastSession?.NextMentoringDate
+                              ? new Date(lastSession.NextMentoringDate).toLocaleDateString()
+                              : "Scheduled"}
+                          </Badge>
+                        )}
+                        {isExpiringSoon && (
+                          <Badge
+                            variant={daysRemaining <= 2 ? "destructive" : "outline"}
+                            className={
+                              daysRemaining > 2
+                                ? "border-amber-500/50 bg-amber-50 text-amber-800"
+                                : undefined
+                            }
+                          >
+                            {daysRemaining === 0
+                              ? "Ends today"
+                              : daysRemaining === 1
+                                ? "Ends in 1 day"
+                                : `Ends in ${daysRemaining} days`}
+                          </Badge>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="text-right">
                       {waUrl ? (
@@ -260,6 +360,72 @@ const MentorshipDashboard = async () => {
           )}
         </Card>
       </div>
+
+      {/* Upcoming Pairings */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle className="flex items-center gap-2">
+            <Clock className="size-5 text-primary" />
+            Upcoming Pairings
+          </CardTitle>
+          <Link href="/mentor/students" className="text-sm text-muted-foreground font-semibold hover:text-foreground">
+            View All
+          </Link>
+        </CardHeader>
+        {upcomingPairings.length === 0 ? (
+          <EmptyState
+            icon={<Clock className="size-6" />}
+            title="No upcoming pairings"
+            description="All assigned students are already in active mentorship pairings."
+          />
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/50">
+                <TableHead>Student Name</TableHead>
+                <TableHead>Department</TableHead>
+                <TableHead>Semester</TableHead>
+                <TableHead className="text-right">Start Date</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {upcomingPairings.slice(0, 5).map((sm) => (
+                <TableRow key={sm.StudentMentorID}>
+                  <TableCell>
+                    <div className="flex items-center gap-3">
+                      <ProfileAvatar
+                        name={sm.student.StudentName}
+                        src={
+                          sm.student.users?.ProfileImagePath
+                            ? studentSignedUrlMap[sm.student.users.ProfileImagePath]
+                            : null
+                        }
+                        size="sm"
+                      />
+                      <span className="text-sm font-medium">
+                        {sm.student.StudentName}
+                      </span>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="outline">
+                      {sm.student.department?.DepartmentName || "General"}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-sm text-muted-foreground font-medium">
+                    {sm.student.CurrentSem ?? "-"}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Badge variant="secondary">
+                      Starts: {new Date(sm.FromDate).toLocaleDateString()}
+                    </Badge>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </Card>
     </div>
   );
 };
