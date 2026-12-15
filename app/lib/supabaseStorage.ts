@@ -3,6 +3,41 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export const PROFILE_IMAGES_BUCKET = "profile-images";
 export const SIGNED_URL_EXPIRES_IN = 3600;
+const SIGNED_URL_CACHE_TTL_MS = 45 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 2000;
+
+const globalForSignedUrls = globalThis as unknown as {
+  __mentoraSignedUrlCache?: Map<string, { url: string; expiresAt: number }>;
+};
+
+const signedUrlCache =
+  globalForSignedUrls.__mentoraSignedUrlCache ||
+  new Map<string, { url: string; expiresAt: number }>();
+
+if (!globalForSignedUrls.__mentoraSignedUrlCache) {
+  globalForSignedUrls.__mentoraSignedUrlCache = signedUrlCache;
+}
+
+function getCachedSignedUrl(path: string): string | null {
+  const entry = signedUrlCache.get(path);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    signedUrlCache.delete(path);
+    return null;
+  }
+  return entry.url;
+}
+
+function setCachedSignedUrl(path: string, url: string) {
+  if (signedUrlCache.size >= MAX_CACHE_ENTRIES) {
+    const firstKey = signedUrlCache.keys().next().value;
+    if (firstKey) signedUrlCache.delete(firstKey);
+  }
+  signedUrlCache.set(path, {
+    url,
+    expiresAt: Date.now() + SIGNED_URL_CACHE_TTL_MS,
+  });
+}
 
 function getSupabaseUrl(): string | undefined {
   return process.env.SUPABASE_URL || process.env.SUPABASE_URL;
@@ -40,6 +75,9 @@ export async function createSignedProfileImageUrl(
   path: string | null | undefined
 ): Promise<string | null> {
   if (!path || !isSupabaseStorageConfigured()) return null;
+  const cached = getCachedSignedUrl(path);
+  if (cached) return cached;
+
   try {
     const supabase = getSupabaseAdminClient();
     const { data, error } = await supabase.storage
@@ -48,6 +86,7 @@ export async function createSignedProfileImageUrl(
     if (error || !data?.signedUrl) {
       return null;
     }
+    setCachedSignedUrl(path, data.signedUrl);
     return data.signedUrl;
   } catch {
     return null;
@@ -64,24 +103,40 @@ export async function createSignedProfileImageUrls(
     return {};
   }
 
+  const urlMap: Record<string, string> = {};
+  const missingPaths: string[] = [];
+
+  for (const path of uniquePaths) {
+    const cached = getCachedSignedUrl(path);
+    if (cached) {
+      urlMap[path] = cached;
+    } else {
+      missingPaths.push(path);
+    }
+  }
+
+  if (missingPaths.length === 0) {
+    return urlMap;
+  }
+
   try {
     const supabase = getSupabaseAdminClient();
     const { data, error } = await supabase.storage
       .from(PROFILE_IMAGES_BUCKET)
-      .createSignedUrls(uniquePaths, SIGNED_URL_EXPIRES_IN);
+      .createSignedUrls(missingPaths, SIGNED_URL_EXPIRES_IN);
 
     if (error || !data) {
-      return {};
+      return urlMap;
     }
 
-    const urlMap: Record<string, string> = {};
     for (const item of data) {
       if (item.path && item.signedUrl && !item.error) {
         urlMap[item.path] = item.signedUrl;
+        setCachedSignedUrl(item.path, item.signedUrl);
       }
     }
     return urlMap;
   } catch {
-    return {};
+    return urlMap;
   }
 }

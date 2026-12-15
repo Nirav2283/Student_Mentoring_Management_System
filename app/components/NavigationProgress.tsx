@@ -1,21 +1,34 @@
 "use client";
 
 import React, {
+  Suspense,
   createContext,
   useCallback,
   useContext,
   useEffect,
   useRef,
 } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { endRequest, startRequest } from "@/app/store/Loadingstore";
+
+function RouteChangeListener({ onRouteChange }: { onRouteChange: () => void }) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const searchKey = searchParams?.toString() ?? "";
+
+  useEffect(() => {
+    onRouteChange();
+  }, [pathname, searchKey, onRouteChange]);
+
+  return null;
+}
 
 const NavProgressCtx = createContext<{
   navigate: (href: string) => void;
   startNavigation: () => void;
 }>({
-  navigate: () => {},
-  startNavigation: () => {},
+  navigate: () => { },
+  startNavigation: () => { },
 });
 
 export function useNavProgress() {
@@ -28,7 +41,6 @@ export function NavigationProgressProvider({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const pathname = usePathname();
   const pendingRef = useRef(false);
   const safetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -66,10 +78,6 @@ export function NavigationProgressProvider({
     },
     [router, startNavigation]
   );
-
-  useEffect(() => {
-    stopNavigation();
-  }, [pathname, stopNavigation]);
 
   useEffect(() => {
     const handleLinkClick = (event: MouseEvent) => {
@@ -119,6 +127,9 @@ export function NavigationProgressProvider({
 
   return (
     <NavProgressCtx.Provider value={{ navigate, startNavigation }}>
+      <Suspense fallback={null}>
+        <RouteChangeListener onRouteChange={stopNavigation} />
+      </Suspense>
       {children}
     </NavProgressCtx.Provider>
   );
