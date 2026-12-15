@@ -23,21 +23,21 @@ export async function POST(req: Request) {
       );
     }
 
-    const { sessionId: parsedSessionId, rating, comments } = parsed.data;
+    const { sessionSid, rating, comments } = parsed.data;
 
-    const session = await prisma.studentmentoring.findFirst({
+    const session = await prisma.mentoringSessions.findFirst({
       where: {
-        StudentMentoringID: parsedSessionId,
-        studentmentor: {
+        StudentMentoringSID: sessionSid,
+        StudentMentor: {
           CollegeID: user.CollegeID,
-          student: { UserID: user.UserID, CollegeID: user.CollegeID },
+          Student: { UserID: user.UserID, CollegeID: user.CollegeID },
         },
       },
-      include: {
-        studentmentor: {
-          include: {
-            student: { select: { UserID: true } },
-            mentor: { select: { MentorID: true } },
+      select: {
+        StudentMentoringID: true,
+        StudentMentor: {
+          select: {
+            MentorID: true,
           },
         },
       },
@@ -47,14 +47,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: "Session not found" }, { status: 404 });
     }
 
-    const mentorId = session.studentmentor.MentorID;
+    const mentorId = session.StudentMentor.MentorID;
 
     const txResult = await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT "MentorID" FROM "mentor" WHERE "MentorID" = ${mentorId} AND "CollegeID" = ${user.CollegeID} FOR UPDATE`;
+      await tx.$executeRaw`SELECT "MentorID" FROM "Mentors" WHERE "MentorID" = ${mentorId} AND "CollegeID" = ${user.CollegeID} FOR UPDATE`;
 
-      const claimed = await tx.studentmentoring.updateMany({
+      const claimed = await tx.mentoringSessions.updateMany({
         where: {
-          StudentMentoringID: parsedSessionId,
+          StudentMentoringID: session.StudentMentoringID,
           StudentsOpinion: null,
         },
         data: {
@@ -66,7 +66,7 @@ export async function POST(req: Request) {
         return { alreadySubmitted: true as const };
       }
 
-      const currentMentor = await tx.mentor.findFirst({
+      const currentMentor = await tx.mentors.findFirst({
         where: { MentorID: mentorId, CollegeID: user.CollegeID },
         select: { Feedback: true },
       });
@@ -77,7 +77,7 @@ export async function POST(req: Request) {
           ? Math.round((currentMentorFeedback + rating) / 2)
           : Math.round(rating);
 
-      await tx.mentor.updateMany({
+      await tx.mentors.updateMany({
         where: { MentorID: mentorId, CollegeID: user.CollegeID },
         data: { Feedback: newAverageFeedback },
       });
@@ -99,7 +99,7 @@ export async function POST(req: Request) {
   } catch (error) {
     console.error("Error submitting feedback:", error);
     return NextResponse.json(
-      { message: "An error occurred while submitting feedback" },
+      { message: "Failed to submit feedback" },
       { status: 500 }
     );
   }

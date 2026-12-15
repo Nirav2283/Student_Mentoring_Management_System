@@ -81,7 +81,7 @@ async function parseJsonSafe(res: Response): Promise<{ success?: boolean; messag
 
 interface ProfilePhotoUploaderProps {
   name: string;
-  userId?: number;
+  userSid?: string;
   uploadEndpoint?: string;
   title?: string;
   description?: string;
@@ -92,7 +92,7 @@ interface ProfilePhotoUploaderProps {
 
 export function ProfilePhotoUploader({
   name,
-  userId,
+  userSid,
   uploadEndpoint,
   title = "Profile Picture",
   description = "Click to upload or drag & drop a JPEG, PNG, or WebP image (max 5 MB). Automatically cropped & optimized to WebP.",
@@ -101,7 +101,7 @@ export function ProfilePhotoUploader({
   onUploaded,
 }: ProfilePhotoUploaderProps) {
   const resolvedEndpoint =
-    uploadEndpoint || (userId ? `/api/users/${userId}/profile-image` : undefined);
+    uploadEndpoint || (userSid ? `/api/users/${userSid}/profile-image` : undefined);
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
 

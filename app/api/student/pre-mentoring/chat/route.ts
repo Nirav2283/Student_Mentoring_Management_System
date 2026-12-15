@@ -67,32 +67,42 @@ export async function POST(req: Request) {
       );
     }
 
-    const student = await prisma.student.findFirst({
+    const rawStudent = await prisma.students.findFirst({
       where: { UserID: user.UserID, CollegeID: user.CollegeID },
       select: {
         StudentID: true,
-        StudentName: true,
-        department: { select: { DepartmentName: true } },
+        User: { select: { Name: true } },
+        Department: { select: { DepartmentName: true } },
         CurrentSem: true,
-        studentmentor: {
+        StudentMentors: {
           where: {
             OR: [{ ToDate: null }, { ToDate: { gt: new Date() } }],
           },
           orderBy: { CreatedAt: "desc" },
           take: 1,
           select: {
-            mentor: { select: { MentorName: true } },
+            Mentor: { select: { User: { select: { Name: true } } } },
           },
         },
       },
     });
 
-    if (!student) {
+    if (!rawStudent) {
       return Response.json(
         { success: false, message: "Student profile not found" },
         { status: 404 }
       );
     }
+
+    const student = {
+      StudentID: rawStudent.StudentID,
+      StudentName: rawStudent.User.Name,
+      department: rawStudent.Department,
+      CurrentSem: rawStudent.CurrentSem,
+      studentmentor: rawStudent.StudentMentors.map((sm) => ({
+        mentor: { MentorName: sm.Mentor.User.Name },
+      })),
+    };
 
     const google = createGoogleGenerativeAI({ apiKey });
     const model = google("gemini-3.5-flash-lite");

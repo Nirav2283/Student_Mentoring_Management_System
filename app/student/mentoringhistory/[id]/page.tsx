@@ -7,6 +7,13 @@ import { ArrowLeft, Calendar, UserCheck, UserX, Rocket, FileText, MessageCircle,
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/components/ui/card";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
+import {
+  AttendanceStatusCodeById,
+  LearnerTypeCodeById,
+  SchemaCodes,
+  StressLevelCodeById,
+  isValidSID,
+} from "@/app/lib/schemaCodes";
 
 export default async function MentoringSessionDetail({
   params,
@@ -16,25 +23,32 @@ export default async function MentoringSessionDetail({
   const user = await getSessionUser();
   if (!user || user.Role !== "STUDENT") redirect("/login");
 
-  const { id } = await params;
-  const sessionId = parseInt(id);
+  const { id: rawSid } = await params;
+  const sessionSid = rawSid?.trim();
 
-  if (isNaN(sessionId)) {
+  if (!isValidSID(sessionSid, SchemaCodes.MentoringSession)) {
     return <div>Invalid Session ID</div>;
   }
 
-  const session = await prisma.studentmentoring.findFirst({
+  const rawSession = await prisma.mentoringSessions.findFirst({
     where: {
-      StudentMentoringID: sessionId,
-      studentmentor: {
+      StudentMentoringSID: sessionSid,
+      StudentMentor: {
         CollegeID: user.CollegeID,
-        student: { UserID: user.UserID, CollegeID: user.CollegeID },
+        Student: { UserID: user.UserID, CollegeID: user.CollegeID },
       },
     },
-    include: { studentmentor: { include: { student: true, mentor: true } } },
+    include: {
+      StudentMentor: {
+        include: {
+          Student: { include: { User: { select: { Name: true } } } },
+          Mentor: { include: { User: { select: { Name: true } } } },
+        },
+      },
+    },
   });
 
-  if (!session) {
+  if (!rawSession) {
     return (
       <div className="min-h-screen p-4 md:p-8 flex items-center justify-center">
         <div className="text-center space-y-4">
@@ -48,8 +62,25 @@ export default async function MentoringSessionDetail({
     );
   }
 
-  const studentName = session.studentmentor.student.StudentName;
-  const enrollmentNo = session.studentmentor.student.EnrollmentNo;
+  const session = {
+    ...rawSession,
+    AttendanceStatus:
+      rawSession.AttendanceStatusID != null
+        ? AttendanceStatusCodeById[rawSession.AttendanceStatusID] ?? null
+        : null,
+    LearnerType:
+      rawSession.LearnerTypeID != null
+        ? LearnerTypeCodeById[rawSession.LearnerTypeID] ?? null
+        : null,
+    StressLevel:
+      rawSession.StressLevelID != null
+        ? StressLevelCodeById[rawSession.StressLevelID] ?? null
+        : null,
+  };
+
+  const studentName = rawSession.StudentMentor.Student.User.Name;
+  const enrollmentNo = rawSession.StudentMentor.Student.EnrollmentNo;
+  const mentorName = rawSession.StudentMentor.Mentor.User.Name;
   const isCompleted = new Date() > new Date(session.DateOfMentoring || new Date());
 
   const formatDate = (date: Date | null) => {
@@ -84,7 +115,7 @@ export default async function MentoringSessionDetail({
                 </div>
                 <p className="text-muted-foreground text-sm font-medium">
                   Enrollment No: <span className="text-primary font-bold">{enrollmentNo}</span> •
-                  Mentor: {session.studentmentor.mentor.MentorName}
+                  Mentor: {mentorName}
                 </p>
               </div>
             </div>

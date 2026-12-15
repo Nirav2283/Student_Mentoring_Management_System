@@ -8,6 +8,12 @@ import {
   UpdateMentorshipDatesSchema,
   formatZodErrorMessage,
 } from "@/app/lib/validation";
+import {
+  ActivityStatusIds,
+  SchemaCodes,
+  generateUniqueSID,
+  isValidSID,
+} from "@/app/lib/schemaCodes";
 
 export async function GET() {
   const now = new Date();
@@ -28,32 +34,43 @@ export async function GET() {
 
   const CollegeID = user.CollegeID;
 
-  const [activemappings, unassignedStudents, mentors] = await Promise.all([
-    prisma.studentmentor.findMany({
+  const [activemappingsRaw, unassignedStudentsRaw, mentorsRaw] = await Promise.all([
+    prisma.studentMentors.findMany({
       where: {
         CollegeID,
         OR: [{ ToDate: null }, { ToDate: { gt: now } }],
-        student: { NOT: { Status: false } },
+        Student: { ActivityStatusID: ActivityStatusIds.ACTIVE },
       },
-      include: {
-        student: {
-          include: {
-            department: { select: { DepartmentName: true } },
-            users: { select: { ProfileImagePath: true } },
+      select: {
+        StudentMentorSID: true,
+        FromDate: true,
+        ToDate: true,
+        Description: true,
+        Student: {
+          select: {
+            StudentSID: true,
+            EnrollmentNo: true,
+            Department: { select: { DepartmentName: true } },
+            User: { select: { Name: true, ProfileImagePath: true } },
           },
         },
-        mentor: { include: { department: { select: { DepartmentName: true } } } },
-        college: true,
+        Mentor: {
+          select: {
+            MentorSID: true,
+            Department: { select: { DepartmentName: true } },
+            User: { select: { Name: true } },
+          },
+        },
       },
     }),
-    prisma.student.findMany({
+    prisma.students.findMany({
       where: {
         CollegeID,
         AND: [
-          { NOT: { Status: false } },
+          { ActivityStatusID: ActivityStatusIds.ACTIVE },
           {
             NOT: {
-              studentmentor: {
+              StudentMentors: {
                 some: {
                   OR: [{ ToDate: null }, { ToDate: { gt: now } }],
                 },
@@ -62,35 +79,64 @@ export async function GET() {
           },
         ],
       },
-      include: {
-        college: true,
-        department: { select: { DepartmentName: true } },
+      select: {
+        StudentSID: true,
+        EnrollmentNo: true,
+        Department: { select: { DepartmentName: true } },
+        User: { select: { Name: true } },
       },
     }),
-    prisma.mentor.findMany({
+    prisma.mentors.findMany({
       where: { CollegeID },
       select: {
-        MentorID: true,
-        MentorName: true,
-        department: { select: { DepartmentName: true } },
+        MentorSID: true,
+        User: { select: { Name: true } },
+        Department: { select: { DepartmentName: true } },
       },
     }),
   ]);
 
   const signedUrlMap = await createSignedProfileImageUrls(
-    activemappings.map((m) => m.student.users?.ProfileImagePath)
+    activemappingsRaw.map((m) => m.Student.User?.ProfileImagePath)
   );
 
-  const enrichedActiveMappings = activemappings.map((m) => ({
-    ...m,
-    studentPhotoUrl: m.student.users?.ProfileImagePath
-      ? signedUrlMap[m.student.users.ProfileImagePath] ?? null
+  const activemappings = activemappingsRaw.map((m) => ({
+    StudentMentorSID: m.StudentMentorSID,
+    FromDate: m.FromDate,
+    ToDate: m.ToDate,
+    Description: m.Description,
+    studentPhotoUrl: m.Student.User?.ProfileImagePath
+      ? signedUrlMap[m.Student.User.ProfileImagePath] ?? null
       : null,
+    student: {
+      StudentSID: m.Student.StudentSID,
+      EnrollmentNo: m.Student.EnrollmentNo,
+      StudentName: m.Student.User.Name,
+      department: m.Student.Department,
+    },
+    mentor: {
+      MentorSID: m.Mentor.MentorSID,
+      MentorName: m.Mentor.User.Name,
+      department: m.Mentor.Department,
+    },
+  }));
+
+  const unassignedStudents = unassignedStudentsRaw.map((s) => ({
+    StudentSID: s.StudentSID,
+    EnrollmentNo: s.EnrollmentNo,
+    StudentName: s.User.Name,
+    department: s.Department,
+  }));
+
+  const mentors = mentorsRaw.map((m) => ({
+    MentorSID: m.MentorSID,
+    MentorName: m.User.Name,
+    department: m.Department,
   }));
 
   return NextResponse.json({
     unassignedStudents,
-    activemappings: enrichedActiveMappings,
+    activemappings,
     mentors,
   });
 }
@@ -108,7 +154,7 @@ export async function POST(req: Request) {
     const body = await req.json();
 
     // Bulk assignment branch
-    if (Array.isArray(body?.studentIds)) {
+    if (Array.isArray(body?.studentSids)) {
       const bulkParsed = BulkMentorshipAssignmentSchema.safeParse(body);
       if (!bulkParsed.success) {
         return NextResponse.json(
@@ -117,26 +163,26 @@ export async function POST(req: Request) {
         );
       }
 
-      const uniqueStudentIds = Array.from(new Set(bulkParsed.data.studentIds));
-      const { mentorId, fromDate, toDate, description } = bulkParsed.data;
+      const uniqueStudentSids = Array.from(new Set(bulkParsed.data.studentSids));
+      const { mentorSid, fromDate, toDate, description } = bulkParsed.data;
       const parsedFromDate = new Date(fromDate);
       const parsedToDate = toDate ? new Date(toDate) : null;
       const now = new Date();
 
       const bulkResult = await prisma.$transaction(async (tx) => {
-        const mentor = await tx.mentor.findFirst({
-          where: { MentorID: mentorId, CollegeID: user.CollegeID },
+        const mentor = await tx.mentors.findFirst({
+          where: { MentorSID: mentorSid, CollegeID: user.CollegeID },
           select: { MentorID: true },
         });
         if (!mentor) {
           return { error: "Selected mentor not found in your college", status: 404 as const };
         }
 
-        const activeStudents = await tx.student.findMany({
+        const activeStudents = await tx.students.findMany({
           where: {
-            StudentID: { in: uniqueStudentIds },
+            StudentSID: { in: uniqueStudentSids },
             CollegeID: user.CollegeID,
-            NOT: { Status: false },
+            ActivityStatusID: ActivityStatusIds.ACTIVE,
           },
           select: { StudentID: true },
         });
@@ -145,7 +191,7 @@ export async function POST(req: Request) {
           return { error: "No eligible active students found to assign", status: 400 as const };
         }
 
-        const alreadyAssigned = await tx.studentmentor.findMany({
+        const alreadyAssigned = await tx.studentMentors.findMany({
           where: {
             StudentID: { in: validIds },
             CollegeID: user.CollegeID,
@@ -163,11 +209,12 @@ export async function POST(req: Request) {
           };
         }
 
-        await tx.studentmentor.createMany({
-          data: toCreateIds.map((sid) => ({
+        await tx.studentMentors.createMany({
+          data: toCreateIds.map((studentId) => ({
+            StudentMentorSID: generateUniqueSID(SchemaCodes.StudentMentor),
             CollegeID: user.CollegeID,
             MentorID: mentor.MentorID,
-            StudentID: sid,
+            StudentID: studentId,
             Description: description || null,
             FromDate: parsedFromDate,
             ToDate: parsedToDate,
@@ -176,7 +223,7 @@ export async function POST(req: Request) {
 
         return {
           assignedCount: toCreateIds.length,
-          skippedCount: uniqueStudentIds.length - toCreateIds.length,
+          skippedCount: uniqueStudentSids.length - toCreateIds.length,
         };
       });
 
@@ -204,21 +251,21 @@ export async function POST(req: Request) {
       );
     }
 
-    const { mentorId, studentId, fromDate, toDate, description } = parsed.data;
+    const { mentorSid, studentSid, fromDate, toDate, description } = parsed.data;
     const parsedFromDate = new Date(fromDate);
     const parsedToDate = toDate ? new Date(toDate) : null;
 
     const now = new Date();
     const txResult = await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT "StudentID" FROM "student" WHERE "StudentID" = ${studentId} AND "CollegeID" = ${user.CollegeID} FOR UPDATE`;
+      await tx.$executeRaw`SELECT "StudentID" FROM "Students" WHERE "StudentSID" = ${studentSid} AND "CollegeID" = ${user.CollegeID} FOR UPDATE`;
 
       const [student, mentor] = await Promise.all([
-        tx.student.findFirst({
-          where: { StudentID: studentId, CollegeID: user.CollegeID },
-          select: { StudentID: true, Status: true },
+        tx.students.findFirst({
+          where: { StudentSID: studentSid, CollegeID: user.CollegeID },
+          select: { StudentID: true, ActivityStatusID: true },
         }),
-        tx.mentor.findFirst({
-          where: { MentorID: mentorId, CollegeID: user.CollegeID },
+        tx.mentors.findFirst({
+          where: { MentorSID: mentorSid, CollegeID: user.CollegeID },
           select: { MentorID: true },
         }),
       ]);
@@ -227,11 +274,11 @@ export async function POST(req: Request) {
         return { error: "Student or Mentor not found in your college", status: 404 as const };
       }
 
-      if (student.Status === false) {
+      if (student.ActivityStatusID === ActivityStatusIds.INACTIVE) {
         return { error: "Cannot assign a mentor to an inactive student", status: 400 as const };
       }
 
-      const existingActive = await tx.studentmentor.findFirst({
+      const existingActive = await tx.studentMentors.findFirst({
         where: {
           StudentID: student.StudentID,
           CollegeID: user.CollegeID,
@@ -244,14 +291,18 @@ export async function POST(req: Request) {
         return { error: "Student already has an active mentor assignment", status: 409 as const };
       }
 
-      const created = await tx.studentmentor.create({
+      const created = await tx.studentMentors.create({
         data: {
+          StudentMentorSID: generateUniqueSID(SchemaCodes.StudentMentor),
           CollegeID: user.CollegeID,
           MentorID: mentor.MentorID,
           StudentID: student.StudentID,
           Description: description || null,
           FromDate: parsedFromDate,
           ToDate: parsedToDate,
+        },
+        select: {
+          StudentMentorSID: true,
         },
       });
 
@@ -294,11 +345,11 @@ export async function PATCH(req: Request) {
       );
     }
 
-    const { studentMentorId, fromDate, toDate, description } = parsed.data;
+    const { studentMentorSid, fromDate, toDate, description } = parsed.data;
 
-    const existing = await prisma.studentmentor.findFirst({
+    const existing = await prisma.studentMentors.findFirst({
       where: {
-        StudentMentorID: studentMentorId,
+        StudentMentorSID: studentMentorSid,
         CollegeID: user.CollegeID,
       },
       select: { StudentMentorID: true },
@@ -311,13 +362,18 @@ export async function PATCH(req: Request) {
       );
     }
 
-    const updated = await prisma.studentmentor.update({
-      where: { StudentMentorID: studentMentorId },
+    const updated = await prisma.studentMentors.update({
+      where: { StudentMentorID: existing.StudentMentorID },
       data: {
         FromDate: new Date(fromDate),
         ToDate: toDate ? new Date(toDate) : null,
         ...(description !== undefined ? { Description: description || null } : {}),
-        UpdatedAt: new Date(),
+      },
+      select: {
+        StudentMentorSID: true,
+        FromDate: true,
+        ToDate: true,
+        Description: true,
       },
     });
 
@@ -347,31 +403,31 @@ export async function DELETE(req: Request) {
 
     const body = await req.json();
 
-    if (Array.isArray(body?.studentMentorIds)) {
-      const uniqueIds = Array.from(
+    if (Array.isArray(body?.studentMentorSids)) {
+      const uniqueSids = Array.from(
         new Set(
-          body.studentMentorIds
-            .map((id: unknown) => Number(id))
-            .filter((id: number) => Number.isInteger(id) && id > 0)
+          body.studentMentorSids
+            .map((sid: unknown) => (typeof sid === "string" ? sid.trim() : ""))
+            .filter((sid: string) => isValidSID(sid, SchemaCodes.StudentMentor))
         )
-      ) as number[];
+      ) as string[];
 
-      if (uniqueIds.length === 0) {
+      if (uniqueSids.length === 0) {
         return NextResponse.json(
           { success: false, message: "Please select at least one mentorship to end." },
           { status: 400 }
         );
       }
-      if (uniqueIds.length > 200) {
+      if (uniqueSids.length > 200) {
         return NextResponse.json(
           { success: false, message: "You can end up to 200 mentorships at a time." },
           { status: 400 }
         );
       }
 
-      const result = await prisma.studentmentor.updateMany({
+      const result = await prisma.studentMentors.updateMany({
         where: {
-          StudentMentorID: { in: uniqueIds },
+          StudentMentorSID: { in: uniqueSids },
           CollegeID: user.CollegeID,
         },
         data: { ToDate: new Date() },
@@ -384,18 +440,19 @@ export async function DELETE(req: Request) {
       });
     }
 
-    const studentMentorId = Number(body?.studentMentorId);
+    const studentMentorSid =
+      typeof body?.studentMentorSid === "string" ? body.studentMentorSid.trim() : "";
 
-    if (!Number.isInteger(studentMentorId) || studentMentorId <= 0) {
+    if (!isValidSID(studentMentorSid, SchemaCodes.StudentMentor)) {
       return NextResponse.json(
-        { message: "Valid StudentMentorID is required" },
+        { message: "Valid StudentMentorSID is required" },
         { status: 400 }
       );
     }
 
-    const existing = await prisma.studentmentor.findFirst({
+    const existing = await prisma.studentMentors.findFirst({
       where: {
-        StudentMentorID: studentMentorId,
+        StudentMentorSID: studentMentorSid,
         CollegeID: user.CollegeID,
       },
       select: { StudentMentorID: true },
@@ -408,8 +465,8 @@ export async function DELETE(req: Request) {
       );
     }
 
-    await prisma.studentmentor.update({
-      where: { StudentMentorID: studentMentorId },
+    await prisma.studentMentors.update({
+      where: { StudentMentorID: existing.StudentMentorID },
       data: { ToDate: new Date() },
     });
 

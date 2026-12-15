@@ -32,8 +32,8 @@ export function getSupabaseAdminClient(): SupabaseClient {
   });
 }
 
-export function buildProfileImagePath(collegeId: number, userId: number): string {
-  return `${collegeId}/${userId}/${crypto.randomUUID()}.webp`;
+export function buildProfileImagePath(collegeSid: string, userSid: string): string {
+  return `${collegeSid}/${userSid}/${crypto.randomUUID()}.webp`;
 }
 
 export async function createSignedProfileImageUrl(

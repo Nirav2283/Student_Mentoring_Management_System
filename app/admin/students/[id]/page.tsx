@@ -11,6 +11,14 @@ import { Badge } from "@/app/components/ui/badge";
 import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 import { Button } from "@/app/components/ui/button";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/app/components/ui/table";
+import {
+  ActivityStatusIds,
+  AttendanceStatusCodeById,
+  LearnerTypeCodeById,
+  SchemaCodes,
+  StressLevelCodeById,
+  isValidSID,
+} from "@/app/lib/schemaCodes";
 
 export default async function StudentProfile({
   params,
@@ -20,20 +28,20 @@ export default async function StudentProfile({
   const user = await getSessionUser();
   if (!user || user.Role !== "ADMIN") redirect("/login");
 
-  const { id } = await params;
-  const StudentID = Number(id);
-  if (!Number.isInteger(StudentID) || StudentID <= 0) notFound();
+  const { id: rawSid } = await params;
+  const studentSid = rawSid?.trim();
+  if (!isValidSID(studentSid, SchemaCodes.Student)) notFound();
 
-  const student = await prisma.student.findFirst({
-    where: { StudentID, CollegeID: user.CollegeID },
+  const student = await prisma.students.findFirst({
+    where: { StudentSID: studentSid, CollegeID: user.CollegeID },
     include: {
-      college: { select: { CollegeName: true } },
-      department: { select: { DepartmentName: true } },
-      users: { select: { ProfileImagePath: true } },
-      studentmentor: {
+      College: { select: { CollegeName: true } },
+      Department: { select: { DepartmentName: true } },
+      User: { select: { Name: true, Email: true, MobileNo: true, ProfileImagePath: true } },
+      StudentMentors: {
         where: { CollegeID: user.CollegeID },
         orderBy: { CreatedAt: "desc" },
-        include: { studentmentoring: { orderBy: { DateOfMentoring: "desc" } } },
+        include: { MentoringSessions: { orderBy: { DateOfMentoring: "desc" } } },
       },
     },
   });
@@ -41,22 +49,31 @@ export default async function StudentProfile({
   if (!student) notFound();
 
   const studentPhotoUrl = await createSignedProfileImageUrl(
-    student.users?.ProfileImagePath
+    student.User?.ProfileImagePath
   );
 
-  const sessions = student?.studentmentor?.flatMap((sm: any) => sm.studentmentoring) ?? [];
-  sessions.sort((a: any, b: any) => {
+  const rawSessions = student?.StudentMentors?.flatMap((sm) => sm.MentoringSessions) ?? [];
+  const sessions = rawSessions.map((s) => ({
+    ...s,
+    StressLevel: s.StressLevelID != null ? StressLevelCodeById[s.StressLevelID] ?? null : null,
+    LearnerType: s.LearnerTypeID != null ? LearnerTypeCodeById[s.LearnerTypeID] ?? null : null,
+    AttendanceStatus:
+      s.AttendanceStatusID != null ? AttendanceStatusCodeById[s.AttendanceStatusID] ?? null : null,
+    IsParentPresent: s.IsParentPresent === 1 ? true : s.IsParentPresent === 0 ? false : null,
+  }));
+  sessions.sort((a, b) => {
     const dateA = a.DateOfMentoring ? new Date(a.DateOfMentoring).getTime() : 0;
     const dateB = b.DateOfMentoring ? new Date(b.DateOfMentoring).getTime() : 0;
     return dateB - dateA;
   });
 
-  const latestStudentMentor = student?.studentmentor?.[0];
+  const latestStudentMentor = student?.StudentMentors?.[0];
   const mentorId = latestStudentMentor?.MentorID;
   let mentor = null;
   if (mentorId) {
-    mentor = await prisma.mentor.findFirst({
+    mentor = await prisma.mentors.findFirst({
       where: { MentorID: mentorId, CollegeID: user.CollegeID },
+      include: { User: { select: { Name: true } } },
     });
   }
 
@@ -87,7 +104,7 @@ export default async function StudentProfile({
   }
 
   const printableSessions = sessions.map((s: any) => ({
-    StudentMentoringID: s.StudentMentoringID,
+    StudentMentoringSID: s.StudentMentoringSID,
     DateOfMentoring: s.DateOfMentoring ? new Date(s.DateOfMentoring).toISOString() : null,
     NextMentoringDate: s.NextMentoringDate ? new Date(s.NextMentoringDate).toISOString() : null,
     MentoringMeetingAgenda: s.MentoringMeetingAgenda ?? null,
@@ -102,15 +119,15 @@ export default async function StudentProfile({
     <div className="space-y-6 animate-fade-in">
       <div className="flex justify-end">
         <PrintStudentDossierControls
-          collegeName={student.college?.CollegeName || "College"}
+          collegeName={student.College?.CollegeName || "College"}
           student={{
-            StudentName: student.StudentName,
+            StudentName: student.User.Name,
             EnrollmentNo: student.EnrollmentNo,
-            DepartmentName: student.department?.DepartmentName || "Unassigned",
+            DepartmentName: student.Department?.DepartmentName || "Unassigned",
             CurrentSem: student.CurrentSem,
-            MobileNo: student.MobileNo,
-            EmailAddress: student.EmailAddress,
-            MentorName: mentor?.MentorName ?? null,
+            MobileNo: student.User.MobileNo,
+            EmailAddress: student.User.Email,
+            MentorName: mentor?.User?.Name ?? null,
           }}
           attendancePercentage={attendancePercentage}
           sessions={printableSessions}
@@ -125,7 +142,7 @@ export default async function StudentProfile({
             <div className="flex items-start justify-between mb-6">
               <div className="flex items-center gap-5">
                 <ProfileAvatar
-                  name={student?.StudentName ?? ""}
+                  name={student.User.Name}
                   src={studentPhotoUrl}
                   size="xl"
                   className="size-24 rounded-2xl bg-primary text-primary-foreground text-3xl"
@@ -133,9 +150,9 @@ export default async function StudentProfile({
                 <div>
                   <div className="flex items-center gap-3">
                     <h2 className="text-2xl font-bold tracking-tight text-foreground">
-                      {student?.StudentName}
+                      {student.User.Name}
                     </h2>
-                    <Link href={`/admin/students/${student?.StudentID}/edit`}>
+                    <Link href={`/admin/students/${student.StudentSID}/edit`}>
                       <Button variant="ghost" size="icon" className="size-8">
                         <Edit className="size-4" />
                       </Button>
@@ -143,12 +160,12 @@ export default async function StudentProfile({
                   </div>
                   <div className="flex items-center gap-2 mt-1">
                     <Badge variant="secondary">
-                      {student?.studentmentor?.[0]?.studentmentoring?.[0]?.LearnerType || "N/A"}
+                      {sessions[0]?.LearnerType || "N/A"}
                     </Badge>
-                    <Badge variant="outline">Semester: {student?.CurrentSem}</Badge>
+                    <Badge variant="outline">Semester: {student.CurrentSem}</Badge>
                   </div>
                   <p className="text-muted-foreground text-sm mt-2">
-                    Department: {student?.department?.DepartmentName || "Unassigned"}
+                    Department: {student.Department?.DepartmentName || "Unassigned"}
                   </p>
                 </div>
               </div>
@@ -156,12 +173,12 @@ export default async function StudentProfile({
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 py-6 border-y border-border">
               {[
-                { label: "Enrollment No", value: student?.EnrollmentNo },
-                { label: "Mobile Number", value: student?.MobileNo },
-                { label: "Parent Mobile", value: student?.ParentMobileNo || "—" },
-                { label: "Email Address", value: student?.EmailAddress },
-                { label: "Current Sem", value: student?.CurrentSem },
-                { label: "Department", value: student?.department?.DepartmentName || "Unassigned" },
+                { label: "Enrollment No", value: student.EnrollmentNo },
+                { label: "Mobile Number", value: student.User.MobileNo },
+                { label: "Parent Mobile", value: student.ParentMobileNo || "—" },
+                { label: "Email Address", value: student.User.Email },
+                { label: "Current Sem", value: student.CurrentSem },
+                { label: "Department", value: student.Department?.DepartmentName || "Unassigned" },
               ].map((item) => (
                 <div key={item.label}>
                   <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">{item.label}</p>
@@ -171,8 +188,8 @@ export default async function StudentProfile({
               <div>
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">Status</p>
                 <div className="flex items-center gap-1.5">
-                  <span className={`w-2 h-2 rounded-full ${student?.Status ? "bg-green-500" : "bg-red-500"}`} />
-                  <span className="font-medium text-foreground">{student?.Status ? "Active" : "Not Active"}</span>
+                  <span className={`w-2 h-2 rounded-full ${student.ActivityStatusID === ActivityStatusIds.ACTIVE ? "bg-green-500" : "bg-red-500"}`} />
+                  <span className="font-medium text-foreground">{student.ActivityStatusID === ActivityStatusIds.ACTIVE ? "Active" : "Not Active"}</span>
                 </div>
               </div>
             </div>
@@ -206,7 +223,7 @@ export default async function StudentProfile({
               <div>
                 <p className="text-sm text-muted-foreground font-medium mb-2">Learner Classification</p>
                 <Badge variant="secondary">
-                  {student?.studentmentor?.[0]?.studentmentoring?.[0]?.LearnerType || "Not Evaluated"}
+                  {sessions[0]?.LearnerType || "Not Evaluated"}
                 </Badge>
               </div>
               <div className="p-4 bg-muted rounded-lg border border-border mt-auto">
@@ -216,7 +233,7 @@ export default async function StudentProfile({
                 </p>
                 <div className="mt-4">
                   <span className="text-[11px] font-medium text-muted-foreground">
-                    {mentor?.MentorName ?? "Not assigned"}
+                    {mentor?.User?.Name ?? "Not assigned"}
                   </span>
                 </div>
               </div>

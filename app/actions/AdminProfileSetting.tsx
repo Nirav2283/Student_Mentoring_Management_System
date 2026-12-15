@@ -13,7 +13,7 @@ import { ProfilePhotoUploader } from '@/app/components/ProfilePhotoUploader';
 
 type Props = {
   initialData: {
-    userId?: number;
+    userSid?: string;
     name: string;
     email: string;
     profileImageUrl?: string | null;
@@ -76,7 +76,7 @@ const AdminProfileSetting = ({ initialData }: Props) => {
             <div className="space-y-8">
               <ProfilePhotoUploader
                 name={adminName || initialData.name || "Admin"}
-                userId={initialData.userId}
+                userSid={initialData.userSid}
                 initialImageUrl={initialData.profileImageUrl ?? null}
               />
 

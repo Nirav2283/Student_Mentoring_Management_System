@@ -49,7 +49,7 @@ import {
 } from "lucide-react";
 
 export interface DepartmentRow {
-  DepartmentID: number;
+  DepartmentSID: string;
   DepartmentName: string;
   DepartmentCode: string | null;
   Description: string | null;
@@ -71,7 +71,7 @@ export default function DepartmentsClient({
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingSid, setEditingSid] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
@@ -94,7 +94,7 @@ export default function DepartmentsClient({
   }, [departments, searchQuery]);
 
   const openCreateTab = () => {
-    setEditingId(null);
+    setEditingSid(null);
     setFieldErrors({});
     setForm({
       DepartmentName: "",
@@ -106,7 +106,7 @@ export default function DepartmentsClient({
   };
 
   const openEditTab = (dept: DepartmentRow) => {
-    setEditingId(dept.DepartmentID);
+    setEditingSid(dept.DepartmentSID);
     setFieldErrors({});
     setForm({
       DepartmentName: dept.DepartmentName,
@@ -119,7 +119,7 @@ export default function DepartmentsClient({
 
   const switchToListTab = () => {
     setActiveTab("list");
-    setEditingId(null);
+    setEditingSid(null);
     setFieldErrors({});
   };
 
@@ -137,10 +137,10 @@ export default function DepartmentsClient({
 
     setSubmitting(true);
     try {
-      const url = editingId
-        ? `/api/departments/${editingId}`
+      const url = editingSid
+        ? `/api/departments/${editingSid}`
         : "/api/departments";
-      const method = editingId ? "PATCH" : "POST";
+      const method = editingSid ? "PATCH" : "POST";
 
       const res = await trackedFetch(url, {
         method,
@@ -158,10 +158,10 @@ export default function DepartmentsClient({
         return;
       }
 
-      if (editingId) {
+      if (editingSid) {
         setDepartments((prev) =>
           prev
-            .map((d) => (d.DepartmentID === editingId ? data.department : d))
+            .map((d) => (d.DepartmentSID === editingSid ? data.department : d))
             .sort((a, b) => a.DepartmentName.localeCompare(b.DepartmentName))
         );
         toast.success("Department updated successfully!");
@@ -186,7 +186,7 @@ export default function DepartmentsClient({
 
   const handleDelete = async (dept: DepartmentRow) => {
     try {
-      const res = await trackedFetch(`/api/departments/${dept.DepartmentID}`, {
+      const res = await trackedFetch(`/api/departments/${dept.DepartmentSID}`, {
         method: "DELETE",
       });
       const data = await res.json();
@@ -196,7 +196,7 @@ export default function DepartmentsClient({
       }
 
       setDepartments((prev) =>
-        prev.filter((d) => d.DepartmentID !== dept.DepartmentID)
+        prev.filter((d) => d.DepartmentSID !== dept.DepartmentSID)
       );
       toast.success("Department deleted successfully!");
       router.refresh();
@@ -240,7 +240,7 @@ export default function DepartmentsClient({
               : "text-muted-foreground hover:text-foreground"
           }`}
         >
-          {editingId ? "Edit Department" : "Add Department"}
+          {editingSid ? "Edit Department" : "Add Department"}
         </button>
       </div>
 
@@ -249,7 +249,7 @@ export default function DepartmentsClient({
         <Card className="shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between pb-4">
             <CardTitle className="text-lg">
-              {editingId ? "Edit Department" : "Add New Department"}
+              {editingSid ? "Edit Department" : "Add New Department"}
             </CardTitle>
             <Button
               type="button"
@@ -342,7 +342,7 @@ export default function DepartmentsClient({
                 )}
               </div>
 
-              {editingId && (
+              {editingSid && (
                 <label className="inline-flex items-center gap-2 text-sm font-medium cursor-pointer">
                   <input
                     type="checkbox"
@@ -367,7 +367,7 @@ export default function DepartmentsClient({
                 </Button>
                 <Button type="submit" disabled={submitting} className="gap-2">
                   {submitting && <Loader2 className="size-4 animate-spin" />}
-                  {editingId ? "Update Department" : "Create Department"}
+                  {editingSid ? "Update Department" : "Create Department"}
                 </Button>
               </div>
             </form>
@@ -449,7 +449,7 @@ export default function DepartmentsClient({
                       Math.min(page, Math.max(1, Math.ceil(filteredDepartments.length / pageSize))) * pageSize
                     )
                     .map((dept) => (
-                    <TableRow key={dept.DepartmentID} className="group">
+                    <TableRow key={dept.DepartmentSID} className="group">
                       <TableCell>
                         <div className="font-bold text-sm text-foreground">
                           {dept.DepartmentName}

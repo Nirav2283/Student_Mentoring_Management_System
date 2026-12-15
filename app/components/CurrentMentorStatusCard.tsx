@@ -8,7 +8,7 @@ import { UserX } from "lucide-react";
 import { PaginationBar } from "@/app/components/PaginationBar";
 
 export interface MentorStatusItem {
-  MentorID: number;
+  MentorSID: string;
   MentorName: string;
   departmentName: string | null;
   activeMentees: number;
@@ -56,7 +56,7 @@ export default function CurrentMentorStatusCard({
         <div className="divide-y divide-border">
           {paginatedMentors.map((mentor) => (
             <div
-              key={mentor.MentorID}
+              key={mentor.MentorSID}
               className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-muted/50 transition-colors"
             >
               <div className="flex items-center gap-3">

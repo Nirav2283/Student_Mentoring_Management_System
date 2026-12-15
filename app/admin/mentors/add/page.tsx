@@ -14,7 +14,7 @@ import {
 
 const MENTOR_FIELD_MAP: Record<string, string> = {
   MentorName: "mentor-name",
-  DepartmentID: "mentor-id",
+  DepartmentSID: "mentor-id",
   Education: "designation",
   EmailAddress: "email",
   MobileNo: "phone",
@@ -41,7 +41,7 @@ export default function AddMentorPage() {
           setDepartmentOptions(
             data.departments.map((d: any) => ({
               label: d.DepartmentName,
-              value: String(d.DepartmentID),
+              value: d.DepartmentSID,
             }))
           );
         }
@@ -129,7 +129,7 @@ export default function AddMentorPage() {
 
       const payload = {
         MentorName: String(formData["mentor-name"] ?? ""),
-        DepartmentID: formData["mentor-id"],
+        DepartmentSID: String(formData["mentor-id"] ?? ""),
         Education: String(formData["designation"] ?? ""),
         EmailAddress: String(formData["email"] ?? ""),
         MobileNo: String(formData["phone"] ?? ""),
@@ -168,11 +168,11 @@ export default function AddMentorPage() {
         return;
       }
 
-      const createdUserId = data.mentor?.UserID;
-      if (pendingPhoto && createdUserId) {
+      const createdUserSid = data.mentor?.UserSID;
+      if (pendingPhoto && createdUserSid) {
         const photoData = new FormData();
         photoData.append("file", pendingPhoto);
-        const photoRes = await fetch(`/api/users/${createdUserId}/profile-image`, {
+        const photoRes = await fetch(`/api/users/${createdUserSid}/profile-image`, {
           method: "POST",
           body: photoData,
         });

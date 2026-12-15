@@ -15,7 +15,7 @@ import {
 const STUDENT_FIELD_MAP: Record<string, string> = {
   StudentName: "student-name",
   EnrollmentNo: "enrollment",
-  DepartmentID: "department",
+  DepartmentSID: "department",
   CurrentSem: "year",
   EmailAddress: "email",
   MobileNo: "phone",
@@ -44,7 +44,7 @@ export default function AddStudentPage() {
           setDepartmentOptions(
             data.departments.map((d: any) => ({
               label: d.DepartmentName,
-              value: String(d.DepartmentID),
+              value: d.DepartmentSID,
             }))
           );
         }
@@ -96,7 +96,7 @@ export default function AddStudentPage() {
     const payload = {
       StudentName: String(formData["student-name"] ?? ""),
       EnrollmentNo: String(formData["enrollment"] ?? ""),
-      DepartmentID: formData["department"],
+      DepartmentSID: String(formData["department"] ?? ""),
       CurrentSem: formData["year"],
       EmailAddress: String(formData["email"] ?? ""),
       MobileNo: String(formData["phone"] ?? ""),
@@ -127,11 +127,11 @@ export default function AddStudentPage() {
       const data = await res.json();
 
       if (data.success) {
-        const createdUserId = data.student?.UserID;
-        if (pendingPhoto && createdUserId) {
+        const createdUserSid = data.student?.UserSID;
+        if (pendingPhoto && createdUserSid) {
           const photoData = new FormData();
           photoData.append("file", pendingPhoto);
-          const photoRes = await fetch(`/api/users/${createdUserId}/profile-image`, {
+          const photoRes = await fetch(`/api/users/${createdUserSid}/profile-image`, {
             method: "POST",
             body: photoData,
           });

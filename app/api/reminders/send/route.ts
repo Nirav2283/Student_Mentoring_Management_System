@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
 import { sendMeetingReminderEmail } from "@/app/lib/mentoringAlertsMail";
+import { ActivityStatusIds } from "@/app/lib/schemaCodes";
 
 function clampDays(value: unknown): number {
   const num = Number(value);
@@ -58,16 +59,16 @@ async function handleReminders(req: Request, rawDaysAhead: unknown) {
   windowEnd.setDate(windowEnd.getDate() + daysAhead);
   windowEnd.setHours(23, 59, 59, 999);
 
-  const sessions = await prisma.studentmentoring.findMany({
+  const sessions = await prisma.mentoringSessions.findMany({
     where: {
-      studentmentor: {
+      StudentMentor: {
         ...(auth.collegeId !== null ? { CollegeID: auth.collegeId } : {}),
         OR: [{ ToDate: null }, { ToDate: { gt: now } }],
       },
       OR: [
         {
           DateOfMentoring: null,
-          AttendanceStatus: null,
+          AttendanceStatusID: null,
           ScheduledMeetingDate: { gte: windowStart, lte: windowEnd },
         },
         { NextMentoringDate: { gte: windowStart, lte: windowEnd } },
@@ -75,15 +76,20 @@ async function handleReminders(req: Request, rawDaysAhead: unknown) {
     },
     orderBy: [{ CreatedAt: "desc" }],
     include: {
-      studentmentor: {
+      StudentMentor: {
         include: {
-          student: {
-            select: { StudentName: true, EmailAddress: true, Status: true },
+          Student: {
+            select: {
+              ActivityStatusID: true,
+              User: { select: { Name: true, Email: true } },
+            },
           },
-          mentor: {
-            select: { MentorName: true, EmailAddress: true },
+          Mentor: {
+            select: {
+              User: { select: { Name: true, Email: true } },
+            },
           },
-          college: {
+          College: {
             select: { CollegeName: true },
           },
         },
@@ -104,9 +110,9 @@ async function handleReminders(req: Request, rawDaysAhead: unknown) {
   let emailsSent = 0;
 
   for (const s of sessions) {
-    if (s.studentmentor.student.Status === false) continue;
+    if (s.StudentMentor.Student.ActivityStatusID === ActivityStatusIds.INACTIVE) continue;
 
-    const isConducted = Boolean(s.DateOfMentoring || s.AttendanceStatus);
+    const isConducted = Boolean(s.DateOfMentoring || s.AttendanceStatusID);
 
     const scheduledInWindow =
       !isConducted &&
@@ -145,11 +151,11 @@ async function handleReminders(req: Request, rawDaysAhead: unknown) {
       seenKeys.add(dedupKey);
 
       const result = await sendMeetingReminderEmail({
-        studentName: s.studentmentor.student.StudentName,
-        studentEmail: s.studentmentor.student.EmailAddress,
-        mentorName: s.studentmentor.mentor.MentorName,
-        mentorEmail: s.studentmentor.mentor.EmailAddress,
-        collegeName: s.studentmentor.college?.CollegeName || "Your College",
+        studentName: s.StudentMentor.Student.User.Name,
+        studentEmail: s.StudentMentor.Student.User.Email,
+        mentorName: s.StudentMentor.Mentor.User.Name,
+        mentorEmail: s.StudentMentor.Mentor.User.Email,
+        collegeName: s.StudentMentor.College?.CollegeName || "Your College",
         meetingDate: targetDate,
         dateTypeLabel: candidate.type,
         agenda: s.MentoringMeetingAgenda,
@@ -157,8 +163,8 @@ async function handleReminders(req: Request, rawDaysAhead: unknown) {
 
       emailsSent += result.sentTo.length;
       details.push({
-        studentName: s.studentmentor.student.StudentName,
-        mentorName: s.studentmentor.mentor.MentorName,
+        studentName: s.StudentMentor.Student.User.Name,
+        mentorName: s.StudentMentor.Mentor.User.Name,
         meetingDate: dateKey,
         type: candidate.type,
         sentTo: result.sentTo,

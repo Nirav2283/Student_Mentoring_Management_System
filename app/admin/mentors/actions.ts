@@ -3,21 +3,22 @@
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
 import { revalidatePath } from "next/cache";
+import { SchemaCodes, isValidSID } from "@/app/lib/schemaCodes";
 
-export async function deleteMentorAction(id: number) {
+export async function deleteMentorAction(sid: string) {
   const sessionUser = await getSessionUser();
   if (!sessionUser || sessionUser.Role !== "ADMIN") {
     return { success: false, error: "Unauthorized" };
   }
 
-  const mentorId = Number(id);
-  if (!Number.isInteger(mentorId) || mentorId <= 0) {
+  const mentorSid = sid?.trim();
+  if (!isValidSID(mentorSid, SchemaCodes.Mentor)) {
     return { success: false, error: "Invalid ID" };
   }
 
   try {
-    const mentor = await prisma.mentor.findFirst({
-      where: { MentorID: mentorId, CollegeID: sessionUser.CollegeID },
+    const mentor = await prisma.mentors.findFirst({
+      where: { MentorSID: mentorSid, CollegeID: sessionUser.CollegeID },
       select: { UserID: true },
     });
 

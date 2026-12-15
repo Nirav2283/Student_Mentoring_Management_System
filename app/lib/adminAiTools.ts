@@ -1,6 +1,15 @@
 import { tool } from "ai";
 import { z } from "zod";
 import { prisma } from "@/app/lib/prisma";
+import {
+  ActivityStatusIds,
+  AttendanceStatusCodeById,
+  AttendanceStatusIds,
+  LearnerTypeCodeById,
+  LearnerTypeIds,
+  StressLevelCodeById,
+  StressLevelIds,
+} from "@/app/lib/schemaCodes";
 
 const MAX_LIMIT = 25;
 
@@ -46,52 +55,54 @@ export function createAdminAiTools(collegeId: number) {
           mediumStressSessions,
           lowStressSessions,
         ] = await Promise.all([
-          prisma.student.count({ where: { CollegeID: collegeId } }),
-          prisma.student.count({ where: { CollegeID: collegeId, Status: true } }),
-          prisma.mentor.count({ where: { CollegeID: collegeId } }),
-          prisma.student.count({
+          prisma.students.count({ where: { CollegeID: collegeId } }),
+          prisma.students.count({
+            where: { CollegeID: collegeId, ActivityStatusID: ActivityStatusIds.ACTIVE },
+          }),
+          prisma.mentors.count({ where: { CollegeID: collegeId } }),
+          prisma.students.count({
             where: {
               CollegeID: collegeId,
-              NOT: { studentmentor: { some: activeFilter } },
+              NOT: { StudentMentors: { some: activeFilter } },
             },
           }),
-          prisma.studentmentoring.count({
-            where: { studentmentor: { CollegeID: collegeId } },
+          prisma.mentoringSessions.count({
+            where: { StudentMentor: { CollegeID: collegeId } },
           }),
-          prisma.studentmentoring.count({
+          prisma.mentoringSessions.count({
             where: {
-              studentmentor: { CollegeID: collegeId },
-              AttendanceStatus: "PRESENT",
+              StudentMentor: { CollegeID: collegeId },
+              AttendanceStatusID: AttendanceStatusIds.PRESENT,
             },
           }),
-          prisma.studentmentoring.count({
+          prisma.mentoringSessions.count({
             where: {
-              studentmentor: { CollegeID: collegeId },
-              AttendanceStatus: "ABSENT",
+              StudentMentor: { CollegeID: collegeId },
+              AttendanceStatusID: AttendanceStatusIds.ABSENT,
             },
           }),
-          prisma.studentmentoring.count({
+          prisma.mentoringSessions.count({
             where: {
-              studentmentor: { CollegeID: collegeId },
-              AttendanceStatus: null,
+              StudentMentor: { CollegeID: collegeId },
+              AttendanceStatusID: null,
             },
           }),
-          prisma.studentmentoring.count({
+          prisma.mentoringSessions.count({
             where: {
-              studentmentor: { CollegeID: collegeId },
-              StressLevel: "HIGH",
+              StudentMentor: { CollegeID: collegeId },
+              StressLevelID: StressLevelIds.HIGH,
             },
           }),
-          prisma.studentmentoring.count({
+          prisma.mentoringSessions.count({
             where: {
-              studentmentor: { CollegeID: collegeId },
-              StressLevel: "MEDIUM",
+              StudentMentor: { CollegeID: collegeId },
+              StressLevelID: StressLevelIds.MEDIUM,
             },
           }),
-          prisma.studentmentoring.count({
+          prisma.mentoringSessions.count({
             where: {
-              studentmentor: { CollegeID: collegeId },
-              StressLevel: "LOW",
+              StudentMentor: { CollegeID: collegeId },
+              StressLevelID: StressLevelIds.LOW,
             },
           }),
         ]);
@@ -142,47 +153,56 @@ export function createAdminAiTools(collegeId: number) {
         const trimmedQuery = query?.trim();
         const trimmedDept = department?.trim();
 
-        const students = await prisma.student.findMany({
+        const students = await prisma.students.findMany({
           where: {
             CollegeID: collegeId,
-            ...(trimmedDept ? { department: { DepartmentName: { contains: trimmedDept, mode: "insensitive" } } } : {}),
+            ...(trimmedDept
+              ? { Department: { DepartmentName: { contains: trimmedDept, mode: "insensitive" } } }
+              : {}),
             ...(typeof semester === "number" ? { CurrentSem: semester } : {}),
-            ...(status === "active" ? { Status: true } : status === "inactive" ? { Status: false } : {}),
+            ...(status === "active"
+              ? { ActivityStatusID: ActivityStatusIds.ACTIVE }
+              : status === "inactive"
+                ? { ActivityStatusID: ActivityStatusIds.INACTIVE }
+                : {}),
             ...(trimmedQuery
               ? {
                   OR: [
-                    { StudentName: { contains: trimmedQuery, mode: "insensitive" } },
+                    { User: { Name: { contains: trimmedQuery, mode: "insensitive" } } },
                     { EnrollmentNo: { contains: trimmedQuery, mode: "insensitive" } },
-                    { EmailAddress: { contains: trimmedQuery, mode: "insensitive" } },
-                    { department: { DepartmentName: { contains: trimmedQuery, mode: "insensitive" } } },
+                    { User: { Email: { contains: trimmedQuery, mode: "insensitive" } } },
+                    { Department: { DepartmentName: { contains: trimmedQuery, mode: "insensitive" } } },
                   ],
                 }
               : {}),
           },
           take: clampLimit(limit),
-          orderBy: { StudentName: "asc" },
+          orderBy: { User: { Name: "asc" } },
           select: {
-            StudentName: true,
             EnrollmentNo: true,
-            department: { select: { DepartmentName: true } },
+            Department: { select: { DepartmentName: true } },
             CurrentSem: true,
-            Status: true,
-            EmailAddress: true,
-            MobileNo: true,
-            studentmentor: {
+            ActivityStatusID: true,
+            User: { select: { Name: true, Email: true, MobileNo: true } },
+            StudentMentors: {
               where: activeAssignmentFilter(now),
               orderBy: { CreatedAt: "desc" },
               take: 1,
               select: {
-                mentor: { select: { MentorName: true, department: { select: { DepartmentName: true } } } },
-                studentmentoring: {
+                Mentor: {
+                  select: {
+                    User: { select: { Name: true } },
+                    Department: { select: { DepartmentName: true } },
+                  },
+                },
+                MentoringSessions: {
                   orderBy: { DateOfMentoring: "desc" },
                   take: 1,
                   select: {
                     DateOfMentoring: true,
-                    StressLevel: true,
-                    AttendanceStatus: true,
-                    LearnerType: true,
+                    StressLevelID: true,
+                    AttendanceStatusID: true,
+                    LearnerTypeID: true,
                   },
                 },
               },
@@ -193,28 +213,34 @@ export function createAdminAiTools(collegeId: number) {
         return {
           count: students.length,
           students: students.map((s) => {
-            const activeAssignment = s.studentmentor[0];
-            const latestSession = activeAssignment?.studentmentoring[0];
+            const activeAssignment = s.StudentMentors[0];
+            const latestSession = activeAssignment?.MentoringSessions[0];
             return {
-              name: s.StudentName,
+              name: s.User.Name,
               enrollmentNo: s.EnrollmentNo,
-              department: s.department?.DepartmentName ?? null,
+              department: s.Department?.DepartmentName ?? null,
               semester: s.CurrentSem,
-              isActive: Boolean(s.Status),
-              email: s.EmailAddress,
-              mobileNo: s.MobileNo,
+              isActive: s.ActivityStatusID === ActivityStatusIds.ACTIVE,
+              email: s.User.Email,
+              mobileNo: s.User.MobileNo,
               currentMentor: activeAssignment
                 ? {
-                    name: activeAssignment.mentor.MentorName,
-                    department: activeAssignment.mentor.department?.DepartmentName ?? null,
+                    name: activeAssignment.Mentor.User.Name,
+                    department: activeAssignment.Mentor.Department?.DepartmentName ?? null,
                   }
                 : null,
               latestSession: latestSession
                 ? {
                     date: formatDate(latestSession.DateOfMentoring),
-                    stressLevel: latestSession.StressLevel,
-                    attendanceStatus: latestSession.AttendanceStatus,
-                    learnerType: latestSession.LearnerType,
+                    stressLevel: latestSession.StressLevelID
+                      ? StressLevelCodeById[latestSession.StressLevelID] ?? null
+                      : null,
+                    attendanceStatus: latestSession.AttendanceStatusID
+                      ? AttendanceStatusCodeById[latestSession.AttendanceStatusID] ?? null
+                      : null,
+                    learnerType: latestSession.LearnerTypeID
+                      ? LearnerTypeCodeById[latestSession.LearnerTypeID] ?? null
+                      : null,
                   }
                 : null,
             };
@@ -235,47 +261,44 @@ export function createAdminAiTools(collegeId: number) {
           return { error: "Provide either enrollmentNo or studentName." };
         }
 
-        const student = await prisma.student.findFirst({
+        const student = await prisma.students.findFirst({
           where: {
             CollegeID: collegeId,
             ...(enrollmentNo
               ? { EnrollmentNo: { equals: enrollmentNo.trim(), mode: "insensitive" } }
               : {}),
             ...(studentName
-              ? { StudentName: { contains: studentName.trim(), mode: "insensitive" } }
+              ? { User: { Name: { contains: studentName.trim(), mode: "insensitive" } } }
               : {}),
           },
           select: {
-            StudentName: true,
             EnrollmentNo: true,
-            department: { select: { DepartmentName: true } },
+            Department: { select: { DepartmentName: true } },
             CurrentSem: true,
-            Status: true,
-            EmailAddress: true,
-            MobileNo: true,
+            ActivityStatusID: true,
             Description: true,
-            studentmentor: {
+            User: { select: { Name: true, Email: true, MobileNo: true } },
+            StudentMentors: {
               orderBy: { FromDate: "desc" },
               select: {
                 FromDate: true,
                 ToDate: true,
-                mentor: {
+                Mentor: {
                   select: {
-                    MentorName: true,
-                    department: { select: { DepartmentName: true } },
-                    EmailAddress: true,
+                    Department: { select: { DepartmentName: true } },
+                    User: { select: { Name: true, Email: true } },
                   },
                 },
-                studentmentoring: {
+                MentoringSessions: {
                   orderBy: { DateOfMentoring: "desc" },
                   take: 10,
                   select: {
                     DateOfMentoring: true,
                     ScheduledMeetingDate: true,
                     NextMentoringDate: true,
-                    AttendanceStatus: true,
-                    StressLevel: true,
-                    LearnerType: true,
+                    AttendanceStatusID: true,
+                    StressLevelID: true,
+                    LearnerTypeID: true,
                     IssuesDiscussed: true,
                     MentoringMeetingAgenda: true,
                     StudentsOpinion: true,
@@ -294,29 +317,35 @@ export function createAdminAiTools(collegeId: number) {
         }
 
         return {
-          name: student.StudentName,
+          name: student.User.Name,
           enrollmentNo: student.EnrollmentNo,
-          department: student.department?.DepartmentName ?? null,
+          department: student.Department?.DepartmentName ?? null,
           semester: student.CurrentSem,
-          isActive: Boolean(student.Status),
-          email: student.EmailAddress,
-          mobileNo: student.MobileNo,
+          isActive: student.ActivityStatusID === ActivityStatusIds.ACTIVE,
+          email: student.User.Email,
+          mobileNo: student.User.MobileNo,
           description: student.Description,
-          assignments: student.studentmentor.map((a) => ({
+          assignments: student.StudentMentors.map((a) => ({
             fromDate: formatDate(a.FromDate),
             toDate: formatDate(a.ToDate),
             mentor: {
-              name: a.mentor.MentorName,
-              department: a.mentor.department?.DepartmentName ?? null,
-              email: a.mentor.EmailAddress,
+              name: a.Mentor.User.Name,
+              department: a.Mentor.Department?.DepartmentName ?? null,
+              email: a.Mentor.User.Email,
             },
-            recentSessions: a.studentmentoring.map((m) => ({
+            recentSessions: a.MentoringSessions.map((m) => ({
               dateOfMentoring: formatDate(m.DateOfMentoring),
               scheduledMeetingDate: formatDate(m.ScheduledMeetingDate),
               nextMentoringDate: formatDate(m.NextMentoringDate),
-              attendanceStatus: m.AttendanceStatus,
-              stressLevel: m.StressLevel,
-              learnerType: m.LearnerType,
+              attendanceStatus: m.AttendanceStatusID
+                ? AttendanceStatusCodeById[m.AttendanceStatusID] ?? null
+                : null,
+              stressLevel: m.StressLevelID
+                ? StressLevelCodeById[m.StressLevelID] ?? null
+                : null,
+              learnerType: m.LearnerTypeID
+                ? LearnerTypeCodeById[m.LearnerTypeID] ?? null
+                : null,
               agenda: m.MentoringMeetingAgenda,
               issuesDiscussed: m.IssuesDiscussed,
               studentsOpinion: m.StudentsOpinion,
@@ -341,38 +370,38 @@ export function createAdminAiTools(collegeId: number) {
         const now = new Date();
         const trimmedDept = department?.trim();
 
-        const students = await prisma.student.findMany({
+        const students = await prisma.students.findMany({
           where: {
             CollegeID: collegeId,
-            ...(trimmedDept ? { department: { DepartmentName: { contains: trimmedDept, mode: "insensitive" } } } : {}),
+            ...(trimmedDept
+              ? { Department: { DepartmentName: { contains: trimmedDept, mode: "insensitive" } } }
+              : {}),
             ...(typeof semester === "number" ? { CurrentSem: semester } : {}),
             NOT: {
-              studentmentor: {
+              StudentMentors: {
                 some: activeAssignmentFilter(now),
               },
             },
           },
           take: clampLimit(limit),
-          orderBy: { StudentName: "asc" },
+          orderBy: { User: { Name: "asc" } },
           select: {
-            StudentName: true,
             EnrollmentNo: true,
-            department: { select: { DepartmentName: true } },
+            Department: { select: { DepartmentName: true } },
             CurrentSem: true,
-            EmailAddress: true,
-            MobileNo: true,
+            User: { select: { Name: true, Email: true, MobileNo: true } },
           },
         });
 
         return {
           count: students.length,
           students: students.map((s) => ({
-            name: s.StudentName,
+            name: s.User.Name,
             enrollmentNo: s.EnrollmentNo,
-            department: s.department?.DepartmentName ?? null,
+            department: s.Department?.DepartmentName ?? null,
             semester: s.CurrentSem,
-            email: s.EmailAddress,
-            mobileNo: s.MobileNo,
+            email: s.User.Email,
+            mobileNo: s.User.MobileNo,
           })),
         };
       },
@@ -394,30 +423,30 @@ export function createAdminAiTools(collegeId: number) {
         const trimmedQuery = query?.trim();
         const trimmedDept = department?.trim();
 
-        const mentors = await prisma.mentor.findMany({
+        const mentors = await prisma.mentors.findMany({
           where: {
             CollegeID: collegeId,
-            ...(trimmedDept ? { department: { DepartmentName: { contains: trimmedDept, mode: "insensitive" } } } : {}),
+            ...(trimmedDept
+              ? { Department: { DepartmentName: { contains: trimmedDept, mode: "insensitive" } } }
+              : {}),
             ...(trimmedQuery
               ? {
                   OR: [
-                    { MentorName: { contains: trimmedQuery, mode: "insensitive" } },
-                    { department: { DepartmentName: { contains: trimmedQuery, mode: "insensitive" } } },
-                    { EmailAddress: { contains: trimmedQuery, mode: "insensitive" } },
+                    { User: { Name: { contains: trimmedQuery, mode: "insensitive" } } },
+                    { Department: { DepartmentName: { contains: trimmedQuery, mode: "insensitive" } } },
+                    { User: { Email: { contains: trimmedQuery, mode: "insensitive" } } },
                   ],
                 }
               : {}),
           },
           take: clampLimit(limit),
-          orderBy: { MentorName: "asc" },
+          orderBy: { User: { Name: "asc" } },
           select: {
-            MentorName: true,
-            department: { select: { DepartmentName: true } },
+            Department: { select: { DepartmentName: true } },
             Education: true,
-            EmailAddress: true,
-            MobileNo: true,
             Feedback: true,
-            studentmentor: {
+            User: { select: { Name: true, Email: true, MobileNo: true } },
+            StudentMentors: {
               where: activeAssignmentFilter(now),
               select: { StudentMentorID: true },
             },
@@ -427,13 +456,13 @@ export function createAdminAiTools(collegeId: number) {
         return {
           count: mentors.length,
           mentors: mentors.map((m) => ({
-            name: m.MentorName,
-            department: m.department?.DepartmentName ?? null,
+            name: m.User.Name,
+            department: m.Department?.DepartmentName ?? null,
             education: m.Education,
-            email: m.EmailAddress,
-            mobileNo: m.MobileNo,
+            email: m.User.Email,
+            mobileNo: m.User.MobileNo,
             feedbackScore: m.Feedback,
-            activeMenteeCount: m.studentmentor.length,
+            activeMenteeCount: m.StudentMentors.length,
           })),
         };
       },
@@ -460,18 +489,20 @@ export function createAdminAiTools(collegeId: number) {
         mentorName,
         limit,
       }) => {
-        const sessions = await prisma.studentmentoring.findMany({
+        const sessions = await prisma.mentoringSessions.findMany({
           where: {
-            ...(stressLevel ? { StressLevel: stressLevel } : {}),
-            ...(attendanceStatus ? { AttendanceStatus: attendanceStatus } : {}),
-            ...(learnerType ? { LearnerType: learnerType } : {}),
-            studentmentor: {
+            ...(stressLevel ? { StressLevelID: StressLevelIds[stressLevel] } : {}),
+            ...(attendanceStatus
+              ? { AttendanceStatusID: AttendanceStatusIds[attendanceStatus] }
+              : {}),
+            ...(learnerType ? { LearnerTypeID: LearnerTypeIds[learnerType] } : {}),
+            StudentMentor: {
               CollegeID: collegeId,
               ...(studentName || enrollmentNo
                 ? {
-                    student: {
+                    Student: {
                       ...(studentName
-                        ? { StudentName: { contains: studentName.trim(), mode: "insensitive" } }
+                        ? { User: { Name: { contains: studentName.trim(), mode: "insensitive" } } }
                         : {}),
                       ...(enrollmentNo
                         ? { EnrollmentNo: { equals: enrollmentNo.trim(), mode: "insensitive" } }
@@ -481,8 +512,8 @@ export function createAdminAiTools(collegeId: number) {
                 : {}),
               ...(mentorName
                 ? {
-                    mentor: {
-                      MentorName: { contains: mentorName.trim(), mode: "insensitive" },
+                    Mentor: {
+                      User: { Name: { contains: mentorName.trim(), mode: "insensitive" } },
                     },
                   }
                 : {}),
@@ -494,27 +525,27 @@ export function createAdminAiTools(collegeId: number) {
             DateOfMentoring: true,
             ScheduledMeetingDate: true,
             NextMentoringDate: true,
-            AttendanceStatus: true,
+            AttendanceStatusID: true,
             AbsentRemarks: true,
-            StressLevel: true,
-            LearnerType: true,
+            StressLevelID: true,
+            LearnerTypeID: true,
             MentoringMeetingAgenda: true,
             IssuesDiscussed: true,
             IsParentPresent: true,
-            studentmentor: {
+            StudentMentor: {
               select: {
-                student: {
+                Student: {
                   select: {
-                    StudentName: true,
                     EnrollmentNo: true,
-                    department: { select: { DepartmentName: true } },
+                    Department: { select: { DepartmentName: true } },
                     CurrentSem: true,
+                    User: { select: { Name: true } },
                   },
                 },
-                mentor: {
+                Mentor: {
                   select: {
-                    MentorName: true,
-                    department: { select: { DepartmentName: true } },
+                    Department: { select: { DepartmentName: true } },
+                    User: { select: { Name: true } },
                   },
                 },
               },
@@ -528,22 +559,28 @@ export function createAdminAiTools(collegeId: number) {
             dateOfMentoring: formatDate(s.DateOfMentoring),
             scheduledMeetingDate: formatDate(s.ScheduledMeetingDate),
             nextMentoringDate: formatDate(s.NextMentoringDate),
-            attendanceStatus: s.AttendanceStatus,
+            attendanceStatus: s.AttendanceStatusID
+              ? AttendanceStatusCodeById[s.AttendanceStatusID] ?? null
+              : null,
             absentRemarks: s.AbsentRemarks,
-            stressLevel: s.StressLevel,
-            learnerType: s.LearnerType,
+            stressLevel: s.StressLevelID
+              ? StressLevelCodeById[s.StressLevelID] ?? null
+              : null,
+            learnerType: s.LearnerTypeID
+              ? LearnerTypeCodeById[s.LearnerTypeID] ?? null
+              : null,
             agenda: s.MentoringMeetingAgenda,
             issuesDiscussed: s.IssuesDiscussed,
             isParentPresent: Boolean(s.IsParentPresent),
             student: {
-              name: s.studentmentor.student.StudentName,
-              enrollmentNo: s.studentmentor.student.EnrollmentNo,
-              department: s.studentmentor.student.department?.DepartmentName ?? null,
-              semester: s.studentmentor.student.CurrentSem,
+              name: s.StudentMentor.Student.User.Name,
+              enrollmentNo: s.StudentMentor.Student.EnrollmentNo,
+              department: s.StudentMentor.Student.Department?.DepartmentName ?? null,
+              semester: s.StudentMentor.Student.CurrentSem,
             },
             mentor: {
-              name: s.studentmentor.mentor.MentorName,
-              department: s.studentmentor.mentor.department?.DepartmentName ?? null,
+              name: s.StudentMentor.Mentor.User.Name,
+              department: s.StudentMentor.Mentor.Department?.DepartmentName ?? null,
             },
           })),
         };

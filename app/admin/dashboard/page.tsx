@@ -9,6 +9,7 @@ import SendRemindersCard from "@/app/components/SendRemindersCard";
 import WeeklyMentoringChart, { type WeeklyDayPoint } from "@/app/components/WeeklyMentoringChart";
 import CurrentMentorStatusCard from "@/app/components/CurrentMentorStatusCard";
 import { createSignedProfileImageUrls } from "@/app/lib/supabaseStorage";
+import { ActivityStatusIds } from "@/app/lib/schemaCodes";
 
 const StatCard = ({ icon: Icon, label, value, trend, subtext }: any) => (
   <Card className="hover:shadow-md transition-all">
@@ -58,74 +59,76 @@ export default async function DashboardPage() {
     upcomingCountTwoDays,
     upcomingCountSevenDays,
   ] = await Promise.all([
-    prisma.student.count({ where: { CollegeID, NOT: { Status: false } } }),
-    prisma.mentor.findMany({
+    prisma.students.count({
+      where: { CollegeID, ActivityStatusID: ActivityStatusIds.ACTIVE },
+    }),
+    prisma.mentors.findMany({
       where: { CollegeID },
       select: {
         MentorID: true,
-        MentorName: true,
-        users: { select: { ProfileImagePath: true } },
-        department: { select: { DepartmentName: true } },
-        studentmentor: {
+        MentorSID: true,
+        User: { select: { Name: true, ProfileImagePath: true } },
+        Department: { select: { DepartmentName: true } },
+        StudentMentors: {
           where: {
             CollegeID,
             OR: [{ ToDate: null }, { ToDate: { gt: now } }],
-            student: { NOT: { Status: false } },
+            Student: { ActivityStatusID: ActivityStatusIds.ACTIVE },
           },
           select: { StudentMentorID: true },
         },
       },
     }),
-    prisma.studentmentoring.findMany({
-      where: { studentmentor: { CollegeID } },
+    prisma.mentoringSessions.findMany({
+      where: { StudentMentor: { CollegeID } },
       select: {
         DateOfMentoring: true,
-        studentmentor: {
+        StudentMentor: {
           select: {
             StudentID: true,
             MentorID: true,
-            mentor: {
-              select: { department: { select: { DepartmentName: true } } },
+            Mentor: {
+              select: { Department: { select: { DepartmentName: true } } },
             },
           },
         },
       },
     }),
-    prisma.student.count({
+    prisma.students.count({
       where: {
         CollegeID,
-        NOT: { Status: false },
-        studentmentor: { some: { studentmentoring: { some: {} } } },
+        ActivityStatusID: ActivityStatusIds.ACTIVE,
+        StudentMentors: { some: { MentoringSessions: { some: {} } } },
       },
     }),
-    prisma.studentmentoring.count({
+    prisma.mentoringSessions.count({
       where: {
-        studentmentor: {
+        StudentMentor: {
           CollegeID,
-          student: { NOT: { Status: false } },
+          Student: { ActivityStatusID: ActivityStatusIds.ACTIVE },
           OR: [{ ToDate: null }, { ToDate: { gt: now } }],
         },
         OR: [
           {
             DateOfMentoring: null,
-            AttendanceStatus: null,
+            AttendanceStatusID: null,
             ScheduledMeetingDate: { gte: windowStart, lte: twoDaysEnd },
           },
           { NextMentoringDate: { gte: windowStart, lte: twoDaysEnd } },
         ],
       },
     }),
-    prisma.studentmentoring.count({
+    prisma.mentoringSessions.count({
       where: {
-        studentmentor: {
+        StudentMentor: {
           CollegeID,
-          student: { NOT: { Status: false } },
+          Student: { ActivityStatusID: ActivityStatusIds.ACTIVE },
           OR: [{ ToDate: null }, { ToDate: { gt: now } }],
         },
         OR: [
           {
             DateOfMentoring: null,
-            AttendanceStatus: null,
+            AttendanceStatusID: null,
             ScheduledMeetingDate: { gte: windowStart, lte: sevenDaysEnd },
           },
           { NextMentoringDate: { gte: windowStart, lte: sevenDaysEnd } },
@@ -143,16 +146,16 @@ export default async function DashboardPage() {
   const dailySessionCounts: Record<string, number> = {};
 
   sessionsByDeptRaw.forEach((s) => {
-    const dept = s.studentmentor.mentor?.department?.DepartmentName || "General";
+    const dept = s.StudentMentor.Mentor?.Department?.DepartmentName || "General";
     deptCounts[dept] = (deptCounts[dept] || 0) + 1;
     if (s.DateOfMentoring) {
       const dateKey = s.DateOfMentoring.toISOString().slice(0, 10);
       if (!dailyStudentSets[dateKey]) dailyStudentSets[dateKey] = new Set();
-      dailyStudentSets[dateKey].add(s.studentmentor.StudentID);
+      dailyStudentSets[dateKey].add(s.StudentMentor.StudentID);
       dailySessionCounts[dateKey] = (dailySessionCounts[dateKey] || 0) + 1;
 
       if (s.DateOfMentoring >= monthStart) {
-        const mId = s.studentmentor.MentorID;
+        const mId = s.StudentMentor.MentorID;
         sessionsThisMonthByMentor[mId] = (sessionsThisMonthByMentor[mId] || 0) + 1;
       }
     }
@@ -189,16 +192,17 @@ export default async function DashboardPage() {
   });
 
   const mentorSignedUrlMap = await createSignedProfileImageUrls(
-    mentors.map((m) => m.users?.ProfileImagePath)
+    mentors.map((m) => m.User?.ProfileImagePath)
   );
 
   const mentorsWithWorkload = [...mentors]
     .map((m) => ({
       ...m,
-      activeMentees: m.studentmentor.length,
+      MentorName: m.User.Name,
+      activeMentees: m.StudentMentors.length,
       sessionsThisMonth: sessionsThisMonthByMentor[m.MentorID] || 0,
-      profileImageUrl: m.users?.ProfileImagePath
-        ? mentorSignedUrlMap[m.users.ProfileImagePath] ?? null
+      profileImageUrl: m.User?.ProfileImagePath
+        ? mentorSignedUrlMap[m.User.ProfileImagePath] ?? null
         : null,
     }))
     .sort((a, b) => b.activeMentees - a.activeMentees);
@@ -298,9 +302,9 @@ export default async function DashboardPage() {
       {/* Recent Activity / Status */}
       <CurrentMentorStatusCard
         mentors={mentorsWithWorkload.map((m) => ({
-          MentorID: m.MentorID,
+          MentorSID: m.MentorSID,
           MentorName: m.MentorName,
-          departmentName: m.department?.DepartmentName ?? null,
+          departmentName: m.Department?.DepartmentName ?? null,
           activeMentees: m.activeMentees,
           sessionsThisMonth: m.sessionsThisMonth,
           profileImageUrl: m.profileImageUrl,

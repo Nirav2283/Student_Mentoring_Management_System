@@ -9,6 +9,13 @@ import {
   hashOtpCode,
 } from "@/app/lib/otp";
 import { sendLoginOtpEmail } from "@/app/lib/loginOtpMail";
+import {
+  AccountStatusIds,
+  ActivityStatusIds,
+  RoleIds,
+  SchemaCodes,
+  generateUniqueSID,
+} from "@/app/lib/schemaCodes";
 
 export async function POST(req: Request) {
   try {
@@ -35,7 +42,7 @@ export async function POST(req: Request) {
     const user = await prisma.users.findFirst({
       where: { Email: { equals: email, mode: "insensitive" } },
       include: {
-        student: { select: { Status: true } },
+        Student: { select: { ActivityStatusID: true } },
       },
     });
 
@@ -51,13 +58,10 @@ export async function POST(req: Request) {
     }
 
     const isInactiveStudent =
-      user.Role === "STUDENT" && user.student.some((s) => s.Status === false);
+      user.RoleID === RoleIds.STUDENT &&
+      user.Student?.ActivityStatusID === ActivityStatusIds.INACTIVE;
 
-    if (
-      user.IsActive === false ||
-      user.AccountStatus === "SUSPENDED" ||
-      isInactiveStudent
-    ) {
+    if (user.AccountStatusID === AccountStatusIds.SUSPENDED || isInactiveStudent) {
       return NextResponse.json(
         {
           success: false,
@@ -68,7 +72,7 @@ export async function POST(req: Request) {
     }
 
     const now = new Date();
-    const recentOtp = await prisma.loginotp.findFirst({
+    const recentOtp = await prisma.loginOtps.findFirst({
       where: {
         UserID: user.UserID,
         ConsumedAt: null,
@@ -96,16 +100,15 @@ export async function POST(req: Request) {
     const expiresAt = new Date(now.getTime() + OTP_EXPIRY_MS);
 
     await prisma.$transaction(async (tx) => {
-      // Invalidate any previous unconsumed OTPs for this user
-      await tx.loginotp.updateMany({
+      await tx.loginOtps.updateMany({
         where: { UserID: user.UserID, ConsumedAt: null },
         data: { ConsumedAt: now },
       });
 
-      await tx.loginotp.create({
+      await tx.loginOtps.create({
         data: {
+          OtpSID: generateUniqueSID(SchemaCodes.LoginOtp),
           UserID: user.UserID,
-          Email: user.Email.toLowerCase(),
           OtpHash: otpHash,
           ExpiresAt: expiresAt,
           Attempts: 0,
@@ -118,8 +121,8 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       success: true,
-      message: "A 6-digit verification code has been sent to your email.",
-      cooldownSeconds: 60,
+      message: "OTP sent to your registered email.",
+      cooldownSeconds: Math.ceil(OTP_RESEND_COOLDOWN_MS / 1000),
     });
   } catch (err) {
     console.error("Failed to send login OTP:", err);

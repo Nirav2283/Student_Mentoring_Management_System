@@ -15,7 +15,7 @@ import { useNavProgress } from "@/app/components/NavigationProgress";
 export default function SetupAdminForm() {
   const { navigate } = useNavProgress();
   const searchParams = useSearchParams();
-  const collegeidUrl = searchParams.get("CollegeID");
+  const collegeSidUrl = searchParams.get("CollegeSID");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [agreedTerms, setAgreedTerms] = useState(false);
@@ -34,7 +34,7 @@ export default function SetupAdminForm() {
     Email: "",
     Password: "",
     ConfirmPassword: "",
-    CollegeID: collegeidUrl || "",
+    CollegeSID: collegeSidUrl || "",
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -46,14 +46,14 @@ export default function SetupAdminForm() {
       Name: form.Name,
       Email: form.Email,
       Password: form.Password,
-      CollegeID: form.CollegeID,
+      CollegeSID: form.CollegeSID,
     });
 
     if (!parsed.success) {
       const errs = getZodFieldErrors(parsed.error);
-      if (errs.CollegeID) {
+      if (errs.CollegeSID) {
         setError("Invalid registration link");
-        delete errs.CollegeID;
+        delete errs.CollegeSID;
       }
       setFieldErrors(errs);
       return;
@@ -204,7 +204,7 @@ export default function SetupAdminForm() {
                 {loading ? "Creating..." : "Create Account"}
               </Button>
 
-              {form.CollegeID && (
+              {form.CollegeSID && (
                 <>
                   <div className="relative flex items-center">
                     <div className="flex-grow border-t border-border" />
@@ -215,7 +215,7 @@ export default function SetupAdminForm() {
                   </div>
 
                   <a
-                    href={`/api/auth/google?mode=setup-admin&collegeId=${encodeURIComponent(form.CollegeID)}`}
+                    href={`/api/auth/google?mode=setup-admin&collegeSid=${encodeURIComponent(form.CollegeSID)}`}
                     className="inline-flex h-11 w-full items-center justify-center gap-3 rounded-md border border-border bg-background px-4 text-sm font-semibold text-foreground shadow-xs transition-colors hover:bg-muted"
                   >
                     <svg className="size-4" viewBox="0 0 24 24" aria-hidden="true">

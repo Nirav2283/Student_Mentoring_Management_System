@@ -4,125 +4,231 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
+  provider = "postgresql"
 }
 
-model college {
-  CollegeID     Int             @id @default(autoincrement())
-  CollegeName   String          
-  CollegeCode   String          @unique(map: "CollegeCode") 
-  Email         String?         
-  IsActive      Boolean?        @default(true)
-  CreatedAt     DateTime?       @default(now()) 
-  UpdatedAt     DateTime?       @default(now()) 
-  Address       String?         
-  Phone         String?         
-  department         department[]
-  mentor             mentor[]
-  prementoringintake prementoringintake[]
-  student            student[]
-  studentmentor      studentmentor[]
-  users              users[]
+// ==========================================
+// 6 NUMERIC LOOKUP TABLES (No SID column)
+// ==========================================
+
+model Roles {
+  RoleID Int     @id
+  Code   String  @unique
+  Users  Users[]
 }
 
-model department {
-  DepartmentID   Int       @id @default(autoincrement())
-  CollegeID      Int
-  DepartmentName String
-  DepartmentCode String?
-  Description    String?
-  IsActive       Boolean   @default(true)
-  CreatedAt      DateTime  @default(now())
-  UpdatedAt      DateTime  @updatedAt
-  college        college   @relation(fields: [CollegeID], references: [CollegeID], onDelete: Cascade, map: "fk_department_college")
-  mentor         mentor[]
-  student        student[]
-
-  @@unique([CollegeID, DepartmentName], map: "uq_department_college_name")
-  @@index([CollegeID], map: "fk_department_college_idx")
-  @@map("departments")
+model AccountStatuses {
+  AccountStatusID Int     @id
+  Code            String  @unique
+  Users           Users[]
 }
 
-model mentor {
-  MentorID      Int             @id @default(autoincrement())
-  UserID        Int
-  CollegeID     Int
-  MentorName    String          
-  MobileNo      String?         
-  EmailAddress  String?         
-  DepartmentID  Int?
-  Education     String?         
-  Feedback      Int?
-  Description   String?         
-  CreatedAt     DateTime?       @default(now()) 
-  UpdatedAt     DateTime?       @default(now()) 
-  college       college         @relation(fields: [CollegeID], references: [CollegeID], map: "fk_mentor_college")
-  department    department?     @relation(fields: [DepartmentID], references: [DepartmentID], onDelete: SetNull, map: "fk_mentor_department")
-  users         users           @relation(fields: [UserID], references: [UserID], onDelete: Cascade, onUpdate: NoAction, map: "fk_mentor_user")
-  studentmentor studentmentor[]
-
-  @@index([CollegeID], map: "fk_mentor_college_idx")
-  @@index([DepartmentID], map: "fk_mentor_department_idx")
-  @@index([UserID], map: "fk_mentor_user_idx")
+model ActivityStatuses {
+  ActivityStatusID Int           @id
+  Code             String        @unique
+  Colleges         Colleges[]
+  Departments      Departments[]
+  Students         Students[]
 }
 
-model passwordresettoken {
-  email        String
-  token        String   @unique(map: "PasswordResetToken_token_key")
-  expiresAt    DateTime
-  createdAt    DateTime @default(now())
-  resettokenid Int      @id @default(autoincrement())
+model AttendanceStatuses {
+  AttendanceStatusID Int                 @id
+  Code               String              @unique
+  MentoringSessions  MentoringSessions[]
 }
 
-model student {
-  StudentID     Int             @id @default(autoincrement())
-  UserID        Int
-  CollegeID     Int
-  StudentName   String          
-  EnrollmentNo  String          @unique(map: "EnrollmentNo") 
-  MobileNo      String?         
-  ParentMobileNo String?
-  EmailAddress  String?         
-  Description   String?         
-  CreatedAt     DateTime?       @default(now()) 
-  UpdatedAt     DateTime?       @default(now()) 
-  Status        Boolean?        @default(true)
-  CurrentSem    Int?
-  DepartmentID  Int?
-  college            college              @relation(fields: [CollegeID], references: [CollegeID], map: "fk_student_college")
-  department         department?          @relation(fields: [DepartmentID], references: [DepartmentID], onDelete: SetNull, map: "fk_student_department")
-  users              users                @relation(fields: [UserID], references: [UserID], onDelete: Cascade, map: "fk_student_user")
-  prementoringintake prementoringintake[]
-  studentmentor      studentmentor[]
-
-  @@index([CollegeID], map: "fk_student_college_idx")
-  @@index([DepartmentID], map: "fk_student_department_idx")
-  @@index([UserID], map: "fk_student_user_idx")
+model StressLevels {
+  StressLevelID       Int                   @id
+  Code                String                @unique
+  MentoringSessions   MentoringSessions[]
+  PreMentoringIntakes PreMentoringIntakes[]
 }
 
-model studentmentor {
-  StudentMentorID  Int                @id @default(autoincrement())
-  StudentID        Int
-  MentorID         Int
+model LearnerTypes {
+  LearnerTypeID       Int                   @id
+  Code                String                @unique
+  MentoringSessions   MentoringSessions[]
+  PreMentoringIntakes PreMentoringIntakes[]
+}
+
+// ==========================================
+// 14 CORE & AUTH TABLES (PK + SID columns)
+// ==========================================
+
+model Colleges {
+  CollegeID           Int                   @id @default(autoincrement())
+  CollegeSID          String                @unique
+  CollegeName         String
+  CollegeCode         String                @unique
+  Email               String?
+  Phone               String?
+  Address             String?
+  ActivityStatusID    Int                   @default(1)
+  CreatedAt           DateTime              @default(now())
+  UpdatedAt           DateTime              @updatedAt
+  ActivityStatus      ActivityStatuses      @relation(fields: [ActivityStatusID], references: [ActivityStatusID])
+  Departments         Departments[]
+  Users               Users[]
+  Students            Students[]
+  Mentors             Mentors[]
+  StudentMentors      StudentMentors[]
+  PreMentoringIntakes PreMentoringIntakes[]
+}
+
+model Departments {
+  DepartmentID     Int              @id @default(autoincrement())
+  DepartmentSID    String           @unique
   CollegeID        Int
-  FromDate         DateTime           
-  ToDate           DateTime?          
-  Description      String?            
-  CreatedAt        DateTime?          @default(now()) 
-  UpdatedAt        DateTime?          @default(now()) 
-  college            college              @relation(fields: [CollegeID], references: [CollegeID], map: "fk_sm_college")
-  mentor             mentor               @relation(fields: [MentorID], references: [MentorID], onDelete: Cascade, map: "fk_sm_mentor")
-  student            student              @relation(fields: [StudentID], references: [StudentID], onDelete: Cascade, map: "fk_sm_student")
-  prementoringintake prementoringintake[]
-  studentmentoring   studentmentoring[]
+  DepartmentName   String
+  DepartmentCode   String?
+  Description      String?
+  ActivityStatusID Int              @default(1)
+  CreatedAt        DateTime         @default(now())
+  UpdatedAt        DateTime         @updatedAt
+  College          Colleges         @relation(fields: [CollegeID], references: [CollegeID], onDelete: Cascade)
+  ActivityStatus   ActivityStatuses @relation(fields: [ActivityStatusID], references: [ActivityStatusID])
+  Students         Students[]
+  Mentors          Mentors[]
 
-  @@index([CollegeID], map: "fk_sm_college_idx")
-  @@index([MentorID], map: "fk_sm_mentor_idx")
-  @@index([StudentID], map: "fk_sm_student_idx")
+  @@unique([CollegeID, DepartmentName])
+  @@index([CollegeID])
 }
 
-model prementoringintake {
-  IntakeID               Int                           @id @default(autoincrement())
+model Users {
+  UserID                  Int                       @id @default(autoincrement())
+  UserSID                 String                    @unique
+  CollegeID               Int
+  RoleID                  Int
+  AccountStatusID         Int                       @default(1)
+  Name                    String
+  Email                   String                    @unique
+  MobileNo                String?
+  EmailVerified           Int                       @default(0)
+  ProfileImagePath        String?
+  ProfileImageUpdatedAt   DateTime?
+  CreatedAt               DateTime                  @default(now())
+  UpdatedAt               DateTime                  @updatedAt
+  College                 Colleges                  @relation(fields: [CollegeID], references: [CollegeID], onDelete: Cascade)
+  Role                    Roles                     @relation(fields: [RoleID], references: [RoleID])
+  AccountStatus           AccountStatuses           @relation(fields: [AccountStatusID], references: [AccountStatusID])
+  Student                 Students?
+  Mentor                  Mentors?
+  UserPassword            UserPasswords?
+  UserGoogleAccount       UserGoogleAccounts?
+  EmailVerificationTokens EmailVerificationTokens[]
+  PasswordResetTokens     PasswordResetTokens[]
+  LoginOtps               LoginOtps[]
+  UserSessions            UserSessions[]
+
+  @@index([CollegeID])
+  @@index([RoleID])
+  @@index([AccountStatusID])
+}
+
+model Students {
+  StudentID           Int                   @id @default(autoincrement())
+  StudentSID          String                @unique
+  UserID              Int                   @unique
+  CollegeID           Int
+  DepartmentID        Int?
+  EnrollmentNo        String
+  CurrentSem          Int?
+  ParentMobileNo      String?
+  ActivityStatusID    Int                   @default(1)
+  Description         String?
+  CreatedAt           DateTime              @default(now())
+  UpdatedAt           DateTime              @updatedAt
+  User                Users                 @relation(fields: [UserID], references: [UserID], onDelete: Cascade)
+  College             Colleges              @relation(fields: [CollegeID], references: [CollegeID], onDelete: Cascade)
+  Department          Departments?          @relation(fields: [DepartmentID], references: [DepartmentID], onDelete: SetNull)
+  ActivityStatus      ActivityStatuses      @relation(fields: [ActivityStatusID], references: [ActivityStatusID])
+  StudentMentors      StudentMentors[]
+  PreMentoringIntakes PreMentoringIntakes[]
+
+  @@unique([CollegeID, EnrollmentNo])
+  @@index([CollegeID])
+  @@index([DepartmentID])
+}
+
+model Mentors {
+  MentorID       Int              @id @default(autoincrement())
+  MentorSID      String           @unique
+  UserID         Int              @unique
+  CollegeID      Int
+  DepartmentID   Int?
+  Education      String?
+  Feedback       Int?
+  Description    String?
+  CreatedAt      DateTime         @default(now())
+  UpdatedAt      DateTime         @updatedAt
+  User           Users            @relation(fields: [UserID], references: [UserID], onDelete: Cascade)
+  College        Colleges         @relation(fields: [CollegeID], references: [CollegeID], onDelete: Cascade)
+  Department     Departments?     @relation(fields: [DepartmentID], references: [DepartmentID], onDelete: SetNull)
+  StudentMentors StudentMentors[]
+
+  @@index([CollegeID])
+  @@index([DepartmentID])
+}
+
+model StudentMentors {
+  StudentMentorID     Int                   @id @default(autoincrement())
+  StudentMentorSID    String                @unique
+  StudentID           Int
+  MentorID            Int
+  CollegeID           Int
+  FromDate            DateTime
+  ToDate              DateTime?
+  Description         String?
+  CreatedAt           DateTime              @default(now())
+  UpdatedAt           DateTime              @updatedAt
+  Student             Students              @relation(fields: [StudentID], references: [StudentID], onDelete: Cascade)
+  Mentor              Mentors               @relation(fields: [MentorID], references: [MentorID], onDelete: Cascade)
+  College             Colleges              @relation(fields: [CollegeID], references: [CollegeID], onDelete: Cascade)
+  MentoringSessions   MentoringSessions[]
+  PreMentoringIntakes PreMentoringIntakes[]
+
+  @@index([CollegeID])
+  @@index([MentorID])
+  @@index([StudentID])
+}
+
+model MentoringSessions {
+  StudentMentoringID     Int                   @id @default(autoincrement())
+  StudentMentoringSID    String                @unique
+  StudentMentorID        Int
+  DateOfMentoring        DateTime?
+  ScheduledMeetingDate   DateTime?
+  NextMentoringDate      DateTime?
+  IssuesDiscussed        String?
+  MentoringMeetingAgenda String?
+  AttendanceStatusID     Int?
+  AbsentRemarks          String?
+  IsParentPresent        Int?                  @default(0)
+  ParentName             String?
+  StudentsOpinion        String?
+  ParentsOpinion         String?
+  StaffOpinion           String?
+  StressLevelID          Int?
+  LearnerTypeID          Int?
+  MentoringDocument      String?
+  Description            String?
+  CreatedAt              DateTime              @default(now())
+  UpdatedAt              DateTime              @updatedAt
+  StudentMentor          StudentMentors        @relation(fields: [StudentMentorID], references: [StudentMentorID], onDelete: Cascade)
+  AttendanceStatus       AttendanceStatuses?   @relation(fields: [AttendanceStatusID], references: [AttendanceStatusID])
+  StressLevel            StressLevels?         @relation(fields: [StressLevelID], references: [StressLevelID])
+  LearnerType            LearnerTypes?         @relation(fields: [LearnerTypeID], references: [LearnerTypeID])
+  ConsumedIntakes        PreMentoringIntakes[]
+
+  @@index([StudentMentorID])
+  @@index([AttendanceStatusID])
+  @@index([StressLevelID])
+  @@index([LearnerTypeID])
+}
+
+model PreMentoringIntakes {
+  IntakeID               Int                @id @default(autoincrement())
+  IntakeSID              String             @unique
   StudentID              Int
   CollegeID              Int
   StudentMentorID        Int?
@@ -130,125 +236,94 @@ model prementoringintake {
   MentoringMeetingAgenda String?
   IssuesDiscussed        String?
   StudentSummary         String?
-  StressLevel            studentmentoring_StressLevel?
-  LearnerType            studentmentoring_LearnerType?
-  IsConsumed             Boolean                       @default(false)
+  StressLevelID          Int?
+  LearnerTypeID          Int?
   ConsumedSessionID      Int?
-  CreatedAt              DateTime                      @default(now())
-  UpdatedAt              DateTime                      @updatedAt
-  college                college                       @relation(fields: [CollegeID], references: [CollegeID], onDelete: Cascade, map: "fk_intake_college")
-  student                student                       @relation(fields: [StudentID], references: [StudentID], onDelete: Cascade, map: "fk_intake_student")
-  studentmentor          studentmentor?                @relation(fields: [StudentMentorID], references: [StudentMentorID], onDelete: SetNull, map: "fk_intake_sm")
+  CreatedAt              DateTime           @default(now())
+  UpdatedAt              DateTime           @updatedAt
+  Student                Students           @relation(fields: [StudentID], references: [StudentID], onDelete: Cascade)
+  College                Colleges           @relation(fields: [CollegeID], references: [CollegeID], onDelete: Cascade)
+  StudentMentor          StudentMentors?    @relation(fields: [StudentMentorID], references: [StudentMentorID], onDelete: SetNull)
+  StressLevel            StressLevels?      @relation(fields: [StressLevelID], references: [StressLevelID])
+  LearnerType            LearnerTypes?      @relation(fields: [LearnerTypeID], references: [LearnerTypeID])
+  ConsumedSession        MentoringSessions? @relation(fields: [ConsumedSessionID], references: [StudentMentoringID], onDelete: SetNull)
 
-  @@index([CollegeID], map: "fk_intake_college_idx")
-  @@index([StudentID], map: "fk_intake_student_idx")
-  @@index([StudentMentorID], map: "fk_intake_sm_idx")
+  @@index([CollegeID])
+  @@index([StudentID])
+  @@index([StudentMentorID])
+  @@index([ConsumedSessionID])
 }
 
-model studentmentoring {
-  StudentMentoringID     Int                                @id @default(autoincrement())
-  StudentMentorID        Int
-  DateOfMentoring        DateTime?                          
-  ScheduledMeetingDate   DateTime?                          
-  NextMentoringDate      DateTime?                          
-  IssuesDiscussed        String?                            
-  MentoringMeetingAgenda String?                            
-  AttendanceStatus       studentmentoring_AttendanceStatus?
-  AbsentRemarks          String?                            
-  IsParentPresent        Boolean?                           @default(false)
-  ParentName             String?                            
-  StudentsOpinion        String?                            
-  ParentsOpinion         String?                            
-  StaffOpinion           String?                            
-  StressLevel            studentmentoring_StressLevel?
-  LearnerType            studentmentoring_LearnerType?
-  MentoringDocument      String?                            
-  Description            String?                            
-  CreatedAt              DateTime?                          @default(now()) 
-  UpdatedAt              DateTime?                          @default(now()) 
-  studentmentor          studentmentor                      @relation(fields: [StudentMentorID], references: [StudentMentorID], onDelete: Cascade, map: "fk_mentoring_sm")
-
-  @@index([StudentMentorID], map: "fk_mentoring_sm_idx")
+model UserPasswords {
+  UserPasswordID  Int      @id @default(autoincrement())
+  UserPasswordSID String   @unique
+  UserID          Int      @unique
+  PasswordHash    String
+  CreatedAt       DateTime @default(now())
+  UpdatedAt       DateTime @updatedAt
+  User            Users    @relation(fields: [UserID], references: [UserID], onDelete: Cascade)
 }
 
-model users {
-  UserID            Int           @id @default(autoincrement())
-  CollegeID         Int
-  Name              String        
-  Email             String        @unique(map: "Email") 
-  PasswordHash      String        
-  Role              users_Role
-  AccountStatus     users_AccountStatus @default(ACTIVE)
-  GoogleSub         String?             @unique
-  IsActive          Boolean?            @default(true)
-  CreatedAt         DateTime?     @default(now()) 
-  UpdatedAt         DateTime?     @default(now()) 
-  EmailVerified     Boolean?      @default(false)
-  EmailVerifyToken      String?
-  EmailVerifyExpiry     DateTime?
-  ProfileImagePath      String?
-  ProfileImageUpdatedAt DateTime?
-  mentor                mentor[]
-  student           student[]
-  college           college             @relation(fields: [CollegeID], references: [CollegeID], onDelete: Cascade, map: "fk_users_college")
-  loginotp          loginotp[]
-  usersession       usersession[]
-
-  @@index([CollegeID], map: "fk_users_college_idx")
+model UserGoogleAccounts {
+  UserGoogleAccountID  Int      @id @default(autoincrement())
+  UserGoogleAccountSID String   @unique
+  UserID               Int      @unique
+  GoogleSub            String   @unique
+  CreatedAt            DateTime @default(now())
+  UpdatedAt            DateTime @updatedAt
+  User                 Users    @relation(fields: [UserID], references: [UserID], onDelete: Cascade)
 }
 
-model loginotp {
+model EmailVerificationTokens {
+  VerificationTokenID  Int       @id @default(autoincrement())
+  VerificationTokenSID String    @unique
+  UserID               Int
+  TokenHash            String    @unique
+  ExpiresAt            DateTime
+  ConsumedAt           DateTime?
+  CreatedAt            DateTime  @default(now())
+  User                 Users     @relation(fields: [UserID], references: [UserID], onDelete: Cascade)
+
+  @@index([UserID])
+}
+
+model PasswordResetTokens {
+  ResetTokenID  Int       @id @default(autoincrement())
+  ResetTokenSID String    @unique
+  UserID        Int
+  TokenHash     String    @unique
+  ExpiresAt     DateTime
+  ConsumedAt    DateTime?
+  CreatedAt     DateTime  @default(now())
+  User          Users     @relation(fields: [UserID], references: [UserID], onDelete: Cascade)
+
+  @@index([UserID])
+}
+
+model LoginOtps {
   OtpID      Int       @id @default(autoincrement())
+  OtpSID     String    @unique
   UserID     Int
-  Email      String
   OtpHash    String
   ExpiresAt  DateTime
   Attempts   Int       @default(0)
   LastSentAt DateTime  @default(now())
   ConsumedAt DateTime?
   CreatedAt  DateTime  @default(now())
-  users      users     @relation(fields: [UserID], references: [UserID], onDelete: Cascade, map: "fk_loginotp_user")
+  User       Users     @relation(fields: [UserID], references: [UserID], onDelete: Cascade)
 
-  @@index([Email], map: "idx_loginotp_email")
-  @@index([UserID], map: "idx_loginotp_user")
+  @@index([UserID])
 }
 
-model usersession {
-  id        Int       @id @default(autoincrement())
-  token     String    @unique(map: "token") 
-  userId    Int
-  expiresAt DateTime  
-  createdAt DateTime? @default(now()) 
-  users     users     @relation(fields: [userId], references: [UserID], onDelete: Cascade, onUpdate: NoAction, map: "usersession_ibfk_1")
+model UserSessions {
+  SessionID  Int       @id @default(autoincrement())
+  SessionSID String    @unique
+  UserID     Int
+  TokenHash  String    @unique
+  ExpiresAt  DateTime
+  RevokedAt  DateTime?
+  CreatedAt  DateTime  @default(now())
+  User       Users     @relation(fields: [UserID], references: [UserID], onDelete: Cascade)
 
-  @@index([userId], map: "userId_idx")
-}
-
-enum users_Role {
-  ADMIN
-  MENTOR
-  STUDENT
-}
-
-enum users_AccountStatus {
-  INVITED
-  ACTIVE
-  SUSPENDED
-}
-
-enum studentmentoring_AttendanceStatus {
-  PRESENT
-  ABSENT
-}
-
-enum studentmentoring_StressLevel {
-  LOW
-  MEDIUM
-  HIGH
-}
-
-enum studentmentoring_LearnerType {
-  FAST
-  AVERAGE
-  ADVANCED
+  @@index([UserID])
 }

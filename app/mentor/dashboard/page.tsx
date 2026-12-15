@@ -11,6 +11,7 @@ import { Badge } from "@/app/components/ui/badge";
 import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/app/components/ui/table";
 import { EmptyState } from "@/app/components/EmptyState";
+import { ActivityStatusIds, AttendanceStatusIds } from "@/app/lib/schemaCodes";
 
 const StatCard = ({ label, value, trend, isAlert = false }: any) => (
   <Card className="hover:shadow-md transition-all">
@@ -42,37 +43,35 @@ const MentorshipDashboard = async () => {
   todayEnd.setHours(23, 59, 59, 999);
 
   const [mentor, activeStudentMentors] = await Promise.all([
-    prisma.mentor.findFirst({
+    prisma.mentors.findFirst({
       where: { UserID: sessionUser.UserID, CollegeID: sessionUser.CollegeID },
-      select: { MentorID: true, MentorName: true },
+      select: { MentorID: true, User: { select: { Name: true } } },
     }),
-    prisma.studentmentor.findMany({
+    prisma.studentMentors.findMany({
       where: {
         CollegeID: sessionUser.CollegeID,
-        mentor: { UserID: sessionUser.UserID, CollegeID: sessionUser.CollegeID },
-        student: { NOT: { Status: false } },
+        Mentor: { UserID: sessionUser.UserID, CollegeID: sessionUser.CollegeID },
+        Student: { ActivityStatusID: ActivityStatusIds.ACTIVE },
         OR: [{ ToDate: null }, { ToDate: { gt: now } }],
       },
       select: {
         StudentMentorID: true,
         FromDate: true,
         ToDate: true,
-        student: {
+        Student: {
           select: {
-            StudentName: true,
-            MobileNo: true,
             CurrentSem: true,
-            department: { select: { DepartmentName: true } },
-            users: { select: { ProfileImagePath: true } },
+            Department: { select: { DepartmentName: true } },
+            User: { select: { Name: true, MobileNo: true, ProfileImagePath: true } },
           },
         },
-        studentmentoring: {
+        MentoringSessions: {
           orderBy: [{ DateOfMentoring: "desc" }, { CreatedAt: "desc" }],
           take: 1,
           select: {
             DateOfMentoring: true,
             NextMentoringDate: true,
-            AttendanceStatus: true,
+            AttendanceStatusID: true,
           },
         },
       },
@@ -82,7 +81,7 @@ const MentorshipDashboard = async () => {
   if (!mentor) return <div>Mentor not found</div>;
 
   const studentSignedUrlMap = await createSignedProfileImageUrls(
-    activeStudentMentors.map((sm) => sm.student.users?.ProfileImagePath)
+    activeStudentMentors.map((sm) => sm.Student.User?.ProfileImagePath)
   );
 
   const upcomingPairings = activeStudentMentors.filter(
@@ -93,7 +92,7 @@ const MentorshipDashboard = async () => {
   );
 
   const upcomingList = currentPairings.filter((sm) => {
-    const lastSession = sm.studentmentoring[0];
+    const lastSession = sm.MentoringSessions[0];
     return Boolean(
       lastSession?.NextMentoringDate &&
         lastSession.NextMentoringDate >= todayStart
@@ -111,9 +110,9 @@ const MentorshipDashboard = async () => {
 
   const pendingList = currentPairings
     .filter((sm) => {
-      const lastSession = sm.studentmentoring[0];
+      const lastSession = sm.MentoringSessions[0];
       if (!lastSession) return true;
-      const isAbsent = lastSession.AttendanceStatus === "ABSENT";
+      const isAbsent = lastSession.AttendanceStatusID === AttendanceStatusIds.ABSENT;
       const isOverdue = Boolean(
         lastSession.NextMentoringDate &&
           lastSession.NextMentoringDate < todayStart
@@ -137,7 +136,7 @@ const MentorshipDashboard = async () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-black text-foreground tracking-tight">
-            Welcome back, {mentor.MentorName}
+            Welcome back, {mentor.User.Name}
           </h1>
           <p className="text-muted-foreground mt-1">Summary of mentoring activity.</p>
         </div>
@@ -182,14 +181,14 @@ const MentorshipDashboard = async () => {
               </TableHeader>
               <TableBody>
                 {upcomingList.slice(0, 5).map((sm) => {
-                  const lastSession = sm.studentmentoring[0];
+                  const lastSession = sm.MentoringSessions[0];
                   const dateText = lastSession?.NextMentoringDate
                     ? new Date(lastSession.NextMentoringDate).toLocaleDateString() : "Never Mentored";
                   const waUrl = buildWhatsAppUrl(
-                    sm.student.MobileNo,
+                    sm.Student.User.MobileNo,
                     buildStudentReminderMessage({
-                      studentName: sm.student.StudentName,
-                      mentorName: mentor.MentorName,
+                      studentName: sm.Student.User.Name,
+                      mentorName: mentor.User.Name,
                       meetingDate: lastSession?.NextMentoringDate ?? null,
                     })
                   );
@@ -199,15 +198,15 @@ const MentorshipDashboard = async () => {
                       <TableCell>
                         <div className="flex items-center gap-3">
                           <ProfileAvatar
-                            name={sm.student.StudentName}
+                            name={sm.Student.User.Name}
                             src={
-                              sm.student.users?.ProfileImagePath
-                                ? studentSignedUrlMap[sm.student.users.ProfileImagePath]
+                              sm.Student.User?.ProfileImagePath
+                                ? studentSignedUrlMap[sm.Student.User.ProfileImagePath]
                                 : null
                             }
                             size="sm"
                           />
-                          <span className="text-sm font-medium">{sm.student.StudentName}</span>
+                          <span className="text-sm font-medium">{sm.Student.User.Name}</span>
                         </div>
                       </TableCell>
                       <TableCell className="text-right">
@@ -218,7 +217,7 @@ const MentorshipDashboard = async () => {
                               href={waUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              title={`Send WhatsApp reminder to ${sm.student.StudentName}`}
+                              title={`Send WhatsApp reminder to ${sm.Student.User.Name}`}
                               className="inline-flex items-center gap-1 rounded-md border border-emerald-600/30 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
                             >
                               <MessageCircle className="size-3.5" />
@@ -263,17 +262,17 @@ const MentorshipDashboard = async () => {
               </TableHeader>
               <TableBody>
                 {pendingList.slice(0, 5).map((sm) => {
-                  const lastSession = sm.studentmentoring[0];
-                  const isAbsent = lastSession?.AttendanceStatus === "ABSENT";
+                  const lastSession = sm.MentoringSessions[0];
+                  const isAbsent = lastSession?.AttendanceStatusID === AttendanceStatusIds.ABSENT;
                   const isUnmentored = !lastSession;
                   const daysRemaining = getDaysRemaining(sm.ToDate);
                   const isExpiringSoon =
                     daysRemaining !== null && daysRemaining >= 0 && daysRemaining <= 7;
                   const waUrl = buildWhatsAppUrl(
-                    sm.student.MobileNo,
+                    sm.Student.User.MobileNo,
                     buildStudentReminderMessage({
-                      studentName: sm.student.StudentName,
-                      mentorName: mentor.MentorName,
+                      studentName: sm.Student.User.Name,
+                      mentorName: mentor.User.Name,
                       pairingEndDate: sm.ToDate,
                       isPendingReminder: true,
                       isAbsentFollowUp: isAbsent,
@@ -291,15 +290,15 @@ const MentorshipDashboard = async () => {
                     <TableCell>
                       <div className="flex items-center gap-3">
                         <ProfileAvatar
-                          name={sm.student.StudentName}
+                          name={sm.Student.User.Name}
                           src={
-                            sm.student.users?.ProfileImagePath
-                              ? studentSignedUrlMap[sm.student.users.ProfileImagePath]
+                            sm.Student.User?.ProfileImagePath
+                              ? studentSignedUrlMap[sm.Student.User.ProfileImagePath]
                               : null
                           }
                           size="sm"
                         />
-                        <span className="text-sm font-medium">{sm.student.StudentName}</span>
+                        <span className="text-sm font-medium">{sm.Student.User.Name}</span>
                       </div>
                     </TableCell>
                     <TableCell>
@@ -342,7 +341,7 @@ const MentorshipDashboard = async () => {
                           href={waUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          title={`Message ${sm.student.StudentName} on WhatsApp`}
+                          title={`Message ${sm.Student.User.Name} on WhatsApp`}
                           className="inline-flex items-center gap-1 rounded-md border border-emerald-600/30 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors"
                         >
                           <MessageCircle className="size-3.5" />
@@ -394,26 +393,26 @@ const MentorshipDashboard = async () => {
                   <TableCell>
                     <div className="flex items-center gap-3">
                       <ProfileAvatar
-                        name={sm.student.StudentName}
+                        name={sm.Student.User.Name}
                         src={
-                          sm.student.users?.ProfileImagePath
-                            ? studentSignedUrlMap[sm.student.users.ProfileImagePath]
+                          sm.Student.User?.ProfileImagePath
+                            ? studentSignedUrlMap[sm.Student.User.ProfileImagePath]
                             : null
                         }
                         size="sm"
                       />
                       <span className="text-sm font-medium">
-                        {sm.student.StudentName}
+                        {sm.Student.User.Name}
                       </span>
                     </div>
                   </TableCell>
                   <TableCell>
                     <Badge variant="outline">
-                      {sm.student.department?.DepartmentName || "General"}
+                      {sm.Student.Department?.DepartmentName || "General"}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground font-medium">
-                    {sm.student.CurrentSem ?? "-"}
+                    {sm.Student.CurrentSem ?? "-"}
                   </TableCell>
                   <TableCell className="text-right">
                     <Badge variant="secondary">

@@ -16,11 +16,11 @@ import {
 } from "@/app/lib/validation";
 
 interface Student {
-  StudentID: number;
+  StudentSID: string;
   StudentName: string;
   Department: string;
   ParentMobileNo?: string | null;
-  StudentMentorID: number;
+  StudentMentorSID: string;
   ToDate?: string | null;
 }
 
@@ -31,7 +31,7 @@ interface TranscriptEntry {
 }
 
 interface PreMentoringIntake {
-  IntakeID: number;
+  IntakeSID: string;
   Transcript: TranscriptEntry[] | string;
   MentoringMeetingAgenda: string | null;
   IssuesDiscussed: string | null;
@@ -77,7 +77,7 @@ const SessionRecordForm = () => {
   const [polishingField, setPolishingField] = useState<'Description' | 'AbsentRemarks' | null>(null);
   const [undoDrafts, setUndoDrafts] = useState<{ Description?: string; AbsentRemarks?: string }>({});
   const [savedSummary, setSavedSummary] = useState<{
-    studentId?: number;
+    studentSid?: string;
     studentName: string;
     parentMobileNo: string;
     attendanceStatus: string;
@@ -91,7 +91,7 @@ const SessionRecordForm = () => {
   } | null>(null);
 
   const [formData, setFormData] = useState({
-    StudentMentorID: '',
+    StudentMentorSID: '',
     DateOfMentoring: new Date().toISOString().split('T')[0],
     ScheduledMeetingDate: '',
     MentoringMeetingAgenda: '',
@@ -135,8 +135,8 @@ const SessionRecordForm = () => {
   };
 
   useEffect(() => {
-    const studentMentorId = formData.StudentMentorID;
-    if (!studentMentorId) {
+    const studentMentorSid = formData.StudentMentorSID;
+    if (!studentMentorSid) {
       setLoadedIntake(null);
       setIntakeChecked(false);
       return;
@@ -148,7 +148,7 @@ const SessionRecordForm = () => {
       setIntakeChecked(false);
       try {
         const res = await fetch(
-          `/api/mentor/pre-mentoring?studentMentorId=${encodeURIComponent(studentMentorId)}`,
+          `/api/mentor/pre-mentoring?studentMentorSid=${encodeURIComponent(studentMentorSid)}`,
           { cache: 'no-store' }
         );
         const data = await res.json();
@@ -194,7 +194,7 @@ const SessionRecordForm = () => {
     return () => {
       cancelled = true;
     };
-  }, [formData.StudentMentorID]);
+  }, [formData.StudentMentorSID]);
 
   const handlePolishFeedback = async (field: 'Description' | 'AbsentRemarks') => {
     const rawText = formData[field].trim();
@@ -204,7 +204,7 @@ const SessionRecordForm = () => {
     }
 
     const selectedStudent = students.find(
-      (s) => String(s.StudentMentorID) === String(formData.StudentMentorID)
+      (s) => s.StudentMentorSID === formData.StudentMentorSID
     );
 
     setPolishingField(field);
@@ -275,7 +275,7 @@ const SessionRecordForm = () => {
 
     const parsed = MentoringSessionSchema.safeParse({
       ...formData,
-      IntakeID: loadedIntake?.IntakeID ?? null,
+      IntakeSID: loadedIntake?.IntakeSID ?? null,
     });
 
     if (!parsed.success) {
@@ -288,7 +288,7 @@ const SessionRecordForm = () => {
     }
 
     const activeStudentForCheck = students.find(
-      (s) => s.StudentMentorID === Number(formData.StudentMentorID)
+      (s) => s.StudentMentorSID === formData.StudentMentorSID
     );
     if (
       formData.NextMentoringDate &&
@@ -317,7 +317,7 @@ const SessionRecordForm = () => {
 
       if (data.success) {
         const selectedStudent = students.find(
-          (s) => s.StudentMentorID === Number(formData.StudentMentorID)
+          (s) => s.StudentMentorSID === formData.StudentMentorSID
         );
         setMessage({ type: 'success', text: 'Session recorded successfully!' });
         toast.success('Session recorded successfully!');
@@ -325,7 +325,7 @@ const SessionRecordForm = () => {
         const parentPhone = (selectedStudent?.ParentMobileNo || '').trim();
         if (parentPhone) {
           setSavedSummary({
-            studentId: selectedStudent?.StudentID,
+            studentSid: selectedStudent?.StudentSID,
             studentName: selectedStudent?.StudentName || 'Student',
             parentMobileNo: parentPhone,
             attendanceStatus: formData.AttendanceStatus,
@@ -339,8 +339,8 @@ const SessionRecordForm = () => {
           });
         } else {
           setTimeout(() => {
-            if (selectedStudent?.StudentID) {
-              navigate(`/mentor/students/${selectedStudent.StudentID}`);
+            if (selectedStudent?.StudentSID) {
+              navigate(`/mentor/students/${selectedStudent.StudentSID}`);
             }
           }, 2000);
         }
@@ -387,16 +387,16 @@ const SessionRecordForm = () => {
                   Select Student<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
                 </label>
                 <ThemedSelect
-                  name="StudentMentorID"
-                  value={formData.StudentMentorID}
+                  name="StudentMentorSID"
+                  value={formData.StudentMentorSID}
                   onChange={(val) =>
-                    setFormData((prev) => ({ ...prev, StudentMentorID: val }))
+                    setFormData((prev) => ({ ...prev, StudentMentorSID: val }))
                   }
                   placeholder={fetchingStudents ? 'Loading students...' : 'Select a mentee...'}
                   searchable
                   searchPlaceholder="Search student by name or department..."
                   emptyText="No matching students"
-                  error={Boolean(fieldErrors.StudentMentorID)}
+                  error={Boolean(fieldErrors.StudentMentorSID)}
                   leadingIcon={<Search className="w-4 h-4" />}
                   triggerClassName="bg-muted py-3 border-transparent"
                   options={[
@@ -405,12 +405,12 @@ const SessionRecordForm = () => {
                       label: fetchingStudents ? 'Loading students...' : 'Select a mentee...',
                     },
                     ...students.map((student) => ({
-                      value: String(student.StudentMentorID),
+                      value: student.StudentMentorSID,
                       label: `${student.StudentName} (${student.Department})`,
                     })),
                   ]}
                 />
-                {fieldErrors.StudentMentorID && <p className="text-xs font-medium text-red-600">{fieldErrors.StudentMentorID}</p>}
+                {fieldErrors.StudentMentorSID && <p className="text-xs font-medium text-red-600">{fieldErrors.StudentMentorSID}</p>}
               </div>
 
               <div className="flex flex-col gap-2">
@@ -538,7 +538,7 @@ const SessionRecordForm = () => {
             </div>
           )}
 
-          {!fetchingIntake && intakeChecked && !loadedIntake && formData.StudentMentorID && (
+          {!fetchingIntake && intakeChecked && !loadedIntake && formData.StudentMentorSID && (
             <div className="bg-card rounded-xl border border-border shadow-sm p-5 flex items-center gap-3 text-sm text-muted-foreground">
               <Info className="w-5 h-5 text-primary shrink-0" />
               <span>
@@ -882,7 +882,7 @@ const SessionRecordForm = () => {
                   min={formData.DateOfMentoring || undefined}
                   max={
                     students.find(
-                      (s) => s.StudentMentorID === Number(formData.StudentMentorID)
+                      (s) => s.StudentMentorSID === formData.StudentMentorSID
                     )?.ToDate || undefined
                   }
                   className={`w-full bg-muted rounded-lg py-3 pl-11 focus:ring-2 focus:ring-primary/20 cursor-pointer text-sm font-medium ${fieldErrors.NextMentoringDate ? 'border border-red-500' : 'border-none'}`}
@@ -890,14 +890,14 @@ const SessionRecordForm = () => {
                 />
               </div>
               {students.find(
-                (s) => s.StudentMentorID === Number(formData.StudentMentorID)
+                (s) => s.StudentMentorSID === formData.StudentMentorSID
               )?.ToDate && (
                   <p className="text-xs text-muted-foreground">
                     Pairing ends on{" "}
                     <span className="font-semibold text-foreground">
                       {new Date(
                         students.find(
-                          (s) => s.StudentMentorID === Number(formData.StudentMentorID)
+                          (s) => s.StudentMentorSID === formData.StudentMentorSID
                         )!.ToDate!
                       ).toLocaleDateString()}
                     </span>
@@ -935,10 +935,10 @@ const SessionRecordForm = () => {
                     description={savedSummary.description}
                     absentRemarks={savedSummary.absentRemarks}
                   />
-                  {savedSummary.studentId && (
+                  {savedSummary.studentSid && (
                     <button
                       type="button"
-                      onClick={() => navigate(`/mentor/students/${savedSummary.studentId}`)}
+                      onClick={() => navigate(`/mentor/students/${savedSummary.studentSid}`)}
                       className="px-3 py-1.5 rounded-md border border-green-300 bg-white text-xs font-bold text-green-800 hover:bg-green-100 transition-colors"
                     >
                       View Student Profile

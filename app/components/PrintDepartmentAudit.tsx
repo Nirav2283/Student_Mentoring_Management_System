@@ -5,7 +5,7 @@ import { Printer } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 
 export interface DepartmentAuditRow {
-  departmentId: number;
+  departmentSid: string;
   departmentName: string;
   departmentCode: string | null;
   totalStudents: number;
@@ -166,7 +166,7 @@ export function PrintDepartmentAuditButton({
               </tr>
             ) : (
               departments.map((dept) => (
-                <tr key={dept.departmentId} className="break-inside-avoid">
+                <tr key={dept.departmentSid} className="break-inside-avoid">
                   <td className="border border-neutral-400 px-2.5 py-2 font-semibold">
                     {dept.departmentName}
                   </td>

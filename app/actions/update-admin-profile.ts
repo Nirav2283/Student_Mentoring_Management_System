@@ -2,6 +2,7 @@
 
 import { prisma } from '@/app/lib/prisma';
 import { getSessionUser } from '@/app/lib/auth';
+import { RoleIds } from '@/app/lib/schemaCodes';
 import { revalidatePath } from 'next/cache';
 import { AdminProfileSchema } from '@/app/lib/validation';
 
@@ -44,7 +45,7 @@ export async function updateAdminProfile(prevState: State, formData: FormData) {
             where: {
                 UserID: user.UserID,
                 CollegeID: user.CollegeID,
-                Role: 'ADMIN',
+                RoleID: RoleIds.ADMIN,
             },
             data: {
                 Name: name,

@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { StudentFormSchema, formatZodErrorMessage } from "@/app/lib/validation";
 import { getSafePrismaConflict } from "@/app/lib/prismaError";
+import { SchemaCodes, isValidSID } from "@/app/lib/schemaCodes";
 
 export async function PATCH(
   req: Request,
@@ -24,9 +25,9 @@ export async function PATCH(
       );
     }
 
-    const { id } = await params;
-    const studentId = Number(id);
-    if (!Number.isInteger(studentId) || studentId <= 0) {
+    const { id: rawSid } = await params;
+    const studentSid = rawSid?.trim();
+    if (!isValidSID(studentSid, SchemaCodes.Student)) {
       return NextResponse.json(
         { success: false, message: "Invalid student ID" },
         { status: 400 }
@@ -50,11 +51,11 @@ export async function PATCH(
       CurrentSem,
       MobileNo,
       ParentMobileNo,
-      DepartmentID,
+      DepartmentSID,
     } = parsed.data;
 
-    const validDepartment = await prisma.department.findFirst({
-      where: { DepartmentID, CollegeID: sessionUser.CollegeID },
+    const validDepartment = await prisma.departments.findFirst({
+      where: { DepartmentSID, CollegeID: sessionUser.CollegeID },
       select: { DepartmentID: true },
     });
     if (!validDepartment) {
@@ -64,8 +65,8 @@ export async function PATCH(
       );
     }
 
-    const student = await prisma.student.findFirst({
-      where: { StudentID: studentId, CollegeID: sessionUser.CollegeID },
+    const student = await prisma.students.findFirst({
+      where: { StudentSID: studentSid, CollegeID: sessionUser.CollegeID },
     });
 
     if (!student) {
@@ -80,27 +81,28 @@ export async function PATCH(
         where: { UserID: student.UserID, CollegeID: sessionUser.CollegeID },
         data: {
           Name: StudentName,
-          Email: EmailAddress,
+          Email: EmailAddress.trim().toLowerCase(),
+          MobileNo,
         },
       });
 
-      return tx.student.update({
-        where: { StudentID: studentId },
+      return tx.students.update({
+        where: { StudentID: student.StudentID },
         data: {
-          StudentName,
           EnrollmentNo,
-          EmailAddress,
-          DepartmentID,
+          DepartmentID: validDepartment.DepartmentID,
           CurrentSem,
-          MobileNo,
           ParentMobileNo: ParentMobileNo ?? null,
           Description: Description ?? null,
+        },
+        select: {
+          StudentSID: true,
         },
       });
     });
 
     revalidatePath("/admin/students");
-    revalidatePath(`/admin/students/${studentId}`);
+    revalidatePath(`/admin/students/${studentSid}`);
     revalidatePath("/admin/dashboard");
 
     return NextResponse.json({
@@ -108,7 +110,7 @@ export async function PATCH(
       message: "Student updated successfully",
       student: updatedStudent,
     });
-  } catch (err: unknown) {
+  } catch (err) {
     console.error("Failed to update student:", err);
     const conflict = getSafePrismaConflict(err);
     if (conflict) {

@@ -4,6 +4,7 @@ import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
 import { DepartmentFormSchema, formatZodErrorMessage } from "@/app/lib/validation";
 import { getSafePrismaConflict } from "@/app/lib/prismaError";
+import { ActivityStatusIds, SchemaCodes, generateUniqueSID } from "@/app/lib/schemaCodes";
 
 export async function GET(req: Request) {
   try {
@@ -18,21 +19,38 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const activeOnly = searchParams.get("activeOnly") === "true";
 
-    const departments = await prisma.department.findMany({
+    const rows = await prisma.departments.findMany({
       where: {
         CollegeID: sessionUser.CollegeID,
-        ...(activeOnly ? { IsActive: true } : {}),
+        ...(activeOnly ? { ActivityStatusID: ActivityStatusIds.ACTIVE } : {}),
       },
       orderBy: { DepartmentName: "asc" },
-      include: {
+      select: {
+        DepartmentSID: true,
+        DepartmentName: true,
+        DepartmentCode: true,
+        Description: true,
+        ActivityStatusID: true,
         _count: {
           select: {
-            student: true,
-            mentor: true,
+            Students: true,
+            Mentors: true,
           },
         },
       },
     });
+
+    const departments = rows.map((d) => ({
+      DepartmentSID: d.DepartmentSID,
+      DepartmentName: d.DepartmentName,
+      DepartmentCode: d.DepartmentCode,
+      Description: d.Description,
+      IsActive: d.ActivityStatusID === ActivityStatusIds.ACTIVE,
+      _count: {
+        student: d._count.Students,
+        mentor: d._count.Mentors,
+      },
+    }));
 
     return NextResponse.json({ success: true, departments });
   } catch (err) {
@@ -71,35 +89,53 @@ export async function POST(req: Request) {
 
     const { DepartmentName, DepartmentCode, Description, IsActive } = parsed.data;
 
-    const department = await prisma.department.create({
+    const created = await prisma.departments.create({
       data: {
+        DepartmentSID: generateUniqueSID(SchemaCodes.Department),
         CollegeID: sessionUser.CollegeID,
         DepartmentName,
         DepartmentCode: DepartmentCode ?? null,
         Description: Description ?? null,
-        IsActive: IsActive ?? true,
+        ActivityStatusID:
+          IsActive === false ? ActivityStatusIds.INACTIVE : ActivityStatusIds.ACTIVE,
       },
-      include: {
+      select: {
+        DepartmentSID: true,
+        DepartmentName: true,
+        DepartmentCode: true,
+        Description: true,
+        ActivityStatusID: true,
         _count: {
           select: {
-            student: true,
-            mentor: true,
+            Students: true,
+            Mentors: true,
           },
         },
       },
     });
 
+    const department = {
+      DepartmentSID: created.DepartmentSID,
+      DepartmentName: created.DepartmentName,
+      DepartmentCode: created.DepartmentCode,
+      Description: created.Description,
+      IsActive: created.ActivityStatusID === ActivityStatusIds.ACTIVE,
+      _count: {
+        student: created._count.Students,
+        mentor: created._count.Mentors,
+      },
+    };
+
     revalidatePath("/admin/departments");
+    revalidatePath("/admin/students");
+    revalidatePath("/admin/mentors");
     revalidatePath("/admin/dashboard");
 
-    return NextResponse.json(
-      {
-        success: true,
-        message: "Department created successfully",
-        department,
-      },
-      { status: 201 }
-    );
+    return NextResponse.json({
+      success: true,
+      message: "Department created successfully",
+      department,
+    });
   } catch (err) {
     console.error("Failed to create department:", err);
     const conflict = getSafePrismaConflict(err);

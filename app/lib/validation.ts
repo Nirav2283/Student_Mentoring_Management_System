@@ -1,4 +1,13 @@
 import { z } from "zod";
+import { SchemaCodes, isValidSID } from "@/app/lib/schemaCodes";
+
+export function createSidSchema(requiredMessage: string, invalidMessage: string, prefix?: string) {
+  return z
+    .string({ message: requiredMessage })
+    .trim()
+    .min(1, requiredMessage)
+    .refine((val) => isValidSID(val, prefix), invalidMessage);
+}
 
 export const DESCRIPTION_MAX_LENGTH = 4000;
 
@@ -81,10 +90,11 @@ export const departmentSchema = z
     "Department name can only contain letters, spaces, and standard punctuation"
   );
 
-export const departmentIdSchema = z.coerce
-  .number({ message: "Please select a department" })
-  .int("Please select a valid department")
-  .positive("Please select a department");
+export const departmentSidSchema = createSidSchema(
+  "Please select a department",
+  "Please select a valid department",
+  SchemaCodes.Department
+);
 
 export const DepartmentFormSchema = z.object({
   DepartmentName: departmentSchema,
@@ -138,7 +148,7 @@ export const strongPasswordSchema = z
 export const StudentFormSchema = z.object({
   StudentName: nameSchema,
   EnrollmentNo: enrollmentNoSchema,
-  DepartmentID: departmentIdSchema,
+  DepartmentSID: departmentSidSchema,
   CurrentSem: semesterSchema,
   EmailAddress: emailSchema,
   MobileNo: phoneSchema,
@@ -149,7 +159,7 @@ export const StudentFormSchema = z.object({
 // --- Mentor Schemas ---
 export const MentorFormSchema = z.object({
   MentorName: nameSchema,
-  DepartmentID: departmentIdSchema,
+  DepartmentSID: departmentSidSchema,
   Education: educationSchema,
   EmailAddress: emailSchema,
   MobileNo: phoneSchema,
@@ -189,10 +199,11 @@ export const SetupAdminSchema = z.object({
   Name: nameSchema,
   Email: emailSchema,
   Password: strongPasswordSchema,
-  CollegeID: z.coerce
-    .number({ message: "Invalid college ID" })
-    .int("Invalid college ID")
-    .positive("Invalid college ID"),
+  CollegeSID: createSidSchema(
+    "Invalid college ID",
+    "Invalid college ID",
+    SchemaCodes.College
+  ),
 });
 
 export const LoginSchema = z.object({
@@ -233,8 +244,16 @@ export const AdminProfileSchema = z.object({
 // --- Mentorship & Sessions & Feedback Schemas ---
 export const MentorshipAssignmentSchema = z
   .object({
-    studentId: z.coerce.number().int().positive("Valid student is required"),
-    mentorId: z.coerce.number().int().positive("Valid mentor is required"),
+    studentSid: createSidSchema(
+      "Valid student is required",
+      "Valid student is required",
+      SchemaCodes.Student
+    ),
+    mentorSid: createSidSchema(
+      "Valid mentor is required",
+      "Valid mentor is required",
+      SchemaCodes.Mentor
+    ),
     fromDate: z
       .string()
       .trim()
@@ -262,14 +281,21 @@ export const MentorshipAssignmentSchema = z
 
 export const BulkMentorshipAssignmentSchema = z
   .object({
-    studentIds: z
-      .array(z.coerce.number().int().positive("Valid student is required"))
+    studentSids: z
+      .array(
+        createSidSchema(
+          "Valid student is required",
+          "Valid student is required",
+          SchemaCodes.Student
+        )
+      )
       .min(1, "Please select at least one student")
       .max(200, "You can assign up to 200 students at a time"),
-    mentorId: z.coerce
-      .number({ message: "Please select a mentor" })
-      .int("Please select a mentor")
-      .positive("Please select a mentor"),
+    mentorSid: createSidSchema(
+      "Please select a mentor",
+      "Please select a valid mentor",
+      SchemaCodes.Mentor
+    ),
     fromDate: z
       .string()
       .trim()
@@ -297,10 +323,11 @@ export const BulkMentorshipAssignmentSchema = z
 
 export const UpdateMentorshipDatesSchema = z
   .object({
-    studentMentorId: z.coerce
-      .number()
-      .int()
-      .positive("Valid mentorship ID is required"),
+    studentMentorSid: createSidSchema(
+      "Valid mentorship ID is required",
+      "Valid mentorship ID is required",
+      SchemaCodes.StudentMentor
+    ),
     fromDate: z
       .string()
       .trim()
@@ -328,10 +355,11 @@ export const UpdateMentorshipDatesSchema = z
 
 export const MentoringSessionSchema = z
   .object({
-    StudentMentorID: z.coerce
-      .number({ message: "Please select a student" })
-      .int("Please select a valid student")
-      .positive("Please select a student"),
+    StudentMentorSID: createSidSchema(
+      "Please select a student",
+      "Please select a valid student",
+      SchemaCodes.StudentMentor
+    ),
     DateOfMentoring: z
       .string()
       .trim()
@@ -379,7 +407,13 @@ export const MentoringSessionSchema = z
     StressLevel: z.enum(["LOW", "MEDIUM", "HIGH"], {
       message: "Stress level must be LOW, MEDIUM, or HIGH",
     }),
-    IntakeID: z.coerce.number().int().positive().nullable().optional(),
+    IntakeSID: createSidSchema(
+      "Invalid intake ID",
+      "Invalid intake ID",
+      SchemaCodes.PreMentoringIntake
+    )
+      .nullable()
+      .optional(),
   })
   .superRefine((data, ctx) => {
     if (data.AttendanceStatus === "ABSENT" && !data.AbsentRemarks) {
@@ -411,10 +445,11 @@ export const MentoringSessionSchema = z
   });
 
 export const StudentFeedbackSchema = z.object({
-  sessionId: z.coerce
-    .number({ message: "Valid session ID is required" })
-    .int()
-    .positive("Valid session ID is required"),
+  sessionSid: createSidSchema(
+    "Valid session ID is required",
+    "Valid session ID is required",
+    SchemaCodes.MentoringSession
+  ),
   rating: z
     .number({ message: "Rating must be a number between 1 and 5" })
     .int("Rating must be a whole number")

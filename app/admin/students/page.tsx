@@ -15,6 +15,13 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@
 import { UserPlus, Eye, Pencil, User, GraduationCap, Users, Upload } from "lucide-react";
 import { EmptyState } from "@/app/components/EmptyState";
 import { PaginationBar } from "@/app/components/PaginationBar";
+import {
+  AccountStatusCodeById,
+  ActivityStatusIds,
+  RoleIds,
+  SchemaCodes,
+  isValidSID,
+} from "@/app/lib/schemaCodes";
 
 const ALLOWED_PAGE_SIZES = [5, 10, 15, 20, 30] as const;
 
@@ -23,11 +30,11 @@ async function deleteStudent(formData: FormData) {
   const user = await getSessionUser();
   if (!user || user.Role !== "ADMIN") return;
 
-  const id = Number(formData.get("studentId"));
-  if (!Number.isInteger(id) || id <= 0) return;
+  const studentSid = String(formData.get("studentSid") ?? "").trim();
+  if (!isValidSID(studentSid, SchemaCodes.Student)) return;
 
-  const student = await prisma.student.findFirst({
-    where: { StudentID: id, CollegeID: user.CollegeID },
+  const student = await prisma.students.findFirst({
+    where: { StudentSID: studentSid, CollegeID: user.CollegeID },
     select: { UserID: true },
   });
   if (student) {
@@ -35,7 +42,7 @@ async function deleteStudent(formData: FormData) {
       where: {
         UserID: student.UserID,
         CollegeID: user.CollegeID,
-        Role: "STUDENT",
+        RoleID: RoleIds.STUDENT,
       },
     });
   }
@@ -63,39 +70,40 @@ export default async function StudentListPage(props: {
   const whereClause = {
     CollegeID,
     OR: [
-      { StudentName: { contains: query, mode: "insensitive" as const } },
-      { EmailAddress: { contains: query, mode: "insensitive" as const } },
-      { department: { DepartmentName: { contains: query, mode: "insensitive" as const } } },
+      { User: { Name: { contains: query, mode: "insensitive" as const } } },
+      { User: { Email: { contains: query, mode: "insensitive" as const } } },
+      { Department: { DepartmentName: { contains: query, mode: "insensitive" as const } } },
       { EnrollmentNo: { contains: query, mode: "insensitive" as const } },
-      ...(isNaN(Number(query)) || query === "" ? [] : [{ StudentID: Number(query) }]),
+      ...(query ? [{ StudentSID: { contains: query, mode: "insensitive" as const } }] : []),
     ],
   };
 
-  const totalStudents = await prisma.student.count({ where: whereClause });
+  const totalStudents = await prisma.students.count({ where: whereClause });
   const totalPages = Math.max(1, Math.ceil(totalStudents / pageSize));
   const currentPage = Math.min(requestedPage, totalPages);
 
-  const students = await prisma.student.findMany({
+  const students = await prisma.students.findMany({
     where: whereClause,
     orderBy: { StudentID: "desc" },
     skip: (currentPage - 1) * pageSize,
     take: pageSize,
     select: {
-      StudentID: true, EmailAddress: true, StudentName: true,
-      Status: true, CurrentSem: true,
-      users: { select: { AccountStatus: true, ProfileImagePath: true } },
-      department: { select: { DepartmentName: true } },
-      studentmentor: {
+      StudentSID: true,
+      ActivityStatusID: true,
+      CurrentSem: true,
+      User: { select: { Name: true, Email: true, AccountStatusID: true, ProfileImagePath: true } },
+      Department: { select: { DepartmentName: true } },
+      StudentMentors: {
         where: { OR: [{ ToDate: null }, { ToDate: { gt: new Date() } }] },
         orderBy: { CreatedAt: "desc" },
         take: 1,
-        select: { mentor: { select: { MentorName: true } } },
+        select: { Mentor: { select: { User: { select: { Name: true } } } } },
       },
     },
   });
 
   const signedUrlMap = await createSignedProfileImageUrls(
-    students.map((s) => s.users.ProfileImagePath)
+    students.map((s) => s.User.ProfileImagePath)
   );
 
   return (
@@ -164,26 +172,30 @@ export default async function StudentListPage(props: {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {students.map((student) => (
-                <TableRow key={student.StudentID} className="group">
+              {students.map((student) => {
+                const accountStatus =
+                  AccountStatusCodeById[student.User.AccountStatusID] ?? "INVITED";
+                const isActive = student.ActivityStatusID === ActivityStatusIds.ACTIVE;
+                return (
+                <TableRow key={student.StudentSID} className="group">
                   <TableCell>
                     <div className="flex items-center gap-4">
                       <ProfileAvatar
-                        name={student.StudentName}
+                        name={student.User.Name}
                         src={
-                          student.users.ProfileImagePath
-                            ? signedUrlMap[student.users.ProfileImagePath]
+                          student.User.ProfileImagePath
+                            ? signedUrlMap[student.User.ProfileImagePath]
                             : null
                         }
                       />
                       <div>
-                        <div className="text-sm font-bold text-foreground">{student.StudentName}</div>
-                        <div className="text-xs text-muted-foreground">{student.EmailAddress}</div>
+                        <div className="text-sm font-bold text-foreground">{student.User.Name}</div>
+                        <div className="text-xs text-muted-foreground">{student.User.Email}</div>
                       </div>
                     </div>
                   </TableCell>
                   <TableCell>
-                    <div className="text-sm text-foreground font-medium">{student.department?.DepartmentName || "Unassigned"}</div>
+                    <div className="text-sm text-foreground font-medium">{student.Department?.DepartmentName || "Unassigned"}</div>
                     {student.CurrentSem ? (
                       <div className="text-xs text-muted-foreground">Sem {student.CurrentSem}</div>
                     ) : null}
@@ -191,11 +203,11 @@ export default async function StudentListPage(props: {
                   <TableCell>
                     <div className="flex items-center gap-2 text-sm text-foreground">
                       <User className="size-4 text-muted-foreground" />
-                      {student.studentmentor[0]?.mentor?.MentorName || "Not assigned"}
+                      {student.StudentMentors[0]?.Mentor?.User?.Name || "Not assigned"}
                     </div>
                   </TableCell>
                   <TableCell>
-                    {student.Status ? (
+                    {isActive ? (
                       <Badge variant="success">Active</Badge>
                     ) : (
                       <Badge variant="warning">Inactive</Badge>
@@ -204,36 +216,37 @@ export default async function StudentListPage(props: {
                   <TableCell>
                     <Badge
                       variant={
-                        student.users.AccountStatus === "ACTIVE"
+                        accountStatus === "ACTIVE"
                           ? "success"
-                          : student.users.AccountStatus === "SUSPENDED"
+                          : accountStatus === "SUSPENDED"
                             ? "destructive"
                             : "warning"
                       }
                     >
-                      {student.users.AccountStatus}
+                      {accountStatus}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <Link href={`/admin/students/${student.StudentID}`}>
+                      <Link href={`/admin/students/${student.StudentSID}`}>
                         <Button variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-foreground">
                           <Eye className="size-4" />
                         </Button>
                       </Link>
-                      <Link href={`/admin/students/${student.StudentID}/edit`}>
+                      <Link href={`/admin/students/${student.StudentSID}/edit`}>
                         <Button variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-foreground">
                           <Pencil className="size-4" />
                         </Button>
                       </Link>
                       <form action={deleteStudent}>
-                        <input type="hidden" name="studentId" value={student.StudentID} />
+                        <input type="hidden" name="studentSid" value={student.StudentSID} />
                         <DeleteButton />
                       </form>
                     </div>
                   </TableCell>
                 </TableRow>
-              ))}
+                );
+              })}
             </TableBody>
           </Table>
         )}

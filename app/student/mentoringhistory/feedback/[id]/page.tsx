@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { prisma } from '@/app/lib/prisma';
 import { getSessionUser } from '@/app/lib/auth';
 import { createSignedProfileImageUrl } from '@/app/lib/supabaseStorage';
+import { SchemaCodes, isValidSID } from '@/app/lib/schemaCodes';
 import { ChevronRight, Calendar, MessageSquare } from 'lucide-react';
 import { Card, CardContent } from '@/app/components/ui/card';
 import { ProfileAvatar } from '@/app/components/ProfileAvatar';
@@ -18,27 +19,27 @@ export default async function SessionFeedbackPage({
   const user = await getSessionUser();
   if (!user || user.Role !== 'STUDENT') redirect('/login');
 
-  const { id } = await params;
-  const sessionId = parseInt(id);
+  const { id: rawSid } = await params;
+  const sessionSid = rawSid?.trim();
 
-  if (isNaN(sessionId)) {
+  if (!isValidSID(sessionSid, SchemaCodes.MentoringSession)) {
     return <div>Invalid Session ID</div>;
   }
 
-  const session = await prisma.studentmentoring.findFirst({
+  const session = await prisma.mentoringSessions.findFirst({
     where: {
-      StudentMentoringID: sessionId,
-      studentmentor: {
+      StudentMentoringSID: sessionSid,
+      StudentMentor: {
         CollegeID: user.CollegeID,
-        student: { UserID: user.UserID, CollegeID: user.CollegeID },
+        Student: { UserID: user.UserID, CollegeID: user.CollegeID },
       },
     },
     include: {
-      studentmentor: {
+      StudentMentor: {
         include: {
-          mentor: {
+          Mentor: {
             include: {
-              users: { select: { ProfileImagePath: true } },
+              User: { select: { Name: true, ProfileImagePath: true } },
             },
           },
         },
@@ -59,9 +60,9 @@ export default async function SessionFeedbackPage({
     );
   }
 
-  const mentorName = session.studentmentor.mentor.MentorName;
+  const mentorName = session.StudentMentor.Mentor.User.Name;
   const mentorPhotoUrl = await createSignedProfileImageUrl(
-    session.studentmentor.mentor.users?.ProfileImagePath
+    session.StudentMentor.Mentor.User?.ProfileImagePath
   );
   const dateStr = session.DateOfMentoring
     ? new Date(session.DateOfMentoring).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
@@ -137,7 +138,7 @@ export default async function SessionFeedbackPage({
 
           {/* Right: Feedback Form */}
           <div className="lg:col-span-2">
-            <FeedbackFormClient sessionId={sessionId} />
+            <FeedbackFormClient sessionSid={sessionSid} />
           </div>
         </div>
       </div>

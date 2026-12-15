@@ -1,6 +1,7 @@
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
 import { createSignedProfileImageUrl } from "@/app/lib/supabaseStorage";
+import { SchemaCodes, isValidSID } from "@/app/lib/schemaCodes";
 import { NextResponse } from "next/server";
 
 export async function GET(req: Request) {
@@ -13,29 +14,47 @@ export async function GET(req: Request) {
   }
 
   const { searchParams } = new URL(req.url);
-  const mentorId = Number(searchParams.get("id"));
+  const mentorSid = searchParams.get("sid")?.trim();
 
-  if (!Number.isInteger(mentorId) || mentorId <= 0) {
-    return NextResponse.json({ success: false, message: "Valid ID is required" }, { status: 400 });
+  if (!isValidSID(mentorSid, SchemaCodes.Mentor)) {
+    return NextResponse.json({ success: false, message: "Valid SID is required" }, { status: 400 });
   }
 
   try {
-    const mentor = await prisma.mentor.findFirst({
-      where: { MentorID: mentorId, CollegeID: user.CollegeID },
-      include: {
-        users: {
-          select: { ProfileImagePath: true },
+    const row = await prisma.mentors.findFirst({
+      where: { MentorSID: mentorSid, CollegeID: user.CollegeID },
+      select: {
+        MentorSID: true,
+        Education: true,
+        Description: true,
+        Department: { select: { DepartmentSID: true } },
+        User: {
+          select: {
+            UserSID: true,
+            Name: true,
+            Email: true,
+            MobileNo: true,
+            ProfileImagePath: true,
+          },
         },
       },
     });
 
-    if (!mentor) {
+    if (!row) {
       return NextResponse.json({ success: false, message: "Mentor not found" }, { status: 404 });
     }
 
-    const profileImageUrl = await createSignedProfileImageUrl(
-      mentor.users?.ProfileImagePath
-    );
+    const profileImageUrl = await createSignedProfileImageUrl(row.User?.ProfileImagePath);
+    const mentor = {
+      MentorSID: row.MentorSID,
+      UserSID: row.User.UserSID,
+      MentorName: row.User.Name,
+      EmailAddress: row.User.Email,
+      MobileNo: row.User.MobileNo,
+      Education: row.Education,
+      Description: row.Description,
+      DepartmentSID: row.Department?.DepartmentSID ?? null,
+    };
 
     return NextResponse.json({ success: true, mentor, profileImageUrl });
   } catch (err) {

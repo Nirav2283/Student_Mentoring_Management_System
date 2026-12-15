@@ -69,7 +69,7 @@ export default function CollegeRegistration() {
         return;
       }
 
-      navigate(`/register/setup-admin?CollegeID=${data.college.CollegeID}`);
+      navigate(`/register/setup-admin?CollegeSID=${encodeURIComponent(data.college.CollegeSID)}`);
     } catch {
       setError("Something went wrong. Please try again.");
       setLoading(false);

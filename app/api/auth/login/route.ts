@@ -5,6 +5,15 @@ import { cookies } from "next/headers";
 import crypto from "crypto";
 import { LoginSchema, formatZodErrorMessage } from "@/app/lib/validation";
 import { checkRateLimit, getClientIp } from "@/app/lib/rateLimit";
+import {
+  AccountStatusIds,
+  ActivityStatusIds,
+  RoleCodeById,
+  RoleIds,
+  SchemaCodes,
+  generateUniqueSID,
+  hashToken,
+} from "@/app/lib/schemaCodes";
 
 export async function POST(req: Request) {
   try {
@@ -28,13 +37,15 @@ export async function POST(req: Request) {
     }
 
     const { Email, Password } = parsed.data;
+    const normalizedEmail = Email.trim().toLowerCase();
 
     const user = await prisma.users.findFirst({
       where: {
-        Email,
+        Email: { equals: normalizedEmail, mode: "insensitive" },
       },
       include: {
-        student: { select: { Status: true } },
+        Student: { select: { ActivityStatusID: true } },
+        UserPassword: { select: { PasswordHash: true } },
       },
     });
 
@@ -43,48 +54,57 @@ export async function POST(req: Request) {
     }
 
     const isInactiveStudent =
-      user.Role === "STUDENT" && user.student.some((s) => s.Status === false);
+      user.RoleID === RoleIds.STUDENT &&
+      user.Student?.ActivityStatusID === ActivityStatusIds.INACTIVE;
 
-    if (user.IsActive === false || user.AccountStatus === "SUSPENDED" || isInactiveStudent) {
+    if (user.AccountStatusID === AccountStatusIds.SUSPENDED || isInactiveStudent) {
       return NextResponse.json(
         { error: "Your account is inactive or suspended. Please contact your administrator." },
-        { status: 403 },
+        { status: 403 }
       );
     }
 
-    if (user.AccountStatus === "INVITED") {
+    if (user.AccountStatusID === AccountStatusIds.INVITED) {
       return NextResponse.json(
         {
           error:
             "Your account is not activated yet. Please sign in with Google or Email OTP to activate your account.",
         },
-        { status: 403 },
+        { status: 403 }
       );
     }
 
-    const isMatch = await bcrypt.compare(Password, user.PasswordHash);
+    if (!user.UserPassword) {
+      return NextResponse.json(
+        { error: "No password set for this account. Please sign in with Google or Email OTP." },
+        { status: 401 }
+      );
+    }
+
+    const isMatch = await bcrypt.compare(Password, user.UserPassword.PasswordHash);
 
     if (!isMatch) {
       return NextResponse.json(
         { error: "Username or Password is incorrect" },
-        { status: 401 },
+        { status: 401 }
       );
     }
 
-    if (!user.EmailVerified) {
+    if (user.EmailVerified !== 1) {
       return NextResponse.json(
         { error: "Please verify your email before login" },
-        { status: 403 },
+        { status: 403 }
       );
     }
 
     const sessionToken = crypto.randomUUID();
 
-    await prisma.usersession.create({
+    await prisma.userSessions.create({
       data: {
-        token: sessionToken,
-        userId: user.UserID,
-        expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24),
+        SessionSID: generateUniqueSID(SchemaCodes.UserSession),
+        TokenHash: hashToken(sessionToken),
+        UserID: user.UserID,
+        ExpiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24),
       },
     });
     (await cookies()).set("session", sessionToken, {
@@ -99,9 +119,10 @@ export async function POST(req: Request) {
       success: true,
       user: {
         UserID: user.UserID,
+        UserSID: user.UserSID,
         Name: user.Name,
         Email: user.Email,
-        Role: user.Role,
+        Role: RoleCodeById[user.RoleID],
         CollegeID: user.CollegeID,
       },
     });
@@ -109,7 +130,7 @@ export async function POST(req: Request) {
     console.error("Login error:", err);
     return NextResponse.json(
       { error: "Unable to sign in right now. Please try again." },
-      { status: 500 },
+      { status: 500 }
     );
   }
 }

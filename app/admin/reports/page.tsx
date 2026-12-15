@@ -2,6 +2,11 @@ import React from 'react';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/app/lib/prisma';
 import { getSessionUser } from '@/app/lib/auth';
+import {
+  ActivityStatusIds,
+  AttendanceStatusIds,
+  StressLevelIds,
+} from '@/app/lib/schemaCodes';
 import ReportsClient from '../../ui/ReportsClient';
 
 export const dynamic = 'force-dynamic';
@@ -32,69 +37,70 @@ const ReportsPage = async () => {
     departments,
     allDeptSessions,
   ] = await Promise.all([
-    prisma.student.count({ where: { CollegeID, Status: true } }),
-    prisma.mentor.count({ where: { CollegeID } }),
-    prisma.studentmentoring.count({ where: { studentmentor: { CollegeID } } }),
-    prisma.studentmentoring.count({
-      where: { studentmentor: { CollegeID }, AttendanceStatus: null },
+    prisma.students.count({ where: { CollegeID, ActivityStatusID: ActivityStatusIds.ACTIVE } }),
+    prisma.mentors.count({ where: { CollegeID } }),
+    prisma.mentoringSessions.count({ where: { StudentMentor: { CollegeID } } }),
+    prisma.mentoringSessions.count({
+      where: { StudentMentor: { CollegeID }, AttendanceStatusID: null },
     }),
-    prisma.studentmentoring.count({
+    prisma.mentoringSessions.count({
       where: {
-        studentmentor: { CollegeID },
+        StudentMentor: { CollegeID },
         DateOfMentoring: { gte: startOfMonth, lte: endOfMonth },
       },
     }),
-    prisma.studentmentoring.count({
+    prisma.mentoringSessions.count({
       where: {
-        studentmentor: { CollegeID },
-        AttendanceStatus: { not: null },
+        StudentMentor: { CollegeID },
+        AttendanceStatusID: { not: null },
       },
     }),
-    prisma.studentmentoring.count({
+    prisma.mentoringSessions.count({
       where: {
-        studentmentor: { CollegeID },
-        AttendanceStatus: 'PRESENT',
+        StudentMentor: { CollegeID },
+        AttendanceStatusID: AttendanceStatusIds.PRESENT,
       },
     }),
-    prisma.studentmentoring.findMany({
+    prisma.mentoringSessions.findMany({
       where: {
-        studentmentor: { CollegeID },
+        StudentMentor: { CollegeID },
         DateOfMentoring: { gte: startOfYear, lte: endOfYear },
       },
       select: { DateOfMentoring: true },
     }),
-    prisma.mentor.aggregate({
+    prisma.mentors.aggregate({
       where: { CollegeID, Feedback: { not: null } },
       _avg: { Feedback: true },
     }),
-    prisma.college.findUnique({
+    prisma.colleges.findUnique({
       where: { CollegeID },
       select: { CollegeName: true },
     }),
-    prisma.department.findMany({
+    prisma.departments.findMany({
       where: { CollegeID },
       orderBy: { DepartmentName: 'asc' },
       select: {
         DepartmentID: true,
+        DepartmentSID: true,
         DepartmentName: true,
         DepartmentCode: true,
         _count: {
           select: {
-            student: { where: { NOT: { Status: false } } },
-            mentor: true,
+            Students: { where: { ActivityStatusID: ActivityStatusIds.ACTIVE } },
+            Mentors: true,
           },
         },
       },
     }),
-    prisma.studentmentoring.findMany({
-      where: { studentmentor: { CollegeID } },
+    prisma.mentoringSessions.findMany({
+      where: { StudentMentor: { CollegeID } },
       select: {
-        AttendanceStatus: true,
-        StressLevel: true,
-        studentmentor: {
+        AttendanceStatusID: true,
+        StressLevelID: true,
+        StudentMentor: {
           select: {
-            student: { select: { DepartmentID: true } },
-            mentor: { select: { DepartmentID: true } },
+            Student: { select: { DepartmentID: true } },
+            Mentor: { select: { DepartmentID: true } },
           },
         },
       },
@@ -123,9 +129,9 @@ const ReportsPage = async () => {
   >();
 
   for (const s of allDeptSessions) {
-    if (s.StressLevel === 'HIGH') highStressCases++;
+    if (s.StressLevelID === StressLevelIds.HIGH) highStressCases++;
     const deptId =
-      s.studentmentor.student.DepartmentID ?? s.studentmentor.mentor.DepartmentID;
+      s.StudentMentor.Student.DepartmentID ?? s.StudentMentor.Mentor.DepartmentID;
     if (!deptId) continue;
 
     const entry = deptSessionAgg.get(deptId) ?? {
@@ -135,11 +141,11 @@ const ReportsPage = async () => {
       highStress: 0,
     };
     entry.total++;
-    if (s.AttendanceStatus) {
+    if (s.AttendanceStatusID != null) {
       entry.withStatus++;
-      if (s.AttendanceStatus === 'PRESENT') entry.present++;
+      if (s.AttendanceStatusID === AttendanceStatusIds.PRESENT) entry.present++;
     }
-    if (s.StressLevel === 'HIGH') entry.highStress++;
+    if (s.StressLevelID === StressLevelIds.HIGH) entry.highStress++;
     deptSessionAgg.set(deptId, entry);
   }
 
@@ -151,11 +157,11 @@ const ReportsPage = async () => {
       highStress: 0,
     };
     return {
-      departmentId: d.DepartmentID,
+      departmentSid: d.DepartmentSID,
       departmentName: d.DepartmentName,
       departmentCode: d.DepartmentCode,
-      totalStudents: d._count.student,
-      totalMentors: d._count.mentor,
+      totalStudents: d._count.Students,
+      totalMentors: d._count.Mentors,
       totalSessions: agg.total,
       highStressCases: agg.highStress,
       attendanceRate: agg.withStatus > 0 ? (agg.present / agg.withStatus) * 100 : 0,

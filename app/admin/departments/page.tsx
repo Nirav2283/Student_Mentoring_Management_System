@@ -10,18 +10,35 @@ export default async function DepartmentsPage() {
     redirect("/login");
   }
 
-  const departments = await prisma.department.findMany({
+  const rawDepartments = await prisma.departments.findMany({
     where: { CollegeID: user.CollegeID },
     orderBy: { DepartmentName: "asc" },
-    include: {
+    select: {
+      DepartmentSID: true,
+      DepartmentName: true,
+      DepartmentCode: true,
+      Description: true,
+      ActivityStatusID: true,
       _count: {
         select: {
-          student: true,
-          mentor: true,
+          Students: true,
+          Mentors: true,
         },
       },
     },
   });
+
+  const departments = rawDepartments.map((d) => ({
+    DepartmentSID: d.DepartmentSID,
+    DepartmentName: d.DepartmentName,
+    DepartmentCode: d.DepartmentCode,
+    Description: d.Description,
+    IsActive: d.ActivityStatusID === 1,
+    _count: {
+      student: d._count.Students,
+      mentor: d._count.Mentors,
+    },
+  }));
 
   return <DepartmentsClient initialDepartments={departments} />;
 }

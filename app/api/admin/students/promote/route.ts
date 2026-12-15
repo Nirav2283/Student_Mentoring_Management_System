@@ -4,17 +4,33 @@ import { z } from "zod";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
 import { DESCRIPTION_MAX_LENGTH } from "@/app/lib/validation";
+import {
+  ActivityStatusIds,
+  SchemaCodes,
+  generateUniqueSID,
+  isValidSID,
+} from "@/app/lib/schemaCodes";
 
 const PromoteBatchSchema = z.object({
-  studentIds: z
-    .array(z.number().int().positive())
+  studentSids: z
+    .array(
+      z
+        .string()
+        .trim()
+        .refine((v) => isValidSID(v, SchemaCodes.Student), "Invalid student ID"),
+    )
     .min(1, "Select at least one student"),
   action: z.enum(["PROMOTE", "DEMOTE", "SET_SEM", "GRADUATE", "REACTIVATE"]),
   targetSem: z.number().int().min(1).max(12).optional(),
   maxSem: z.number().int().min(1).max(12).default(8),
   graduateAtMax: z.boolean().default(true),
   mentorAction: z.enum(["KEEP", "END_ONLY", "REASSIGN"]).default("KEEP"),
-  newMentorId: z.number().int().positive().nullable().optional(),
+  newMentorSid: z
+    .string()
+    .trim()
+    .refine((v) => isValidSID(v, SchemaCodes.Mentor), "Invalid mentor ID")
+    .nullable()
+    .optional(),
   fromDate: z.string().optional(),
   toDate: z.string().nullable().optional(),
   description: z
@@ -45,49 +61,47 @@ export async function GET() {
   const CollegeID = user.CollegeID;
 
   const [students, mentors] = await Promise.all([
-    prisma.student.findMany({
+    prisma.students.findMany({
       where: { CollegeID },
-      orderBy: [{ CurrentSem: "asc" }, { StudentName: "asc" }],
+      orderBy: [{ CurrentSem: "asc" }, { User: { Name: "asc" } }],
       select: {
-        StudentID: true,
-        StudentName: true,
+        StudentSID: true,
         EnrollmentNo: true,
-        EmailAddress: true,
-        department: { select: { DepartmentName: true } },
+        User: { select: { Name: true, Email: true } },
+        Department: { select: { DepartmentName: true } },
         CurrentSem: true,
-        Status: true,
-        studentmentor: {
+        ActivityStatusID: true,
+        StudentMentors: {
           where: {
             OR: [{ ToDate: null }, { ToDate: { gt: now } }],
           },
           orderBy: { FromDate: "desc" },
           take: 1,
           select: {
-            StudentMentorID: true,
-            MentorID: true,
+            StudentMentorSID: true,
             FromDate: true,
             ToDate: true,
-            mentor: {
+            Mentor: {
               select: {
-                MentorID: true,
-                MentorName: true,
-                department: { select: { DepartmentName: true } },
+                MentorSID: true,
+                User: { select: { Name: true } },
+                Department: { select: { DepartmentName: true } },
               },
             },
           },
         },
       },
     }),
-    prisma.mentor.findMany({
+    prisma.mentors.findMany({
       where: { CollegeID },
-      orderBy: { MentorName: "asc" },
+      orderBy: { User: { Name: "asc" } },
       select: {
-        MentorID: true,
-        MentorName: true,
-        department: { select: { DepartmentName: true } },
+        MentorSID: true,
+        User: { select: { Name: true } },
+        Department: { select: { DepartmentName: true } },
         _count: {
           select: {
-            studentmentor: {
+            StudentMentors: {
               where: {
                 OR: [{ ToDate: null }, { ToDate: { gt: now } }],
               },
@@ -99,21 +113,21 @@ export async function GET() {
   ]);
 
   const formattedStudents = students.map((s) => {
-    const active = s.studentmentor[0] ?? null;
+    const active = s.StudentMentors[0] ?? null;
     return {
-      StudentID: s.StudentID,
-      StudentName: s.StudentName,
+      StudentSID: s.StudentSID,
+      StudentName: s.User.Name,
       EnrollmentNo: s.EnrollmentNo,
-      EmailAddress: s.EmailAddress,
-      Department: s.department?.DepartmentName || "Unassigned",
+      EmailAddress: s.User.Email,
+      Department: s.Department?.DepartmentName || "Unassigned",
       CurrentSem: s.CurrentSem,
-      Status: s.Status ?? true,
+      Status: s.ActivityStatusID === ActivityStatusIds.ACTIVE,
       activeMentor: active
         ? {
-            StudentMentorID: active.StudentMentorID,
-            MentorID: active.MentorID,
-            MentorName: active.mentor.MentorName,
-            Department: active.mentor.department?.DepartmentName || null,
+            StudentMentorSID: active.StudentMentorSID,
+            MentorSID: active.Mentor.MentorSID,
+            MentorName: active.Mentor.User.Name,
+            Department: active.Mentor.Department?.DepartmentName || null,
             FromDate: active.FromDate,
           }
         : null,
@@ -121,10 +135,10 @@ export async function GET() {
   });
 
   const formattedMentors = mentors.map((m) => ({
-    MentorID: m.MentorID,
-    MentorName: m.MentorName,
-    Department: m.department?.DepartmentName || "General",
-    activeMentees: m._count.studentmentor,
+    MentorSID: m.MentorSID,
+    MentorName: m.User.Name,
+    Department: m.Department?.DepartmentName || "General",
+    activeMentees: m._count.StudentMentors,
   }));
 
   const departments = Array.from(
@@ -177,13 +191,13 @@ export async function POST(req: Request) {
     }
 
     const {
-      studentIds,
+      studentSids,
       action,
       targetSem,
       maxSem,
       graduateAtMax,
       mentorAction,
-      newMentorId,
+      newMentorSid,
       fromDate,
       toDate,
       description,
@@ -196,7 +210,7 @@ export async function POST(req: Request) {
       );
     }
 
-    if (mentorAction === "REASSIGN" && !newMentorId) {
+    if (mentorAction === "REASSIGN" && !newMentorSid) {
       return NextResponse.json(
         {
           success: false,
@@ -228,11 +242,12 @@ export async function POST(req: Request) {
     }
 
     const CollegeID = user.CollegeID;
-    const uniqueStudentIds = Array.from(new Set(studentIds));
+    const uniqueStudentSids = Array.from(new Set(studentSids));
 
-    if (mentorAction === "REASSIGN" && newMentorId) {
-      const mentorExists = await prisma.mentor.findFirst({
-        where: { MentorID: newMentorId, CollegeID },
+    let resolvedNewMentorId: number | null = null;
+    if (mentorAction === "REASSIGN" && newMentorSid) {
+      const mentorExists = await prisma.mentors.findFirst({
+        where: { MentorSID: newMentorSid, CollegeID },
         select: { MentorID: true },
       });
       if (!mentorExists) {
@@ -241,20 +256,21 @@ export async function POST(req: Request) {
           { status: 404 },
         );
       }
+      resolvedNewMentorId = mentorExists.MentorID;
     }
 
     const archiveDate = effectiveFromDate <= now ? effectiveFromDate : now;
 
     const result = await prisma.$transaction(async (tx) => {
-      const students = await tx.student.findMany({
+      const students = await tx.students.findMany({
         where: {
           CollegeID,
-          StudentID: { in: uniqueStudentIds },
+          StudentSID: { in: uniqueStudentSids },
         },
         select: {
           StudentID: true,
           CurrentSem: true,
-          Status: true,
+          ActivityStatusID: true,
         },
       });
 
@@ -276,47 +292,47 @@ export async function POST(req: Request) {
 
         if (action === "PROMOTE") {
           if (graduateAtMax && curSem >= maxSem) {
-            await tx.student.update({
+            await tx.students.update({
               where: { StudentID: s.StudentID },
-              data: { Status: false, UpdatedAt: now },
+              data: { ActivityStatusID: ActivityStatusIds.INACTIVE },
             });
             graduatedCount += 1;
             graduatedStudentIds.push(s.StudentID);
           } else {
             const nextSem = Math.min(curSem + 1, 12);
-            await tx.student.update({
+            await tx.students.update({
               where: { StudentID: s.StudentID },
-              data: { CurrentSem: nextSem, Status: true, UpdatedAt: now },
+              data: { CurrentSem: nextSem, ActivityStatusID: ActivityStatusIds.ACTIVE },
             });
             promotedCount += 1;
             activeTargetIds.push(s.StudentID);
           }
         } else if (action === "DEMOTE") {
           const prevSem = curSem > 1 ? curSem - 1 : 1;
-          await tx.student.update({
+          await tx.students.update({
             where: { StudentID: s.StudentID },
-            data: { CurrentSem: prevSem, UpdatedAt: now },
+            data: { CurrentSem: prevSem },
           });
           demotedCount += 1;
           activeTargetIds.push(s.StudentID);
         } else if (action === "SET_SEM" && targetSem) {
-          await tx.student.update({
+          await tx.students.update({
             where: { StudentID: s.StudentID },
-            data: { CurrentSem: targetSem, Status: true, UpdatedAt: now },
+            data: { CurrentSem: targetSem, ActivityStatusID: ActivityStatusIds.ACTIVE },
           });
           setSemCount += 1;
           activeTargetIds.push(s.StudentID);
         } else if (action === "GRADUATE") {
-          await tx.student.update({
+          await tx.students.update({
             where: { StudentID: s.StudentID },
-            data: { Status: false, UpdatedAt: now },
+            data: { ActivityStatusID: ActivityStatusIds.INACTIVE },
           });
           graduatedCount += 1;
           graduatedStudentIds.push(s.StudentID);
         } else if (action === "REACTIVATE") {
-          await tx.student.update({
+          await tx.students.update({
             where: { StudentID: s.StudentID },
-            data: { Status: true, UpdatedAt: now },
+            data: { ActivityStatusID: ActivityStatusIds.ACTIVE },
           });
           reactivatedCount += 1;
           activeTargetIds.push(s.StudentID);
@@ -326,14 +342,13 @@ export async function POST(req: Request) {
       let archivedMentorships = 0;
       let createdMentorships = 0;
 
-      // Always end active mentorships for students who just graduated
       const idsToEnd =
         mentorAction === "END_ONLY" || mentorAction === "REASSIGN"
           ? validIds
           : graduatedStudentIds;
 
       if (idsToEnd.length > 0) {
-        const archived = await tx.studentmentor.updateMany({
+        const archived = await tx.studentMentors.updateMany({
           where: {
             CollegeID,
             StudentID: { in: idsToEnd },
@@ -341,30 +356,27 @@ export async function POST(req: Request) {
           },
           data: {
             ToDate: archiveDate,
-            UpdatedAt: now,
           },
         });
         archivedMentorships = archived.count;
       }
 
-      // Only assign new mentor to non-graduated students in the batch
       if (
         mentorAction === "REASSIGN" &&
-        newMentorId &&
+        resolvedNewMentorId &&
         activeTargetIds.length > 0
       ) {
         const assignmentNote =
           description?.trim() || "Batch Semester Promotion Assignment";
-        const created = await tx.studentmentor.createMany({
+        const created = await tx.studentMentors.createMany({
           data: activeTargetIds.map((studentId) => ({
+            StudentMentorSID: generateUniqueSID(SchemaCodes.StudentMentor),
             CollegeID,
-            MentorID: newMentorId,
+            MentorID: resolvedNewMentorId,
             StudentID: studentId,
             FromDate: effectiveFromDate,
             ToDate: effectiveToDate,
             Description: assignmentNote,
-            CreatedAt: now,
-            UpdatedAt: now,
           })),
         });
         createdMentorships = created.count;

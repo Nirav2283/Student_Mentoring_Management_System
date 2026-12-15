@@ -5,7 +5,7 @@ import { Printer } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 
 export interface PrintableSession {
-  StudentMentoringID: number;
+  StudentMentoringSID: string;
   DateOfMentoring: string | null;
   NextMentoringDate: string | null;
   MentoringMeetingAgenda: string | null;
@@ -201,7 +201,7 @@ export function PrintStudentDossierControls({
               </tr>
             ) : (
               sessions.map((s, idx) => (
-                <tr key={s.StudentMentoringID} className="break-inside-avoid">
+                <tr key={s.StudentMentoringSID} className="break-inside-avoid">
                   <td className="border border-neutral-400 px-2 py-1.5 align-top">
                     {idx + 1}
                   </td>

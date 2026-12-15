@@ -9,7 +9,7 @@ const Adminsettings = async () => {
   );
 
   const initialData = {
-    userId: sessionUser?.UserID,
+    userSid: sessionUser?.UserSID,
     name: sessionUser?.Name ?? "",
     email: sessionUser?.Email ?? "",
     profileImageUrl,

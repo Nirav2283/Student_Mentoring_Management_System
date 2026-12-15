@@ -19,12 +19,12 @@ const ProfileSettings = async () => {
   const sessionUser = await getSessionUser();
   if (!sessionUser || sessionUser.Role !== "MENTOR") redirect("/login");
 
-  const mentordata = await prisma.mentor.findFirst({
+  const mentordata = await prisma.mentors.findFirst({
     where: {
       UserID: sessionUser.UserID,
       CollegeID: sessionUser.CollegeID,
     },
-    include: { department: { select: { DepartmentName: true } } },
+    include: { Department: { select: { DepartmentName: true } } },
   });
   const profilePhotoUrl = await createSignedProfileImageUrl(
     sessionUser.ProfileImagePath
@@ -116,7 +116,7 @@ const ProfileSettings = async () => {
                       Mobile Number
                     </p>
                     <p className="text-sm font-medium text-foreground group-hover:text-foreground">
-                     {mentordata?.MobileNo}
+                     {sessionUser?.MobileNo}
                     </p>
                   </div>
                 </div>
@@ -140,7 +140,7 @@ const ProfileSettings = async () => {
                       Primary Department
                     </p>
                     <p className="text-foreground font-semibold">
-                      {mentordata?.department?.DepartmentName || "Unassigned"}
+                      {mentordata?.Department?.DepartmentName || "Unassigned"}
                     </p>
                     <div className="mt-4 p-4 rounded-lg bg-muted border border-border">
                       <p className="text-sm text-muted-foreground leading-relaxed italic">
