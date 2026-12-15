@@ -1,14 +1,23 @@
 import crypto from "crypto";
-import bcrypt from "bcrypt";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
 import { sendGoogleAdminWelcomeEmail } from "@/app/lib/adminmail";
+import {
+  AccountStatusIds,
+  ActivityStatusIds,
+  RoleCodeById,
+  RoleIds,
+  SchemaCodes,
+  generateUniqueSID,
+  hashToken,
+  verifySetupAdminToken,
+} from "@/app/lib/schemaCodes";
 
 interface OAuthStateCookie {
   state: string;
   mode: "login" | "setup-admin";
-  collegeId: number | null;
+  collegeSid: string | null;
 }
 
 function getBaseUrl(req: Request): string {
@@ -57,8 +66,8 @@ export async function GET(req: Request) {
   }
 
   const fallbackPath =
-    parsedState?.mode === "setup-admin" && parsedState.collegeId
-      ? `/register/setup-admin?CollegeID=${parsedState.collegeId}`
+    parsedState?.mode === "setup-admin" && parsedState.collegeSid
+      ? `/register/setup-admin?CollegeSID=${encodeURIComponent(parsedState.collegeSid)}`
       : "/login";
 
   if (oauthError) {
@@ -117,19 +126,18 @@ export async function GET(req: Request) {
     }
 
     const googleSub = profile.sub.trim();
-    const email = profile.email.trim();
-    const lowerEmail = email.toLowerCase();
+    const email = profile.email.trim().toLowerCase();
     const isGoogleManagedEmail =
-      lowerEmail.endsWith("@gmail.com") ||
-      lowerEmail.endsWith("@googlemail.com") ||
+      email.endsWith("@gmail.com") ||
+      email.endsWith("@googlemail.com") ||
       Boolean(profile.hd);
     const displayName = (profile.name || email.split("@")[0]).trim().slice(0, 100);
 
     if (parsedState.mode === "setup-admin") {
-      const collegeId = parsedState.collegeId;
+      const collegeSid = parsedState.collegeSid;
       const setupToken = cookieStore.get("setup_admin_token")?.value;
 
-      if (!collegeId || !setupToken) {
+      if (!collegeSid || !setupToken || !verifySetupAdminToken(setupToken, collegeSid)) {
         return redirectWithError(
           baseUrl,
           fallbackPath,
@@ -137,35 +145,20 @@ export async function GET(req: Request) {
         );
       }
 
-      const unusablePasswordHash = await bcrypt.hash(
-        crypto.randomBytes(32).toString("hex"),
-        10
-      );
       const sessionToken = crypto.randomUUID();
 
       const txResult = await prisma.$transaction(async (tx) => {
-        await tx.$executeRaw`SELECT "CollegeID" FROM "college" WHERE "CollegeID" = ${collegeId} FOR UPDATE`;
+        await tx.$executeRaw`SELECT "CollegeID" FROM "Colleges" WHERE "CollegeSID" = ${collegeSid} FOR UPDATE`;
 
-        const college = await tx.college.findUnique({
-          where: { CollegeID: collegeId },
+        const college = await tx.colleges.findUnique({
+          where: { CollegeSID: collegeSid },
         });
         if (!college) {
           return { error: "Invalid college." };
         }
 
-        const claimed = await tx.passwordresettoken.deleteMany({
-          where: {
-            email: `setup-admin:${collegeId}`,
-            token: setupToken,
-            expiresAt: { gt: new Date() },
-          },
-        });
-        if (claimed.count === 0) {
-          return { error: "Invalid or expired registration session." };
-        }
-
         const existingAdmin = await tx.users.findFirst({
-          where: { CollegeID: collegeId, Role: "ADMIN" },
+          where: { CollegeID: college.CollegeID, RoleID: RoleIds.ADMIN },
         });
         if (existingAdmin) {
           return { error: "An admin account already exists for this college." };
@@ -175,27 +168,35 @@ export async function GET(req: Request) {
           where: { Email: email },
         });
         if (existingEmail) {
-          return { error: "This email is already registered. Please use a different Google account." };
+          return {
+            error: "This email is already registered. Please use a different Google account.",
+          };
         }
 
         const admin = await tx.users.create({
           data: {
+            UserSID: generateUniqueSID(SchemaCodes.User),
             Name: displayName,
             Email: email,
-            PasswordHash: unusablePasswordHash,
-            Role: "ADMIN",
-            CollegeID: collegeId,
-            AccountStatus: "ACTIVE",
-            GoogleSub: googleSub,
-            EmailVerified: true,
+            RoleID: RoleIds.ADMIN,
+            CollegeID: college.CollegeID,
+            AccountStatusID: AccountStatusIds.ACTIVE,
+            EmailVerified: 1,
+            UserGoogleAccount: {
+              create: {
+                UserGoogleAccountSID: generateUniqueSID(SchemaCodes.UserGoogleAccount),
+                GoogleSub: googleSub,
+              },
+            },
           },
         });
 
-        await tx.usersession.create({
+        await tx.userSessions.create({
           data: {
-            token: sessionToken,
-            userId: admin.UserID,
-            expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24),
+            SessionSID: generateUniqueSID(SchemaCodes.UserSession),
+            TokenHash: hashToken(sessionToken),
+            UserID: admin.UserID,
+            ExpiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24),
           },
         });
 
@@ -232,18 +233,26 @@ export async function GET(req: Request) {
     }
 
     // Login mode: match by GoogleSub first, then by verified college Email
-    let user = await prisma.users.findUnique({
+    const googleLink = await prisma.userGoogleAccounts.findUnique({
       where: { GoogleSub: googleSub },
       include: {
-        student: { select: { Status: true } },
+        User: {
+          include: {
+            Student: { select: { ActivityStatusID: true } },
+            UserGoogleAccount: { select: { GoogleSub: true } },
+          },
+        },
       },
     });
+
+    let user = googleLink?.User ?? null;
 
     if (!user) {
       user = await prisma.users.findFirst({
         where: { Email: { equals: email, mode: "insensitive" } },
         include: {
-          student: { select: { Status: true } },
+          Student: { select: { ActivityStatusID: true } },
+          UserGoogleAccount: { select: { GoogleSub: true } },
         },
       });
     }
@@ -257,13 +266,10 @@ export async function GET(req: Request) {
     }
 
     const isInactiveStudent =
-      user.Role === "STUDENT" && user.student.some((s) => s.Status === false);
+      user.RoleID === RoleIds.STUDENT &&
+      user.Student?.ActivityStatusID === ActivityStatusIds.INACTIVE;
 
-    if (
-      user.IsActive === false ||
-      user.AccountStatus === "SUSPENDED" ||
-      isInactiveStudent
-    ) {
+    if (user.AccountStatusID === AccountStatusIds.SUSPENDED || isInactiveStudent) {
       return redirectWithError(
         baseUrl,
         "/login",
@@ -271,7 +277,8 @@ export async function GET(req: Request) {
       );
     }
 
-    if (user.GoogleSub && user.GoogleSub !== googleSub) {
+    const linkedSub = user.UserGoogleAccount?.GoogleSub;
+    if (linkedSub && linkedSub !== googleSub) {
       return redirectWithError(
         baseUrl,
         "/login",
@@ -279,9 +286,7 @@ export async function GET(req: Request) {
       );
     }
 
-    // For Google accounts using third-party email addresses Google doesn't manage,
-    // require prior email verification (e.g. via Email OTP) before linking GoogleSub.
-    if (!user.GoogleSub && !isGoogleManagedEmail && !user.EmailVerified) {
+    if (!linkedSub && !isGoogleManagedEmail && user.EmailVerified !== 1) {
       return redirectWithError(
         baseUrl,
         "/login",
@@ -291,24 +296,35 @@ export async function GET(req: Request) {
 
     const sessionToken = crypto.randomUUID();
     await prisma.$transaction(async (tx) => {
-      if (!user.EmailVerified || user.GoogleSub !== googleSub || user.AccountStatus !== "ACTIVE") {
+      if (
+        user.EmailVerified !== 1 ||
+        user.AccountStatusID !== AccountStatusIds.ACTIVE
+      ) {
         await tx.users.update({
           where: { UserID: user.UserID },
           data: {
-            GoogleSub: googleSub,
-            AccountStatus: "ACTIVE",
-            EmailVerified: true,
-            EmailVerifyToken: null,
-            EmailVerifyExpiry: null,
+            AccountStatusID: AccountStatusIds.ACTIVE,
+            EmailVerified: 1,
           },
         });
       }
 
-      await tx.usersession.create({
+      if (!linkedSub) {
+        await tx.userGoogleAccounts.create({
+          data: {
+            UserGoogleAccountSID: generateUniqueSID(SchemaCodes.UserGoogleAccount),
+            UserID: user.UserID,
+            GoogleSub: googleSub,
+          },
+        });
+      }
+
+      await tx.userSessions.create({
         data: {
-          token: sessionToken,
-          userId: user.UserID,
-          expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24),
+          SessionSID: generateUniqueSID(SchemaCodes.UserSession),
+          TokenHash: hashToken(sessionToken),
+          UserID: user.UserID,
+          ExpiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24),
         },
       });
     });
@@ -321,7 +337,9 @@ export async function GET(req: Request) {
       maxAge: 60 * 60 * 24,
     });
 
-    return NextResponse.redirect(new URL(getDashboardPath(user.Role), baseUrl));
+    return NextResponse.redirect(
+      new URL(getDashboardPath(RoleCodeById[user.RoleID]), baseUrl)
+    );
   } catch (err) {
     console.error("Google OAuth callback error:", err);
     return redirectWithError(

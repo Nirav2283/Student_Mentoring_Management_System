@@ -1,12 +1,16 @@
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
 import { NextResponse } from "next/server";
-import { users_Role } from "@/app/generated/prisma/client";
 import { revalidatePath } from "next/cache";
 import { StudentFormSchema, formatZodErrorMessage } from "@/app/lib/validation";
 import { getSafePrismaConflict } from "@/app/lib/prismaError";
 import { createInvitedUser, getAppBaseUrl } from "@/app/lib/userOnboarding";
 import { sendUserInviteEmail } from "@/app/lib/loginOtpMail";
+import {
+  ActivityStatusIds,
+  SchemaCodes,
+  generateUniqueSID,
+} from "@/app/lib/schemaCodes";
 
 export async function POST(req: Request) {
   try {
@@ -44,13 +48,17 @@ export async function POST(req: Request) {
       CurrentSem,
       MobileNo,
       ParentMobileNo,
-      DepartmentID,
+      DepartmentSID,
     } = parsed.data;
 
     const CollegeID = sessionUser.CollegeID;
 
-    const validDepartment = await prisma.department.findFirst({
-      where: { DepartmentID, CollegeID, IsActive: true },
+    const validDepartment = await prisma.departments.findFirst({
+      where: {
+        DepartmentSID,
+        CollegeID,
+        ActivityStatusID: ActivityStatusIds.ACTIVE,
+      },
       select: { DepartmentID: true },
     });
     if (!validDepartment) {
@@ -62,28 +70,36 @@ export async function POST(req: Request) {
 
     const sendInviteEmail = body?.sendInviteEmail === true;
 
-    const student = await prisma.$transaction(async (tx) => {
+    const created = await prisma.$transaction(async (tx) => {
       const user = await createInvitedUser(tx, {
         Name: StudentName,
         Email: EmailAddress,
-        Role: users_Role.STUDENT,
+        MobileNo,
+        Role: "STUDENT",
         CollegeID,
       });
 
-      return tx.student.create({
+      const studentRecord = await tx.students.create({
         data: {
+          StudentSID: generateUniqueSID(SchemaCodes.Student),
           UserID: user.UserID,
           CollegeID,
-          StudentName,
           EnrollmentNo,
-          EmailAddress: EmailAddress.trim().toLowerCase(),
-          DepartmentID,
+          DepartmentID: validDepartment.DepartmentID,
           CurrentSem,
-          MobileNo,
           ParentMobileNo: ParentMobileNo ?? null,
+          ActivityStatusID: ActivityStatusIds.ACTIVE,
           Description: Description ?? null,
         },
+        select: {
+          StudentSID: true,
+        },
       });
+
+      return {
+        StudentSID: studentRecord.StudentSID,
+        UserSID: user.UserSID,
+      };
     });
 
     if (sendInviteEmail) {
@@ -107,7 +123,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       success: true,
       message: "Student created successfully",
-      student,
+      student: created,
     });
   } catch (err) {
     console.error("Failed to add student:", err);

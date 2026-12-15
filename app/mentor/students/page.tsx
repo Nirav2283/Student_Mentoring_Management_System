@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
 import { createSignedProfileImageUrls } from "@/app/lib/supabaseStorage";
+import { ActivityStatusIds, AttendanceStatusIds } from "@/app/lib/schemaCodes";
 import MentorStudentsClient from "./MentorStudentsClient";
 
 export default async function StudentListPage() {
@@ -15,66 +16,64 @@ export default async function StudentListPage() {
   const todayEnd = new Date(now);
   todayEnd.setHours(23, 59, 59, 999);
 
-  const assignedStudents = await prisma.studentmentor.findMany({
+  const assignedStudents = await prisma.studentMentors.findMany({
     where: {
       CollegeID: session.CollegeID,
-      mentor: { UserID: session.UserID, CollegeID: session.CollegeID },
+      Mentor: { UserID: session.UserID, CollegeID: session.CollegeID },
       OR: [{ ToDate: null }, { ToDate: { gt: now } }],
-      student: { NOT: { Status: false } },
+      Student: { ActivityStatusID: ActivityStatusIds.ACTIVE },
     },
     select: {
       FromDate: true,
       ToDate: true,
-      mentor: { select: { MentorName: true } },
-      student: {
+      Mentor: { select: { User: { select: { Name: true } } } },
+      Student: {
         select: {
-          StudentID: true,
-          StudentName: true,
+          StudentSID: true,
           EnrollmentNo: true,
-          MobileNo: true,
-          department: { select: { DepartmentName: true } },
+          Department: { select: { DepartmentName: true } },
           CurrentSem: true,
-          users: { select: { ProfileImagePath: true } },
+          User: { select: { Name: true, MobileNo: true, ProfileImagePath: true } },
         },
       },
-      studentmentoring: {
+      MentoringSessions: {
         orderBy: [{ DateOfMentoring: "desc" }, { CreatedAt: "desc" }],
         take: 1,
         select: {
           DateOfMentoring: true,
           NextMentoringDate: true,
-          AttendanceStatus: true,
+          AttendanceStatusID: true,
         },
       },
     },
   });
 
   const signedUrlMap = await createSignedProfileImageUrls(
-    assignedStudents.map((item) => item.student.users?.ProfileImagePath)
+    assignedStudents.map((item) => item.Student.User?.ProfileImagePath)
   );
 
   const students = assignedStudents.map((item) => {
     const isUpcomingPairing = item.FromDate > todayEnd;
-    const lastSession = item.studentmentoring[0];
+    const lastSession = item.MentoringSessions[0];
     let mentoringStatus: "UPCOMING" | "PENDING" | "CONDUCTED" = "CONDUCTED";
 
     if (isUpcomingPairing) {
       mentoringStatus = "UPCOMING";
     } else if (
       !lastSession ||
-      lastSession.AttendanceStatus === "ABSENT" ||
+      lastSession.AttendanceStatusID === AttendanceStatusIds.ABSENT ||
       (lastSession.NextMentoringDate && lastSession.NextMentoringDate < todayStart)
     ) {
       mentoringStatus = "PENDING";
     }
 
     return {
-      StudentID: item.student.StudentID,
-      StudentName: item.student.StudentName,
-      EnrollmentNo: item.student.EnrollmentNo,
-      MobileNo: item.student.MobileNo ?? null,
-      Department: item.student.department?.DepartmentName ?? null,
-      CurrentSem: item.student.CurrentSem,
+      StudentSID: item.Student.StudentSID,
+      StudentName: item.Student.User.Name,
+      EnrollmentNo: item.Student.EnrollmentNo,
+      MobileNo: item.Student.User.MobileNo ?? null,
+      Department: item.Student.Department?.DepartmentName ?? null,
+      CurrentSem: item.Student.CurrentSem,
       pairingStatus: isUpcomingPairing ? ("UPCOMING" as const) : ("ACTIVE" as const),
       fromDate: item.FromDate.toISOString(),
       toDate: item.ToDate ? item.ToDate.toISOString() : null,
@@ -82,14 +81,14 @@ export default async function StudentListPage() {
       nextMentoringDate: lastSession?.NextMentoringDate
         ? lastSession.NextMentoringDate.toISOString()
         : null,
-      profileImageUrl: item.student.users?.ProfileImagePath
-        ? signedUrlMap[item.student.users.ProfileImagePath] ?? null
+      profileImageUrl: item.Student.User?.ProfileImagePath
+        ? signedUrlMap[item.Student.User.ProfileImagePath] ?? null
         : null,
     };
   });
 
   const mentorName =
-    assignedStudents[0]?.mentor?.MentorName || session.Name || "Your Mentor";
+    assignedStudents[0]?.Mentor?.User?.Name || session.Name || "Your Mentor";
 
   return <MentorStudentsClient students={students} mentorName={mentorName} />;
 }

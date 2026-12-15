@@ -50,19 +50,19 @@ const MentorshipManager = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
 
-  const [formData, setFormData] = useState<{ [key: number]: any }>({});
-  const [selectedStudentIds, setSelectedStudentIds] = useState<number[]>([]);
-  const [bulkMentorId, setBulkMentorId] = useState("");
+  const [formData, setFormData] = useState<{ [key: string]: any }>({});
+  const [selectedStudentSids, setSelectedStudentSids] = useState<string[]>([]);
+  const [bulkMentorSid, setBulkMentorSid] = useState("");
   const [bulkFromDate, setBulkFromDate] = useState(() =>
     new Date().toISOString().split("T")[0]
   );
   const [bulkToDate, setBulkToDate] = useState("");
   const [bulkDescription, setBulkDescription] = useState("");
   const [bulkSubmitting, setBulkSubmitting] = useState(false);
-  const [selectedActiveIds, setSelectedActiveIds] = useState<number[]>([]);
+  const [selectedActiveSids, setSelectedActiveSids] = useState<string[]>([]);
   const [bulkEnding, setBulkEnding] = useState(false);
   const [editingMapping, setEditingMapping] = useState<{
-    studentMentorId: number;
+    studentMentorSid: string;
     studentName: string;
     mentorName: string;
     fromDate: string;
@@ -102,22 +102,22 @@ const MentorshipManager = () => {
   }, []);
 
   const handleInputChange = (
-    studentId: number,
+    studentSid: string,
     field: string,
     value: string,
   ) => {
     setFormData((prev) => ({
       ...prev,
-      [studentId]: { ...prev[studentId], [field]: value },
+      [studentSid]: { ...prev[studentSid], [field]: value },
     }));
   };
 
-  const handleAssign = async (studentId: number, collegeId: number) => {
-    const data = formData[studentId];
+  const handleAssign = async (studentSid: string) => {
+    const data = formData[studentSid];
 
     const parsed = MentorshipAssignmentSchema.safeParse({
-      studentId,
-      mentorId: data?.mentorId,
+      studentSid,
+      mentorSid: data?.mentorSid,
       fromDate: data?.fromDate ?? "",
       toDate: data?.toDate ?? "",
       description: data?.description ?? "",
@@ -132,10 +132,7 @@ const MentorshipManager = () => {
       const response = await trackedFetch("/api/mentorship", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...parsed.data,
-          collegeId,
-        }),
+        body: JSON.stringify(parsed.data),
       });
 
       const result = await response.json();
@@ -152,11 +149,11 @@ const MentorshipManager = () => {
     }
   };
 
-  const toggleStudentSelection = (studentId: number) => {
-    setSelectedStudentIds((prev) =>
-      prev.includes(studentId)
-        ? prev.filter((id) => id !== studentId)
-        : [...prev, studentId]
+  const toggleStudentSelection = (studentSid: string) => {
+    setSelectedStudentSids((prev) =>
+      prev.includes(studentSid)
+        ? prev.filter((sid) => sid !== studentSid)
+        : [...prev, studentSid]
     );
   };
 
@@ -234,38 +231,38 @@ const MentorshipManager = () => {
   );
   const allActivePageSelected =
     pagedActiveMappings.length > 0 &&
-    pagedActiveMappings.every((m) => selectedActiveIds.includes(m.StudentMentorID));
+    pagedActiveMappings.every((m) => selectedActiveSids.includes(m.StudentMentorSID));
 
-  const toggleActiveSelection = (studentMentorId: number) => {
-    setSelectedActiveIds((prev) =>
-      prev.includes(studentMentorId)
-        ? prev.filter((id) => id !== studentMentorId)
-        : [...prev, studentMentorId]
+  const toggleActiveSelection = (studentMentorSid: string) => {
+    setSelectedActiveSids((prev) =>
+      prev.includes(studentMentorSid)
+        ? prev.filter((sid) => sid !== studentMentorSid)
+        : [...prev, studentMentorSid]
     );
   };
 
   const toggleActivePageSelection = () => {
-    const pageIds = pagedActiveMappings.map((m) => m.StudentMentorID);
+    const pageSids = pagedActiveMappings.map((m) => m.StudentMentorSID);
     if (allActivePageSelected) {
-      setSelectedActiveIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+      setSelectedActiveSids((prev) => prev.filter((sid) => !pageSids.includes(sid)));
     } else {
-      setSelectedActiveIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+      setSelectedActiveSids((prev) => Array.from(new Set([...prev, ...pageSids])));
     }
   };
 
   const handleBulkEndEarly = async () => {
-    if (selectedActiveIds.length === 0) return;
+    if (selectedActiveSids.length === 0) return;
     try {
       setBulkEnding(true);
       const response = await trackedFetch("/api/mentorship", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ studentMentorIds: selectedActiveIds }),
+        body: JSON.stringify({ studentMentorSids: selectedActiveSids }),
       });
       const result = await response.json();
       if (response.ok && result.success) {
         toast.success(result.message || "Selected mentorships ended successfully!");
-        setSelectedActiveIds([]);
+        setSelectedActiveSids([]);
         fetchData();
       } else {
         toast.error(result.message || "Failed to end selected mentorships.");
@@ -287,7 +284,7 @@ const MentorshipManager = () => {
 
   const openEditMapping = (row: any) => {
     setEditingMapping({
-      studentMentorId: row.StudentMentorID,
+      studentMentorSid: row.StudentMentorSID,
       studentName: row.student?.StudentName || "Student",
       mentorName: row.mentor?.MentorName || "Mentor",
       fromDate: toDateInput(row.FromDate),
@@ -299,7 +296,7 @@ const MentorshipManager = () => {
   const handleSaveEditDates = async () => {
     if (!editingMapping) return;
     const parsed = UpdateMentorshipDatesSchema.safeParse({
-      studentMentorId: editingMapping.studentMentorId,
+      studentMentorSid: editingMapping.studentMentorSid,
       fromDate: editingMapping.fromDate,
       toDate: editingMapping.toDate,
       description: editingMapping.description,
@@ -339,21 +336,21 @@ const MentorshipManager = () => {
   );
   const allPageSelected =
     pagedUnassignedStudents.length > 0 &&
-    pagedUnassignedStudents.every((s) => selectedStudentIds.includes(s.StudentID));
+    pagedUnassignedStudents.every((s) => selectedStudentSids.includes(s.StudentSID));
 
   const togglePageSelection = () => {
-    const pageIds = pagedUnassignedStudents.map((s) => s.StudentID);
+    const pageSids = pagedUnassignedStudents.map((s) => s.StudentSID);
     if (allPageSelected) {
-      setSelectedStudentIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+      setSelectedStudentSids((prev) => prev.filter((sid) => !pageSids.includes(sid)));
     } else {
-      setSelectedStudentIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+      setSelectedStudentSids((prev) => Array.from(new Set([...prev, ...pageSids])));
     }
   };
 
   const handleBulkAssign = async () => {
     const parsed = BulkMentorshipAssignmentSchema.safeParse({
-      studentIds: selectedStudentIds,
-      mentorId: bulkMentorId,
+      studentSids: selectedStudentSids,
+      mentorSid: bulkMentorSid,
       fromDate: bulkFromDate,
       toDate: bulkToDate,
       description: bulkDescription,
@@ -374,7 +371,7 @@ const MentorshipManager = () => {
       const result = await response.json();
       if (response.ok && result.success) {
         toast.success(result.message || "Bulk mentorship assigned successfully!");
-        setSelectedStudentIds([]);
+        setSelectedStudentSids([]);
         setBulkDescription("");
         fetchData();
       } else {
@@ -396,12 +393,12 @@ const MentorshipManager = () => {
     );
   }
 
-  const handleUnassign = async (studentmentorid: number) => {
+  const handleUnassign = async (studentMentorSid: string) => {
     try {
       const response = await trackedFetch("/api/mentorship", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ studentMentorId: studentmentorid }),
+        body: JSON.stringify({ studentMentorSid }),
       });
 
       if (response.ok) {
@@ -545,14 +542,14 @@ const MentorshipManager = () => {
                 </p>
               </div>
               <Badge variant="secondary">
-                {selectedActiveIds.length} selected
+                {selectedActiveSids.length} selected
               </Badge>
               {filteredActiveMappings.length > pagedActiveMappings.length && (
                 <button
                   type="button"
                   onClick={() =>
-                    setSelectedActiveIds(
-                      filteredActiveMappings.map((m) => m.StudentMentorID)
+                    setSelectedActiveSids(
+                      filteredActiveMappings.map((m) => m.StudentMentorSID)
                     )
                   }
                   className="text-xs font-semibold text-primary hover:underline"
@@ -560,10 +557,10 @@ const MentorshipManager = () => {
                   Select all {filteredActiveMappings.length}
                 </button>
               )}
-              {selectedActiveIds.length > 0 && (
+              {selectedActiveSids.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => setSelectedActiveIds([])}
+                  onClick={() => setSelectedActiveSids([])}
                   className="text-xs font-semibold text-muted-foreground hover:text-foreground hover:underline"
                 >
                   Clear
@@ -577,22 +574,22 @@ const MentorshipManager = () => {
                   type="button"
                   variant="destructive"
                   size="sm"
-                  disabled={bulkEnding || selectedActiveIds.length === 0}
+                  disabled={bulkEnding || selectedActiveSids.length === 0}
                 >
                   {bulkEnding
                     ? "Ending..."
-                    : `End Selected Early (${selectedActiveIds.length})`}
+                    : `End Selected Early (${selectedActiveSids.length})`}
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
                   <AlertDialogTitle>
-                    End {selectedActiveIds.length} Mentorship
-                    {selectedActiveIds.length === 1 ? "" : "s"}?
+                    End {selectedActiveSids.length} Mentorship
+                    {selectedActiveSids.length === 1 ? "" : "s"}?
                   </AlertDialogTitle>
                   <AlertDialogDescription>
-                    Are you sure you want to end the {selectedActiveIds.length} selected
-                    mentorship{selectedActiveIds.length === 1 ? "" : "s"} early? Past
+                    Are you sure you want to end the {selectedActiveSids.length} selected
+                    mentorship{selectedActiveSids.length === 1 ? "" : "s"} early? Past
                     session history will be preserved, and these students will become
                     available for reassignment.
                   </AlertDialogDescription>
@@ -622,23 +619,23 @@ const MentorshipManager = () => {
               </div>
               <div className="flex items-center gap-2 text-xs">
                 <Badge variant="secondary">
-                  {selectedStudentIds.length} selected
+                  {selectedStudentSids.length} selected
                 </Badge>
                 {filteredUnassignedStudents.length > pagedUnassignedStudents.length && (
                   <button
                     type="button"
                     onClick={() =>
-                      setSelectedStudentIds(filteredUnassignedStudents.map((s) => s.StudentID))
+                      setSelectedStudentSids(filteredUnassignedStudents.map((s) => s.StudentSID))
                     }
                     className="font-semibold text-primary hover:underline"
                   >
                     Select all {filteredUnassignedStudents.length}
                   </button>
                 )}
-                {selectedStudentIds.length > 0 && (
+                {selectedStudentSids.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => setSelectedStudentIds([])}
+                    onClick={() => setSelectedStudentSids([])}
                     className="font-semibold text-muted-foreground hover:text-foreground hover:underline"
                   >
                     Clear
@@ -653,10 +650,10 @@ const MentorshipManager = () => {
                   Mentor<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
                 </label>
                 <ThemedSelect
-                  value={bulkMentorId}
-                  onChange={(val) => setBulkMentorId(val)}
+                  value={bulkMentorSid}
+                  onChange={(val) => setBulkMentorSid(val)}
                   options={mentors.map((m) => ({
-                    value: String(m.MentorID),
+                    value: m.MentorSID,
                     label: m.MentorName,
                   }))}
                   placeholder="Select Mentor..."
@@ -711,15 +708,15 @@ const MentorshipManager = () => {
                   type="button"
                   disabled={
                     bulkSubmitting ||
-                    selectedStudentIds.length === 0 ||
-                    !bulkMentorId
+                    selectedStudentSids.length === 0 ||
+                    !bulkMentorSid
                   }
                   onClick={handleBulkAssign}
                   className="w-full h-10"
                 >
                   {bulkSubmitting
                     ? "Assigning..."
-                    : `Assign (${selectedStudentIds.length})`}
+                    : `Assign (${selectedStudentSids.length})`}
                 </Button>
               </div>
             </div>
@@ -813,10 +810,10 @@ const MentorshipManager = () => {
                 {/* ACTIVE TAB */}
                 {activeTab === "active" &&
                   pagedActiveMappings.map((row) => {
-                    const isChecked = selectedActiveIds.includes(row.StudentMentorID);
+                    const isChecked = selectedActiveSids.includes(row.StudentMentorSID);
                     return (
                       <TableRow
-                        key={row.StudentMentorID}
+                        key={row.StudentMentorSID}
                         className={`group ${isChecked ? "bg-primary/5" : ""}`}
                       >
                         <TableCell>
@@ -824,7 +821,7 @@ const MentorshipManager = () => {
                             type="checkbox"
                             aria-label={`Select mentorship for ${row.student?.StudentName}`}
                             checked={isChecked}
-                            onChange={() => toggleActiveSelection(row.StudentMentorID)}
+                            onChange={() => toggleActiveSelection(row.StudentMentorSID)}
                             className="size-4 rounded border-border accent-amber-500 cursor-pointer"
                           />
                         </TableCell>
@@ -906,7 +903,7 @@ const MentorshipManager = () => {
                                 <AlertDialogFooter>
                                   <AlertDialogCancel>Cancel</AlertDialogCancel>
                                   <AlertDialogAction
-                                    onClick={() => handleUnassign(row.StudentMentorID)}
+                                    onClick={() => handleUnassign(row.StudentMentorSID)}
                                   >
                                     End Mentorship
                                   </AlertDialogAction>
@@ -922,10 +919,10 @@ const MentorshipManager = () => {
                 {/* ASSIGN TAB */}
                 {activeTab === "assign" &&
                   pagedUnassignedStudents.map((student) => {
-                    const isChecked = selectedStudentIds.includes(student.StudentID);
+                    const isChecked = selectedStudentSids.includes(student.StudentSID);
                     return (
                       <TableRow
-                        key={student.StudentID}
+                        key={student.StudentSID}
                         className={`group ${isChecked ? "bg-primary/5" : ""}`}
                       >
                         <TableCell>
@@ -933,7 +930,7 @@ const MentorshipManager = () => {
                             type="checkbox"
                             aria-label={`Select ${student.StudentName}`}
                             checked={isChecked}
-                            onChange={() => toggleStudentSelection(student.StudentID)}
+                            onChange={() => toggleStudentSelection(student.StudentSID)}
                             className="size-4 rounded border-border accent-amber-500 cursor-pointer"
                           />
                         </TableCell>
@@ -948,16 +945,16 @@ const MentorshipManager = () => {
                         <TableCell className="min-w-[220px]">
                           <div className="flex flex-col gap-2">
                             <ThemedSelect
-                              value={formData[student.StudentID]?.mentorId || ""}
+                              value={formData[student.StudentSID]?.mentorSid || ""}
                               onChange={(val) =>
                                 handleInputChange(
-                                  student.StudentID,
-                                  "mentorId",
+                                  student.StudentSID,
+                                  "mentorSid",
                                   val,
                                 )
                               }
                               options={mentors.map((m) => ({
-                                value: String(m.MentorID),
+                                value: m.MentorSID,
                                 label: m.MentorName,
                               }))}
                               placeholder="Select Mentor..."
@@ -970,12 +967,12 @@ const MentorshipManager = () => {
                             <input
                               type="text"
                               maxLength={DESCRIPTION_MAX_LENGTH}
-                              value={formData[student.StudentID]?.description || ""}
+                              value={formData[student.StudentSID]?.description || ""}
                               placeholder="Mentorship description (max 4000 chars)..."
                               className="w-full bg-muted border border-border rounded-lg text-xs py-2 px-3 outline-none focus:ring-2 focus:ring-ring"
                               onChange={(e) =>
                                 handleInputChange(
-                                  student.StudentID,
+                                  student.StudentSID,
                                   "description",
                                   e.target.value,
                                 )
@@ -994,7 +991,7 @@ const MentorshipManager = () => {
                                 className="text-xs bg-muted border border-border rounded-md px-2 py-1 outline-none focus:ring-2 focus:ring-ring"
                                 onChange={(e) =>
                                   handleInputChange(
-                                    student.StudentID,
+                                    student.StudentSID,
                                     "fromDate",
                                     e.target.value,
                                   )
@@ -1010,7 +1007,7 @@ const MentorshipManager = () => {
                                 className="text-xs bg-muted border border-border rounded-md px-2 py-1 outline-none focus:ring-2 focus:ring-ring"
                                 onChange={(e) =>
                                   handleInputChange(
-                                    student.StudentID,
+                                    student.StudentSID,
                                     "toDate",
                                     e.target.value,
                                   )
@@ -1022,9 +1019,7 @@ const MentorshipManager = () => {
                         <TableCell className="text-right">
                           <Button
                             type="button"
-                            onClick={() =>
-                              handleAssign(student.StudentID, student.CollegeID)
-                            }
+                            onClick={() => handleAssign(student.StudentSID)}
                           >
                             Assign
                           </Button>

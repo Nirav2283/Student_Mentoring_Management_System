@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/app/components/ui/ca
 import { Badge } from "@/app/components/ui/badge";
 import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 import { Button } from "@/app/components/ui/button";
+import { ActivityStatusIds, StressLevelCodeById } from "@/app/lib/schemaCodes";
 
 const StudentDashboard = async () => {
   const sessionUser = await getSessionUser();
@@ -20,62 +21,62 @@ const StudentDashboard = async () => {
   const now = new Date();
 
   const [activeAssignment, allAssignments, studentData] = await Promise.all([
-    prisma.studentmentor.findFirst({
+    prisma.studentMentors.findFirst({
       where: {
         CollegeID: sessionUser.CollegeID,
-        student: { UserID: sessionUser.UserID, CollegeID: sessionUser.CollegeID },
+        Student: { UserID: sessionUser.UserID, CollegeID: sessionUser.CollegeID },
         OR: [{ ToDate: null }, { ToDate: { gt: now } }],
       },
       orderBy: { CreatedAt: "desc" },
       include: {
-        mentor: {
+        Mentor: {
           include: {
-            department: { select: { DepartmentName: true } },
-            users: { select: { ProfileImagePath: true } },
+            Department: { select: { DepartmentName: true } },
+            User: { select: { Name: true, Email: true, ProfileImagePath: true } },
           },
         },
       },
     }),
-    prisma.studentmentor.findMany({
+    prisma.studentMentors.findMany({
       where: {
         CollegeID: sessionUser.CollegeID,
-        student: { UserID: sessionUser.UserID, CollegeID: sessionUser.CollegeID },
+        Student: { UserID: sessionUser.UserID, CollegeID: sessionUser.CollegeID },
       },
       select: { StudentMentorID: true },
     }),
-    prisma.student.findFirst({
+    prisma.students.findFirst({
       where: { UserID: sessionUser.UserID, CollegeID: sessionUser.CollegeID },
     }),
   ]);
 
   const assignmentIds = allAssignments.map((a) => a.StudentMentorID);
-  const mentorData = activeAssignment?.mentor ?? null;
+  const mentorData = activeAssignment?.Mentor ?? null;
   const mentorPhotoUrl = await createSignedProfileImageUrl(
-    mentorData?.users?.ProfileImagePath
+    mentorData?.User?.ProfileImagePath
   );
 
   const [sessionCount, recentSessions, pendingIntake] = await Promise.all([
     assignmentIds.length > 0
-      ? prisma.studentmentoring.count({
+      ? prisma.mentoringSessions.count({
           where: { StudentMentorID: { in: assignmentIds } },
         })
       : Promise.resolve(0),
     assignmentIds.length > 0
-      ? prisma.studentmentoring.findMany({
+      ? prisma.mentoringSessions.findMany({
           where: { StudentMentorID: { in: assignmentIds } },
           orderBy: { DateOfMentoring: "desc" },
           take: 3,
         })
       : Promise.resolve([]),
     studentData
-      ? prisma.prementoringintake.findFirst({
+      ? prisma.preMentoringIntakes.findFirst({
           where: {
             StudentID: studentData.StudentID,
             CollegeID: sessionUser.CollegeID,
-            IsConsumed: false,
+            ConsumedSessionID: null,
           },
           orderBy: { CreatedAt: "desc" },
-          select: { IntakeID: true, CreatedAt: true, StressLevel: true },
+          select: { IntakeID: true, CreatedAt: true, StressLevelID: true },
         })
       : Promise.resolve(null),
   ]);
@@ -146,11 +147,11 @@ const StudentDashboard = async () => {
                 <div className="flex items-start justify-between">
                   <div>
                     <Badge variant="secondary" className="mb-2">Assigned Mentor</Badge>
-                    <h3 className="text-xl font-bold text-foreground">{mentorData.MentorName}</h3>
-                    <p className="text-muted-foreground text-sm font-medium">{mentorData.department?.DepartmentName || "General"}</p>
+                    <h3 className="text-xl font-bold text-foreground">{mentorData.User.Name}</h3>
+                    <p className="text-muted-foreground text-sm font-medium">{mentorData.Department?.DepartmentName || "General"}</p>
                   </div>
                   <ProfileAvatar
-                    name={mentorData.MentorName}
+                    name={mentorData.User.Name}
                     src={mentorPhotoUrl}
                     size="lg"
                     className="size-16 bg-primary text-primary-foreground text-2xl font-black"
@@ -159,7 +160,7 @@ const StudentDashboard = async () => {
                 <div className="mt-6 space-y-3">
                   <div className="flex items-center gap-3 text-muted-foreground">
                     <Mail size={18} />
-                    <span className="text-sm font-medium">{mentorData.EmailAddress}</span>
+                    <span className="text-sm font-medium">{mentorData.User.Email}</span>
                   </div>
                   <div className="flex items-center gap-3 text-muted-foreground">
                     <GraduationCap size={18} />
@@ -232,8 +233,8 @@ const StudentDashboard = async () => {
                   <CheckCircle2 size={20} />
                 </div>
                 <h4 className="text-sm font-bold text-foreground mb-1">Status</h4>
-                <p className={`text-[10px] font-bold uppercase tracking-tight ${studentData?.Status ? "text-emerald-600" : "text-destructive"}`}>
-                  {studentData?.Status ? "Active" : "Inactive"}
+                <p className={`text-[10px] font-bold uppercase tracking-tight ${studentData?.ActivityStatusID === ActivityStatusIds.ACTIVE ? "text-emerald-600" : "text-destructive"}`}>
+                  {studentData?.ActivityStatusID === ActivityStatusIds.ACTIVE ? "Active" : "Inactive"}
                 </p>
               </div>
             </div>

@@ -1,12 +1,16 @@
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
 import { NextResponse } from "next/server";
-import { users_Role } from "@/app/generated/prisma/client";
 import { revalidatePath } from "next/cache";
 import { MentorFormSchema, formatZodErrorMessage } from "@/app/lib/validation";
 import { getSafePrismaConflict } from "@/app/lib/prismaError";
 import { createInvitedUser, getAppBaseUrl } from "@/app/lib/userOnboarding";
 import { sendUserInviteEmail } from "@/app/lib/loginOtpMail";
+import {
+  ActivityStatusIds,
+  SchemaCodes,
+  generateUniqueSID,
+} from "@/app/lib/schemaCodes";
 
 export async function POST(req: Request) {
   try {
@@ -37,15 +41,19 @@ export async function POST(req: Request) {
       MentorName,
       MobileNo,
       EmailAddress,
-      DepartmentID,
+      DepartmentSID,
       Description,
       Education,
     } = parsed.data;
 
     const CollegeID = sessionUser.CollegeID;
 
-    const validDepartment = await prisma.department.findFirst({
-      where: { DepartmentID, CollegeID, IsActive: true },
+    const validDepartment = await prisma.departments.findFirst({
+      where: {
+        DepartmentSID,
+        CollegeID,
+        ActivityStatusID: ActivityStatusIds.ACTIVE,
+      },
       select: { DepartmentID: true },
     });
     if (!validDepartment) {
@@ -57,26 +65,33 @@ export async function POST(req: Request) {
 
     const sendInviteEmail = body?.sendInviteEmail === true;
 
-    const mentor = await prisma.$transaction(async (tx) => {
+    const created = await prisma.$transaction(async (tx) => {
       const user = await createInvitedUser(tx, {
         Name: MentorName,
         Email: EmailAddress,
-        Role: users_Role.MENTOR,
+        MobileNo,
+        Role: "MENTOR",
         CollegeID,
       });
 
-      return tx.mentor.create({
+      const mentorRecord = await tx.mentors.create({
         data: {
+          MentorSID: generateUniqueSID(SchemaCodes.Mentor),
           UserID: user.UserID,
           CollegeID,
-          MentorName,
-          EmailAddress: EmailAddress.trim().toLowerCase(),
-          DepartmentID,
+          DepartmentID: validDepartment.DepartmentID,
           Education,
-          MobileNo,
           Description: Description ?? null,
         },
+        select: {
+          MentorSID: true,
+        },
       });
+
+      return {
+        MentorSID: mentorRecord.MentorSID,
+        UserSID: user.UserSID,
+      };
     });
 
     if (sendInviteEmail) {
@@ -100,7 +115,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       success: true,
       message: "Mentor created successfully",
-      mentor,
+      mentor: created,
     });
   } catch (err: unknown) {
     console.error("Failed to add mentor:", err);

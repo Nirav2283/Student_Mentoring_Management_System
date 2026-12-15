@@ -12,6 +12,7 @@ import { Badge } from '@/app/components/ui/badge';
 import { ProfileAvatar } from '@/app/components/ProfileAvatar';
 import { Button } from '@/app/components/ui/button';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/app/components/ui/table';
+import { AttendanceStatusCodeById, LearnerTypeCodeById } from '@/app/lib/schemaCodes';
 
 const ALLOWED_PAGE_SIZES = [5, 10, 15, 20, 30] as const;
 
@@ -29,31 +30,35 @@ export default async function MentoringHistoryPage(props: {
   const sessionUser = await getSessionUser();
   if (!sessionUser || sessionUser.Role !== "STUDENT") redirect("/login");
 
-  const mentoringData = await prisma.studentmentor.findMany({
+  const mentoringData = await prisma.studentMentors.findMany({
     where: {
       CollegeID: sessionUser.CollegeID,
-      student: { UserID: sessionUser.UserID, CollegeID: sessionUser.CollegeID },
+      Student: { UserID: sessionUser.UserID, CollegeID: sessionUser.CollegeID },
     },
     include: {
-      mentor: {
+      Mentor: {
         include: {
-          users: { select: { ProfileImagePath: true } },
+          User: { select: { Name: true, ProfileImagePath: true } },
         },
       },
-      studentmentoring: { orderBy: { DateOfMentoring: 'desc' } },
+      MentoringSessions: { orderBy: { DateOfMentoring: 'desc' } },
     },
   });
 
   const mentorSignedUrlMap = await createSignedProfileImageUrls(
-    mentoringData.map((md) => md.mentor.users?.ProfileImagePath)
+    mentoringData.map((md) => md.Mentor.User?.ProfileImagePath)
   );
 
   const sessions = mentoringData.flatMap(md =>
-    md.studentmentoring.map(s => ({
+    md.MentoringSessions.map(s => ({
       ...s,
-      mentorName: md.mentor.MentorName,
-      mentorPhotoUrl: md.mentor.users?.ProfileImagePath
-        ? mentorSignedUrlMap[md.mentor.users.ProfileImagePath] ?? null
+      AttendanceStatus:
+        s.AttendanceStatusID != null ? AttendanceStatusCodeById[s.AttendanceStatusID] ?? null : null,
+      LearnerType:
+        s.LearnerTypeID != null ? LearnerTypeCodeById[s.LearnerTypeID] ?? null : null,
+      mentorName: md.Mentor.User.Name,
+      mentorPhotoUrl: md.Mentor.User?.ProfileImagePath
+        ? mentorSignedUrlMap[md.Mentor.User.ProfileImagePath] ?? null
         : null,
     }))
   ).sort((a, b) => {
@@ -152,7 +157,7 @@ export default async function MentoringHistoryPage(props: {
               </TableHeader>
               <TableBody>
                 {paginatedSessions.map((session) => (
-                  <TableRow key={session.StudentMentoringID} className="group">
+                  <TableRow key={session.StudentMentoringSID} className="group">
                     <TableCell className="font-bold text-foreground">{formatDate(session.DateOfMentoring)}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-3">
@@ -179,14 +184,14 @@ export default async function MentoringHistoryPage(props: {
                               <CheckCircle2 className="size-4 mr-1" /> Feedback Given
                             </Button>
                           ) : (
-                            <Link href={`/student/mentoringhistory/feedback/${session.StudentMentoringID}`}>
+                            <Link href={`/student/mentoringhistory/feedback/${session.StudentMentoringSID}`}>
                               <Button size="sm" className="text-xs">
                                 <MessageSquare className="size-4 mr-1" /> Give Feedback
                               </Button>
                             </Link>
                           )
                         )}
-                        <Link href={`/student/mentoringhistory/${session.StudentMentoringID}`}>
+                        <Link href={`/student/mentoringhistory/${session.StudentMentoringSID}`}>
                           <Button variant="ghost" size="icon" title="View Session Details">
                             <Eye className="size-4" />
                           </Button>

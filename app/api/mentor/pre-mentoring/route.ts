@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import {
+  LearnerTypeCodeById,
+  SchemaCodes,
+  StressLevelCodeById,
+  isValidSID,
+} from "@/app/lib/schemaCodes";
 
 export async function GET(req: Request) {
   try {
@@ -13,22 +19,22 @@ export async function GET(req: Request) {
     }
 
     const { searchParams } = new URL(req.url);
-    const studentMentorId = Number(searchParams.get("studentMentorId"));
+    const studentMentorSid = searchParams.get("studentMentorSid")?.trim();
 
-    if (!studentMentorId || Number.isNaN(studentMentorId)) {
+    if (!isValidSID(studentMentorSid, SchemaCodes.StudentMentor)) {
       return NextResponse.json(
-        { success: false, message: "Valid studentMentorId is required" },
+        { success: false, message: "Valid studentMentorSid is required" },
         { status: 400 }
       );
     }
 
-    const mentor = await prisma.mentor.findFirst({
+    const mentor = await prisma.mentors.findFirst({
       where: { UserID: user.UserID, CollegeID: user.CollegeID },
       select: { MentorID: true },
     });
 
-    const assignment = await prisma.studentmentor.findUnique({
-      where: { StudentMentorID: studentMentorId },
+    const assignment = await prisma.studentMentors.findUnique({
+      where: { StudentMentorSID: studentMentorSid },
       select: {
         StudentMentorID: true,
         StudentID: true,
@@ -37,31 +43,53 @@ export async function GET(req: Request) {
       },
     });
 
-    if (!mentor || !assignment || assignment.MentorID !== mentor.MentorID || assignment.CollegeID !== user.CollegeID) {
+    if (
+      !mentor ||
+      !assignment ||
+      assignment.MentorID !== mentor.MentorID ||
+      assignment.CollegeID !== user.CollegeID
+    ) {
       return NextResponse.json(
         { success: false, message: "Unauthorized access to student assignment" },
         { status: 403 }
       );
     }
 
-    const intake = await prisma.prementoringintake.findFirst({
+    const rawIntake = await prisma.preMentoringIntakes.findFirst({
       where: {
         StudentID: assignment.StudentID,
         CollegeID: assignment.CollegeID,
-        IsConsumed: false,
+        ConsumedSessionID: null,
       },
       orderBy: { CreatedAt: "desc" },
       select: {
-        IntakeID: true,
+        IntakeSID: true,
         Transcript: true,
         MentoringMeetingAgenda: true,
         IssuesDiscussed: true,
         StudentSummary: true,
-        StressLevel: true,
-        LearnerType: true,
+        StressLevelID: true,
+        LearnerTypeID: true,
         CreatedAt: true,
       },
     });
+
+    const intake = rawIntake
+      ? {
+          IntakeSID: rawIntake.IntakeSID,
+          Transcript: rawIntake.Transcript,
+          MentoringMeetingAgenda: rawIntake.MentoringMeetingAgenda,
+          IssuesDiscussed: rawIntake.IssuesDiscussed,
+          StudentSummary: rawIntake.StudentSummary,
+          StressLevel: rawIntake.StressLevelID
+            ? StressLevelCodeById[rawIntake.StressLevelID] ?? null
+            : null,
+          LearnerType: rawIntake.LearnerTypeID
+            ? LearnerTypeCodeById[rawIntake.LearnerTypeID] ?? null
+            : null,
+          CreatedAt: rawIntake.CreatedAt,
+        }
+      : null;
 
     return NextResponse.json({ success: true, intake });
   } catch (error) {

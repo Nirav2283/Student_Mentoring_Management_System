@@ -1,36 +1,37 @@
 import { prisma } from "@/app/lib/prisma";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { RoleCodeById, hashToken } from "@/app/lib/schemaCodes";
 
 export async function GET() {
-    const token = (await cookies()).get("session")?.value;
-    if (!token) {
+  const token = (await cookies()).get("session")?.value;
+  if (!token) {
     return NextResponse.json({ user: null }, { status: 401 });
   }
 
-  const session = await prisma.usersession.findUnique({
-    where: { token },
-  include: {
-    users: {
-      include: {
-        college: true,
+  const session = await prisma.userSessions.findUnique({
+    where: { TokenHash: hashToken(token) },
+    include: {
+      User: {
+        include: {
+          College: true,
+        },
       },
     },
-  },
-  })
+  });
 
-  if (!session || session.expiresAt < new Date()) {
+  if (!session || session.RevokedAt || session.ExpiresAt < new Date()) {
     return NextResponse.json({ user: null }, { status: 401 });
   }
 
   return NextResponse.json({
     user: {
-      id: session.users.UserID,
-      name: session.users.Name,
-      email: session.users.Email,
-      role: session.users.Role,
-      collegeId: session.users.CollegeID,
-      collegeName : session.users.college.CollegeName
+      sid: session.User.UserSID,
+      name: session.User.Name,
+      email: session.User.Email,
+      role: RoleCodeById[session.User.RoleID],
+      collegeSid: session.User.College.CollegeSID,
+      collegeName: session.User.College.CollegeName,
     },
   });
 }

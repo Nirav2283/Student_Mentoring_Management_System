@@ -15,7 +15,7 @@ import {
 const STUDENT_FIELD_MAP: Record<string, string> = {
   StudentName: "student-name",
   EnrollmentNo: "enrollment",
-  DepartmentID: "department",
+  DepartmentSID: "department",
   CurrentSem: "year",
   EmailAddress: "email",
   MobileNo: "phone",
@@ -26,11 +26,11 @@ const STUDENT_FIELD_MAP: Record<string, string> = {
 export default function EditStudentPage({ params }: { params: Promise<{ id: string }> }) {
   const router = useRouter();
   const { navigate } = useNavProgress();
-  const { id } = use(params);
+  const { id: studentSid } = use(params);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [initialData, setInitialData] = useState<any>(null);
-  const [studentUserId, setStudentUserId] = useState<number | undefined>(undefined);
+  const [studentUserSid, setStudentUserSid] = useState<string | undefined>(undefined);
   const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null);
   const [fetching, setFetching] = useState(true);
   const [departmentOptions, setDepartmentOptions] = useState<
@@ -62,7 +62,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
     const fetchStudent = async () => {
       try {
         const [studentRes, deptRes] = await Promise.all([
-          trackedFetch(`/api/students-details?id=${id}`),
+          trackedFetch(`/api/students-details?sid=${encodeURIComponent(studentSid)}`),
           trackedFetch("/api/departments"),
         ]);
         const data = await studentRes.json();
@@ -72,24 +72,24 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
           const activeOrAssigned = deptData.departments.filter(
             (d: any) =>
               d.IsActive ||
-              (data.success && d.DepartmentID === data.student?.DepartmentID)
+              (data.success && d.DepartmentSID === data.student?.DepartmentSID)
           );
           setDepartmentOptions(
             activeOrAssigned.map((d: any) => ({
               label: d.DepartmentName,
-              value: String(d.DepartmentID),
+              value: d.DepartmentSID,
             }))
           );
         }
 
         if (data.success) {
           const s = data.student;
-          setStudentUserId(s.UserID);
+          setStudentUserSid(s.UserSID);
           setProfileImageUrl(data.profileImageUrl ?? null);
           setInitialData({
             "student-name": s.StudentName ?? "",
             "enrollment": s.EnrollmentNo ?? "",
-            "department": s.DepartmentID ? String(s.DepartmentID) : "",
+            "department": s.DepartmentSID ?? "",
             "year": s.CurrentSem !== null && s.CurrentSem !== undefined ? String(s.CurrentSem) : "",
             "email": s.EmailAddress ?? "",
             "phone": s.MobileNo ?? "",
@@ -106,7 +106,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
     };
 
     fetchStudent();
-  }, [id]);
+  }, [studentSid]);
 
   const handleSubmit = async (formData: any) => {
     setLoading(true);
@@ -115,7 +115,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
     const payload = {
       StudentName: String(formData["student-name"] ?? ""),
       EnrollmentNo: String(formData["enrollment"] ?? ""),
-      DepartmentID: formData["department"],
+      DepartmentSID: String(formData["department"] ?? ""),
       CurrentSem: formData["year"],
       EmailAddress: String(formData["email"] ?? ""),
       MobileNo: String(formData["phone"] ?? ""),
@@ -137,7 +137,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
     }
 
     try {
-      const res = await trackedFetch(`/api/students/${id}`, {
+      const res = await trackedFetch(`/api/students/${studentSid}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(parsed.data),
@@ -148,7 +148,7 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
       if (data.success) {
         toast.success("Student updated successfully!");
         router.refresh();
-        navigate(`/admin/students/${id}`);
+        navigate(`/admin/students/${studentSid}`);
       } else {
         const msg = data.message || "Failed to update student.";
         if (data.field && STUDENT_FIELD_MAP[data.field]) {
@@ -182,10 +182,10 @@ export default function EditStudentPage({ params }: { params: Promise<{ id: stri
       isLoading={loading}
       initialData={initialData}
       photoSlot={
-        studentUserId ? (
+        studentUserSid ? (
           <ProfilePhotoUploader
             name={initialData?.["student-name"] || "Student"}
-            userId={studentUserId}
+            userSid={studentUserSid}
             initialImageUrl={profileImageUrl}
             onUploaded={setProfileImageUrl}
           />

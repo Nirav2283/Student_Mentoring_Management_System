@@ -5,6 +5,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { SchemaCodes, isValidSID } from "@/app/lib/schemaCodes";
 import {
   PROFILE_IMAGES_BUCKET,
   buildProfileImagePath,
@@ -62,9 +63,9 @@ export async function POST(
       );
     }
 
-    const { userId: rawUserId } = await context.params;
-    const targetUserId = Number(rawUserId);
-    if (!Number.isInteger(targetUserId) || targetUserId <= 0) {
+    const { userId: rawUserSid } = await context.params;
+    const targetUserSid = rawUserSid?.trim();
+    if (!isValidSID(targetUserSid, SchemaCodes.User)) {
       return NextResponse.json(
         { success: false, message: "Invalid user ID." },
         { status: 400 }
@@ -73,12 +74,13 @@ export async function POST(
 
     const targetUser = await prisma.users.findFirst({
       where: {
-        UserID: targetUserId,
+        UserSID: targetUserSid,
         CollegeID: sessionUser.CollegeID,
       },
       select: {
         UserID: true,
-        CollegeID: true,
+        UserSID: true,
+        College: { select: { CollegeSID: true } },
         ProfileImagePath: true,
       },
     });
@@ -136,7 +138,7 @@ export async function POST(
       console.warn("Sharp unavailable in runtime; using client-cropped image:", sharpErr);
     }
 
-    const newPath = buildProfileImagePath(targetUser.CollegeID, targetUser.UserID);
+    const newPath = buildProfileImagePath(targetUser.College.CollegeSID, targetUser.UserSID);
     const supabase = getSupabaseAdminClient();
 
     // Always upload the new image before deleting the previous one
@@ -217,9 +219,9 @@ export async function DELETE(
       );
     }
 
-    const { userId: rawUserId } = await context.params;
-    const targetUserId = Number(rawUserId);
-    if (!Number.isInteger(targetUserId) || targetUserId <= 0) {
+    const { userId: rawUserSid } = await context.params;
+    const targetUserSid = rawUserSid?.trim();
+    if (!isValidSID(targetUserSid, SchemaCodes.User)) {
       return NextResponse.json(
         { success: false, message: "Invalid user ID." },
         { status: 400 }
@@ -228,7 +230,7 @@ export async function DELETE(
 
     const targetUser = await prisma.users.findFirst({
       where: {
-        UserID: targetUserId,
+        UserSID: targetUserSid,
         CollegeID: sessionUser.CollegeID,
       },
       select: {

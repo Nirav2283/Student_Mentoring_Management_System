@@ -2,6 +2,7 @@ import { prisma } from "@/app/lib/prisma";
 import { NextResponse } from "next/server";
 import bcrypt from "bcrypt";
 import { ResetPasswordSchema, formatZodErrorMessage } from "@/app/lib/validation";
+import { SchemaCodes, generateUniqueSID, hashToken } from "@/app/lib/schemaCodes";
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
@@ -9,45 +10,50 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return NextResponse.json(
       { error: formatZodErrorMessage(parsed.error) },
-      { status: 400 },
+      { status: 400 }
     );
   }
 
   const { token, newPassword } = parsed.data;
+  const tokenHash = hashToken(token);
   const hashed = await bcrypt.hash(newPassword, 10);
+  const now = new Date();
 
   const result = await prisma.$transaction(async (tx) => {
-    const record = await tx.passwordresettoken.findUnique({
-      where: { token },
+    const record = await tx.passwordResetTokens.findUnique({
+      where: { TokenHash: tokenHash },
     });
 
-    if (
-      !record ||
-      record.expiresAt < new Date() ||
-      record.email.startsWith("setup-admin:")
-    ) {
+    if (!record || record.ConsumedAt || record.ExpiresAt < now) {
       return { ok: false as const };
     }
 
-    const deleted = await tx.passwordresettoken.deleteMany({
+    const claimed = await tx.passwordResetTokens.updateMany({
       where: {
-        token,
-        expiresAt: { gt: new Date() },
+        ResetTokenID: record.ResetTokenID,
+        ConsumedAt: null,
+        ExpiresAt: { gt: now },
+      },
+      data: { ConsumedAt: now },
+    });
+
+    if (claimed.count !== 1) {
+      return { ok: false as const };
+    }
+
+    await tx.userPasswords.upsert({
+      where: { UserID: record.UserID },
+      update: { PasswordHash: hashed },
+      create: {
+        UserPasswordSID: generateUniqueSID(SchemaCodes.UserPassword),
+        UserID: record.UserID,
+        PasswordHash: hashed,
       },
     });
 
-    if (deleted.count !== 1) {
-      return { ok: false as const };
-    }
-
-    const updatedUser = await tx.users.update({
-      where: { Email: record.email },
-      data: { PasswordHash: hashed },
-      select: { UserID: true },
-    });
-
-    await tx.usersession.deleteMany({
-      where: { userId: updatedUser.UserID },
+    await tx.userSessions.updateMany({
+      where: { UserID: record.UserID, RevokedAt: null },
+      data: { RevokedAt: now },
     });
 
     return { ok: true as const };
@@ -56,7 +62,7 @@ export async function POST(req: Request) {
   if (!result.ok) {
     return NextResponse.json(
       { error: "Invalid or expired token" },
-      { status: 400 },
+      { status: 400 }
     );
   }
 

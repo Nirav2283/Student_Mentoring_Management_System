@@ -4,6 +4,7 @@ import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
 import { DepartmentFormSchema, formatZodErrorMessage } from "@/app/lib/validation";
 import { getSafePrismaConflict } from "@/app/lib/prismaError";
+import { ActivityStatusIds, SchemaCodes, isValidSID } from "@/app/lib/schemaCodes";
 
 export async function PATCH(
   req: Request,
@@ -24,17 +25,17 @@ export async function PATCH(
       );
     }
 
-    const { id } = await context.params;
-    const departmentId = Number(id);
-    if (!Number.isInteger(departmentId) || departmentId <= 0) {
+    const { id: rawSid } = await context.params;
+    const departmentSid = rawSid?.trim();
+    if (!isValidSID(departmentSid, SchemaCodes.Department)) {
       return NextResponse.json(
         { success: false, message: "Invalid department ID" },
         { status: 400 }
       );
     }
 
-    const existing = await prisma.department.findFirst({
-      where: { DepartmentID: departmentId, CollegeID: sessionUser.CollegeID },
+    const existing = await prisma.departments.findFirst({
+      where: { DepartmentSID: departmentSid, CollegeID: sessionUser.CollegeID },
     });
     if (!existing) {
       return NextResponse.json(
@@ -54,23 +55,45 @@ export async function PATCH(
 
     const { DepartmentName, DepartmentCode, Description, IsActive } = parsed.data;
 
-    const department = await prisma.department.update({
-      where: { DepartmentID: departmentId },
+    const updated = await prisma.departments.update({
+      where: { DepartmentID: existing.DepartmentID },
       data: {
         DepartmentName,
         DepartmentCode: DepartmentCode ?? null,
         Description: Description ?? null,
-        IsActive: IsActive ?? existing.IsActive,
+        ActivityStatusID:
+          IsActive === undefined
+            ? existing.ActivityStatusID
+            : IsActive
+              ? ActivityStatusIds.ACTIVE
+              : ActivityStatusIds.INACTIVE,
       },
-      include: {
+      select: {
+        DepartmentSID: true,
+        DepartmentName: true,
+        DepartmentCode: true,
+        Description: true,
+        ActivityStatusID: true,
         _count: {
           select: {
-            student: true,
-            mentor: true,
+            Students: true,
+            Mentors: true,
           },
         },
       },
     });
+
+    const department = {
+      DepartmentSID: updated.DepartmentSID,
+      DepartmentName: updated.DepartmentName,
+      DepartmentCode: updated.DepartmentCode,
+      Description: updated.Description,
+      IsActive: updated.ActivityStatusID === ActivityStatusIds.ACTIVE,
+      _count: {
+        student: updated._count.Students,
+        mentor: updated._count.Mentors,
+      },
+    };
 
     revalidatePath("/admin/departments");
     revalidatePath("/admin/students");
@@ -117,20 +140,20 @@ export async function DELETE(
       );
     }
 
-    const { id } = await context.params;
-    const departmentId = Number(id);
-    if (!Number.isInteger(departmentId) || departmentId <= 0) {
+    const { id: rawSid } = await context.params;
+    const departmentSid = rawSid?.trim();
+    if (!isValidSID(departmentSid, SchemaCodes.Department)) {
       return NextResponse.json(
         { success: false, message: "Invalid department ID" },
         { status: 400 }
       );
     }
 
-    const existing = await prisma.department.findFirst({
-      where: { DepartmentID: departmentId, CollegeID: sessionUser.CollegeID },
+    const existing = await prisma.departments.findFirst({
+      where: { DepartmentSID: departmentSid, CollegeID: sessionUser.CollegeID },
       include: {
         _count: {
-          select: { student: true, mentor: true },
+          select: { Students: true, Mentors: true },
         },
       },
     });
@@ -142,19 +165,19 @@ export async function DELETE(
       );
     }
 
-    const totalLinked = existing._count.student + existing._count.mentor;
+    const totalLinked = existing._count.Students + existing._count.Mentors;
     if (totalLinked > 0) {
       return NextResponse.json(
         {
           success: false,
-          message: `Cannot delete "${existing.DepartmentName}" because ${existing._count.student} student(s) and ${existing._count.mentor} mentor(s) are assigned to it. Reassign them or mark the department inactive instead.`,
+          message: `Cannot delete "${existing.DepartmentName}" because ${existing._count.Students} student(s) and ${existing._count.Mentors} mentor(s) are assigned to it. Reassign them or mark the department inactive instead.`,
         },
         { status: 409 }
       );
     }
 
-    await prisma.department.deleteMany({
-      where: { DepartmentID: departmentId, CollegeID: sessionUser.CollegeID },
+    await prisma.departments.deleteMany({
+      where: { DepartmentSID: departmentSid, CollegeID: sessionUser.CollegeID },
     });
 
     revalidatePath("/admin/departments");

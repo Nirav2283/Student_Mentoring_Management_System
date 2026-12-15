@@ -3,8 +3,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
-import { users_AccountStatus, users_Role } from "@/app/generated/prisma/client";
-import crypto from "crypto";
+import {
+  AccountStatusIds,
+  ActivityStatusIds,
+  RoleIds,
+  SchemaCodes,
+  generateUniqueSID,
+} from "@/app/lib/schemaCodes";
 import {
   departmentSchema,
   educationSchema,
@@ -58,7 +63,7 @@ export async function POST(req: Request) {
     const CollegeID = sessionUser.CollegeID;
     const { rows, autoCreateDepartments } = bodyParsed.data;
 
-    const existingDepartments = await prisma.department.findMany({
+    const existingDepartments = await prisma.departments.findMany({
       where: { CollegeID },
       select: { DepartmentID: true, DepartmentName: true },
     });
@@ -162,11 +167,12 @@ export async function POST(req: Request) {
           });
           continue;
         }
-        const createdDept = await prisma.department.create({
+        const createdDept = await prisma.departments.create({
           data: {
+            DepartmentSID: generateUniqueSID(SchemaCodes.Department),
             CollegeID,
             DepartmentName: r.DepartmentName.trim(),
-            IsActive: true,
+            ActivityStatusID: ActivityStatusIds.ACTIVE,
           },
           select: { DepartmentID: true },
         });
@@ -183,14 +189,14 @@ export async function POST(req: Request) {
         async (tx) => {
           const createdUsers = await tx.users.createManyAndReturn({
             data: rowsToInsert.map((r) => ({
+              UserSID: generateUniqueSID(SchemaCodes.User),
               Name: r.MentorName.trim(),
               Email: r.EmailAddress.trim().toLowerCase(),
-              PasswordHash: `$INVITED$${crypto.randomBytes(24).toString("hex")}`,
-              Role: users_Role.MENTOR,
+              MobileNo: r.MobileNo.trim(),
+              RoleID: RoleIds.MENTOR,
               CollegeID,
-              AccountStatus: users_AccountStatus.INVITED,
-              IsActive: true,
-              EmailVerified: false,
+              AccountStatusID: AccountStatusIds.INVITED,
+              EmailVerified: 0,
             })),
             select: { UserID: true, Email: true },
           });
@@ -199,15 +205,13 @@ export async function POST(req: Request) {
             createdUsers.map((u) => [u.Email.toLowerCase(), u.UserID])
           );
 
-          await tx.mentor.createMany({
+          await tx.mentors.createMany({
             data: rowsToInsert.map((r) => ({
+              MentorSID: generateUniqueSID(SchemaCodes.Mentor),
               UserID: userIdByEmail.get(r.EmailAddress.trim().toLowerCase())!,
               CollegeID,
-              MentorName: r.MentorName.trim(),
-              EmailAddress: r.EmailAddress.trim().toLowerCase(),
               DepartmentID: r.DepartmentID,
               Education: r.Education.trim(),
-              MobileNo: r.MobileNo.trim(),
               Description: r.Description ?? null,
             })),
           });

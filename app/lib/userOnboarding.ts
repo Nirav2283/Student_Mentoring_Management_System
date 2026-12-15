@@ -1,35 +1,40 @@
-import crypto from "crypto";
-import { Prisma, users_AccountStatus, users_Role } from "@/app/generated/prisma/client";
+import { Prisma } from "@/app/generated/prisma/client";
+import {
+  AccountStatusIds,
+  RoleIds,
+  SchemaCodes,
+  generateUniqueSID,
+} from "@/app/lib/schemaCodes";
 
 export interface CreateInvitedUserInput {
   Name: string;
   Email: string;
-  Role: users_Role;
+  MobileNo?: string | null;
+  Role: "ADMIN" | "MENTOR" | "STUDENT";
   CollegeID: number;
 }
 
 /**
  * Common User Creation Service used by both Manual Addition and CSV Import.
- * Creates an account in INVITED status with an unusable placeholder hash so
- * the user activates seamlessly on first login via Google OAuth or Email OTP.
+ * Creates an account in INVITED status without a local password so the user
+ * activates seamlessly on first login via Google OAuth or Email OTP.
  */
 export async function createInvitedUser(
   tx: Prisma.TransactionClient,
   input: CreateInvitedUserInput
 ) {
   const normalizedEmail = input.Email.trim().toLowerCase();
-  const unusableHash = `$INVITED$${crypto.randomBytes(24).toString("hex")}`;
 
   return tx.users.create({
     data: {
+      UserSID: generateUniqueSID(SchemaCodes.User),
       Name: input.Name.trim(),
       Email: normalizedEmail,
-      PasswordHash: unusableHash,
-      Role: input.Role,
+      MobileNo: input.MobileNo ?? null,
+      RoleID: RoleIds[input.Role],
       CollegeID: input.CollegeID,
-      AccountStatus: users_AccountStatus.INVITED,
-      IsActive: true,
-      EmailVerified: false,
+      AccountStatusID: AccountStatusIds.INVITED,
+      EmailVerified: 0,
     },
   });
 }

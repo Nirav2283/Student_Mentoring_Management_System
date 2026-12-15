@@ -45,15 +45,15 @@ import {
 } from "lucide-react";
 
 interface ActiveMentorInfo {
-  StudentMentorID: number;
-  MentorID: number;
+  StudentMentorSID: string;
+  MentorSID: string;
   MentorName: string;
   Department: string | null;
   FromDate: string;
 }
 
 interface StudentRow {
-  StudentID: number;
+  StudentSID: string;
   StudentName: string;
   EnrollmentNo: string;
   EmailAddress: string | null;
@@ -64,7 +64,7 @@ interface StudentRow {
 }
 
 interface MentorOption {
-  MentorID: number;
+  MentorSID: string;
   MentorName: string;
   Department: string;
   activeMentees: number;
@@ -119,7 +119,7 @@ export default function BatchPromoteClient() {
   const [pageSize, setPageSize] = useState(10);
 
   // Selection
-  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [selectedSids, setSelectedSids] = useState<string[]>([]);
 
   // Academic Progression config
   const [action, setAction] = useState<PromotionAction>("PROMOTE");
@@ -129,7 +129,7 @@ export default function BatchPromoteClient() {
 
   // Mentor Re-assignment config
   const [mentorAction, setMentorAction] = useState<MentorBatchAction>("KEEP");
-  const [newMentorId, setNewMentorId] = useState<string>("");
+  const [newMentorSid, setNewMentorSid] = useState<string>("");
   const [fromDate, setFromDate] = useState<string>(getTodayInputDate());
   const [toDate, setToDate] = useState<string>("");
   const [description, setDescription] = useState<string>(
@@ -189,20 +189,20 @@ export default function BatchPromoteClient() {
     });
   }, [students, statusFilter, departmentFilter, semesterFilter, searchQuery]);
 
-  // Keep selectedIds synced to valid filtered/available IDs when data reloads
+  // Keep selectedSids synced to valid filtered/available SIDs when data reloads
   useEffect(() => {
-    const validSet = new Set(students.map((s) => s.StudentID));
-    setSelectedIds((prev) => prev.filter((id) => validSet.has(id)));
+    const validSet = new Set(students.map((s) => s.StudentSID));
+    setSelectedSids((prev) => prev.filter((sid) => validSet.has(sid)));
   }, [students]);
 
-  const filteredIdSet = useMemo(
-    () => new Set(filteredStudents.map((s) => s.StudentID)),
+  const filteredSidSet = useMemo(
+    () => new Set(filteredStudents.map((s) => s.StudentSID)),
     [filteredStudents],
   );
 
   const selectedFilteredCount = useMemo(
-    () => selectedIds.filter((id) => filteredIdSet.has(id)).length,
-    [selectedIds, filteredIdSet],
+    () => selectedSids.filter((sid) => filteredSidSet.has(sid)).length,
+    [selectedSids, filteredSidSet],
   );
 
   const allFilteredSelected =
@@ -211,26 +211,26 @@ export default function BatchPromoteClient() {
 
   const toggleSelectAllFiltered = () => {
     if (allFilteredSelected) {
-      setSelectedIds((prev) => prev.filter((id) => !filteredIdSet.has(id)));
+      setSelectedSids((prev) => prev.filter((sid) => !filteredSidSet.has(sid)));
     } else {
-      setSelectedIds((prev) =>
-        Array.from(new Set([...prev, ...filteredStudents.map((s) => s.StudentID)])),
+      setSelectedSids((prev) =>
+        Array.from(new Set([...prev, ...filteredStudents.map((s) => s.StudentSID)])),
       );
     }
   };
 
-  const toggleStudent = (studentId: number) => {
-    setSelectedIds((prev) =>
-      prev.includes(studentId)
-        ? prev.filter((id) => id !== studentId)
-        : [...prev, studentId],
+  const toggleStudent = (studentSid: string) => {
+    setSelectedSids((prev) =>
+      prev.includes(studentSid)
+        ? prev.filter((sid) => sid !== studentSid)
+        : [...prev, studentSid],
     );
   };
 
   const selectedStudents = useMemo(() => {
-    const selectedSet = new Set(selectedIds);
-    return students.filter((s) => selectedSet.has(s.StudentID));
-  }, [students, selectedIds]);
+    const selectedSet = new Set(selectedSids);
+    return students.filter((s) => selectedSet.has(s.StudentSID));
+  }, [students, selectedSids]);
 
   const getStudentOutcomePreview = useCallback(
     (s: StudentRow) => {
@@ -287,8 +287,8 @@ export default function BatchPromoteClient() {
   );
 
   const selectedMentorObj = useMemo(
-    () => mentors.find((m) => String(m.MentorID) === newMentorId) || null,
-    [mentors, newMentorId],
+    () => mentors.find((m) => m.MentorSID === newMentorSid) || null,
+    [mentors, newMentorSid],
   );
 
   const previewCounts = useMemo(() => {
@@ -316,10 +316,10 @@ export default function BatchPromoteClient() {
   }, [selectedStudents, getStudentOutcomePreview, mentorAction]);
 
   const canSubmit =
-    selectedIds.length > 0 &&
+    selectedSids.length > 0 &&
     !submitting &&
     (mentorAction !== "REASSIGN" ||
-      (Boolean(newMentorId) && Boolean(fromDate)));
+      (Boolean(newMentorSid) && Boolean(fromDate)));
 
   const handleExecute = async () => {
     if (!canSubmit) return;
@@ -340,15 +340,15 @@ export default function BatchPromoteClient() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          studentIds: selectedIds,
+          studentSids: selectedSids,
           action,
           targetSem: action === "SET_SEM" ? targetSem : undefined,
           maxSem,
           graduateAtMax,
           mentorAction,
-          newMentorId:
-            mentorAction === "REASSIGN" && newMentorId
-              ? Number(newMentorId)
+          newMentorSid:
+            mentorAction === "REASSIGN" && newMentorSid
+              ? newMentorSid
               : null,
           fromDate: mentorAction === "REASSIGN" ? fromDate : undefined,
           toDate:
@@ -365,7 +365,7 @@ export default function BatchPromoteClient() {
       }
 
       setLastSummary(data.summary);
-      setSelectedIds([]);
+      setSelectedSids([]);
       toast.success(data.message || "Batch promotion completed!");
       await fetchBatchData();
       router.refresh();
@@ -635,8 +635,8 @@ export default function BatchPromoteClient() {
                     New Mentor for Batch<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
                   </label>
                   <ThemedSelect
-                    value={newMentorId}
-                    onChange={(val) => setNewMentorId(val)}
+                    value={newMentorSid}
+                    onChange={(val) => setNewMentorSid(val)}
                     placeholder="Select Mentor..."
                     searchable
                     searchPlaceholder="Search mentor by name or department..."
@@ -645,7 +645,7 @@ export default function BatchPromoteClient() {
                     options={[
                       { value: "", label: "Select Mentor..." },
                       ...mentors.map((m) => ({
-                        value: String(m.MentorID),
+                        value: m.MentorSID,
                         label: `${m.MentorName} (${m.Department} · ${m.activeMentees} active)`,
                       })),
                     ]}
@@ -767,14 +767,14 @@ export default function BatchPromoteClient() {
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                 <Users className="size-4" />
-                {selectedIds.length} selected ({filteredStudents.length} shown)
+                {selectedSids.length} selected ({filteredStudents.length} shown)
               </span>
 
-              {selectedIds.length > 0 && (
+              {selectedSids.length > 0 && (
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => setSelectedIds([])}
+                  onClick={() => setSelectedSids([])}
                   className="text-xs h-9"
                 >
                   Clear
@@ -792,14 +792,14 @@ export default function BatchPromoteClient() {
                     ) : (
                       <GraduationCap className="size-4" />
                     )}
-                    Apply to {selectedIds.length} Student
-                    {selectedIds.length === 1 ? "" : "s"}
+                    Apply to {selectedSids.length} Student
+                    {selectedSids.length === 1 ? "" : "s"}
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
                     <AlertDialogTitle>
-                      Confirm Batch Update ({selectedIds.length} Students)
+                      Confirm Batch Update ({selectedSids.length} Students)
                     </AlertDialogTitle>
                     <AlertDialogDescription asChild>
                       <div className="space-y-2 text-sm text-muted-foreground pt-1">
@@ -898,7 +898,7 @@ export default function BatchPromoteClient() {
                     Math.min(page, Math.max(1, Math.ceil(filteredStudents.length / pageSize))) * pageSize
                   )
                   .map((student) => {
-                    const isSelected = selectedIds.includes(student.StudentID);
+                    const isSelected = selectedSids.includes(student.StudentSID);
                     const outcome = getStudentOutcomePreview(student);
 
                     let mentorPreview = student.activeMentor
@@ -919,7 +919,7 @@ export default function BatchPromoteClient() {
 
                     return (
                       <TableRow
-                        key={student.StudentID}
+                        key={student.StudentSID}
                         className={
                           isSelected
                             ? "bg-primary/5 hover:bg-primary/10"
@@ -931,7 +931,7 @@ export default function BatchPromoteClient() {
                             type="checkbox"
                             aria-label={`Select ${student.StudentName}`}
                             checked={isSelected}
-                            onChange={() => toggleStudent(student.StudentID)}
+                            onChange={() => toggleStudent(student.StudentSID)}
                             className="size-4 rounded border-border accent-amber-500 cursor-pointer"
                           />
                         </TableCell>

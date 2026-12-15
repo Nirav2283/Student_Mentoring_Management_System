@@ -21,12 +21,12 @@ export default async function StudentProfile() {
   const sessionUser = await getSessionUser();
   if (!sessionUser || sessionUser.Role !== "STUDENT") redirect("/login");
 
-  const studata = await prisma.student.findFirst({
+  const studata = await prisma.students.findFirst({
     where: {
       UserID: sessionUser.UserID,
       CollegeID: sessionUser.CollegeID,
     },
-    include: { department: { select: { DepartmentName: true } } },
+    include: { Department: { select: { DepartmentName: true } } },
   });
   const profilePhotoUrl = await createSignedProfileImageUrl(
     sessionUser.ProfileImagePath
@@ -101,7 +101,7 @@ export default async function StudentProfile() {
                 </div> */}
                 <div>
                   <label className="text-[11px] font-black text-muted-foreground uppercase tracking-widest">Mobile Number</label>
-                  <p className="mt-1 text-foreground font-semibold">{studata?.MobileNo}</p>
+                  <p className="mt-1 text-foreground font-semibold">{sessionUser?.MobileNo}</p>
                 </div>
                 <div>
                   <label className="text-[11px] font-black text-muted-foreground uppercase tracking-widest">Email Address</label>
@@ -120,7 +120,7 @@ export default async function StudentProfile() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <div>
                     <label className="text-[11px] font-black text-muted-foreground uppercase tracking-widest">Department</label>
-                    <p className="mt-1 text-foreground font-semibold">{studata?.department?.DepartmentName || "Unassigned"}</p>
+                    <p className="mt-1 text-foreground font-semibold">{studata?.Department?.DepartmentName || "Unassigned"}</p>
                   </div>
                   <div>
                     <label className="text-[11px] font-black text-muted-foreground uppercase tracking-widest">Current Semester</label>

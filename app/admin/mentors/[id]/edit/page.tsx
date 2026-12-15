@@ -14,7 +14,7 @@ import {
 
 const MENTOR_FIELD_MAP: Record<string, string> = {
   MentorName: "mentor-name",
-  DepartmentID: "mentor-id",
+  DepartmentSID: "mentor-id",
   Education: "designation",
   EmailAddress: "email",
   MobileNo: "phone",
@@ -24,11 +24,11 @@ const MENTOR_FIELD_MAP: Record<string, string> = {
 export default function EditMentorPage({ params }: { params: Promise<{ id: string }> }) {
   const router = useRouter();
   const { navigate } = useNavProgress();
-  const { id } = use(params);
+  const { id: mentorSid } = use(params);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [initialData, setInitialData] = useState<any>(null);
-  const [mentorUserId, setMentorUserId] = useState<number | undefined>(undefined);
+  const [mentorUserSid, setMentorUserSid] = useState<string | undefined>(undefined);
   const [profileImageUrl, setProfileImageUrl] = useState<string | null>(null);
   const [fetching, setFetching] = useState(true);
   const [departmentOptions, setDepartmentOptions] = useState<
@@ -103,7 +103,7 @@ export default function EditMentorPage({ params }: { params: Promise<{ id: strin
     const fetchMentor = async () => {
       try {
         const [mentorRes, deptRes] = await Promise.all([
-          trackedFetch(`/api/mentors-details?id=${id}`),
+          trackedFetch(`/api/mentors-details?sid=${encodeURIComponent(mentorSid)}`),
           trackedFetch("/api/departments"),
         ]);
         const data = await mentorRes.json();
@@ -113,23 +113,23 @@ export default function EditMentorPage({ params }: { params: Promise<{ id: strin
           const activeOrAssigned = deptData.departments.filter(
             (d: any) =>
               d.IsActive ||
-              (data.success && d.DepartmentID === data.mentor?.DepartmentID)
+              (data.success && d.DepartmentSID === data.mentor?.DepartmentSID)
           );
           setDepartmentOptions(
             activeOrAssigned.map((d: any) => ({
               label: d.DepartmentName,
-              value: String(d.DepartmentID),
+              value: d.DepartmentSID,
             }))
           );
         }
 
         if (data.success) {
           const m = data.mentor;
-          setMentorUserId(m.UserID);
+          setMentorUserSid(m.UserSID);
           setProfileImageUrl(data.profileImageUrl ?? null);
           setInitialData({
             "mentor-name": m.MentorName ?? "",
-            "mentor-id": m.DepartmentID ? String(m.DepartmentID) : "",
+            "mentor-id": m.DepartmentSID ?? "",
             "designation": m.Education ?? "",
             "email": m.EmailAddress ?? "",
             "phone": m.MobileNo ?? "",
@@ -144,7 +144,7 @@ export default function EditMentorPage({ params }: { params: Promise<{ id: strin
       }
     };
     fetchMentor();
-  }, [id]);
+  }, [mentorSid]);
 
   const handleSubmit = async (formData: any) => {
     try {
@@ -153,7 +153,7 @@ export default function EditMentorPage({ params }: { params: Promise<{ id: strin
 
       const payload = {
         MentorName: String(formData["mentor-name"] ?? ""),
-        DepartmentID: formData["mentor-id"],
+        DepartmentSID: String(formData["mentor-id"] ?? ""),
         Education: String(formData["designation"] ?? ""),
         EmailAddress: String(formData["email"] ?? ""),
         MobileNo: String(formData["phone"] ?? ""),
@@ -173,7 +173,7 @@ export default function EditMentorPage({ params }: { params: Promise<{ id: strin
         return;
       }
 
-      const res = await trackedFetch(`/api/mentors/${id}`, {
+      const res = await trackedFetch(`/api/mentors/${mentorSid}`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -194,7 +194,7 @@ export default function EditMentorPage({ params }: { params: Promise<{ id: strin
 
       toast.success("Mentor updated successfully!");
       router.refresh();
-      navigate(`/admin/mentors/${id}`);
+      navigate(`/admin/mentors/${mentorSid}`);
     } catch (err) {
       console.error(err);
       toast.error("Something went wrong. Please try again.");
@@ -221,10 +221,10 @@ export default function EditMentorPage({ params }: { params: Promise<{ id: strin
       fieldErrors={fieldErrors}
       initialData={initialData}
       photoSlot={
-        mentorUserId ? (
+        mentorUserSid ? (
           <ProfilePhotoUploader
             name={initialData?.["mentor-name"] || "Mentor"}
-            userId={mentorUserId}
+            userSid={mentorUserSid}
             initialImageUrl={profileImageUrl}
             onUploaded={setProfileImageUrl}
           />

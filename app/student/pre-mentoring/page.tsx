@@ -35,7 +35,7 @@ interface TranscriptEntry {
 }
 
 interface SavedIntake {
-  IntakeID: number;
+  IntakeSID: string;
   Transcript: TranscriptEntry[] | string;
   MentoringMeetingAgenda: string | null;
   IssuesDiscussed: string | null;
@@ -831,22 +831,28 @@ export default function PreMentoringVoicePage() {
                 View Full Voice Transcript
               </summary>
               <div className="px-4 py-3 border-t border-border bg-card space-y-2.5 max-h-64 overflow-y-auto">
-                {normalizeTranscript(savedIntake.Transcript).map((entry, idx) => {
-                  const isBot = entry.role === "assistant" || entry.speaker === "Mentora AI";
-                  return (
-                    <div key={idx} className="text-xs leading-relaxed">
-                      {entry.speaker && (
-                        <span
-                          className={`font-bold mr-1.5 ${isBot ? "text-primary" : "text-foreground"
-                            }`}
-                        >
-                          {entry.speaker}:
-                        </span>
-                      )}
-                      <span className="text-muted-foreground">{entry.text}</span>
-                    </div>
-                  );
-                })}
+                {normalizeTranscript(savedIntake.Transcript).length === 0 ? (
+                  <p className="text-xs text-muted-foreground italic">
+                    No transcript entries recorded.
+                  </p>
+                ) : (
+                  normalizeTranscript(savedIntake.Transcript).map((entry, idx) => {
+                    const isBot = entry.role === "assistant" || entry.speaker === "Mentora AI";
+                    return (
+                      <div key={idx} className="text-xs leading-relaxed">
+                        {entry.speaker && (
+                          <span
+                            className={`font-bold mr-1.5 ${isBot ? "text-primary" : "text-foreground"
+                              }`}
+                          >
+                            {entry.speaker}:
+                          </span>
+                        )}
+                        <span className="text-muted-foreground">{entry.text}</span>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </details>
           </CardContent>

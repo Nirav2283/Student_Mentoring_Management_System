@@ -15,7 +15,7 @@ import {
   formatZodErrorMessage,
 } from "@/app/lib/validation";
 
-export default function FeedbackFormClient({ sessionId }: { sessionId: number }) {
+export default function FeedbackFormClient({ sessionSid }: { sessionSid: string }) {
   const [rating, setRating] = useState(4);
   const [comments, setComments] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -35,7 +35,7 @@ export default function FeedbackFormClient({ sessionId }: { sessionId: number })
     e.preventDefault();
     setError(null);
 
-    const parsed = StudentFeedbackSchema.safeParse({ sessionId, rating, comments });
+    const parsed = StudentFeedbackSchema.safeParse({ sessionSid, rating, comments });
     if (!parsed.success) {
       const msg = formatZodErrorMessage(parsed.error);
       setError(msg);
@@ -58,7 +58,7 @@ export default function FeedbackFormClient({ sessionId }: { sessionId: number })
       }
 
       toast.success('Feedback submitted successfully!');
-      navigate(`/student/mentoringhistory/${sessionId}`);
+      navigate(`/student/mentoringhistory/${sessionSid}`);
       router.refresh();
     } catch (err: any) {
       console.error(err);

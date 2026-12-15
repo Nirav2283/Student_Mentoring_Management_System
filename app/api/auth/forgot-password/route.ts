@@ -4,6 +4,7 @@ import crypto from "crypto";
 import { sendResetEmail } from "@/app/lib/forgotpassmail";
 import { ForgotPasswordSchema, formatZodErrorMessage } from "@/app/lib/validation";
 import { checkRateLimit, getClientIp } from "@/app/lib/rateLimit";
+import { SchemaCodes, generateUniqueSID, hashToken } from "@/app/lib/schemaCodes";
 
 export async function POST(req: Request) {
   const ip = getClientIp(req);
@@ -11,7 +12,7 @@ export async function POST(req: Request) {
   if (!rl.allowed) {
     return NextResponse.json(
       { error: "Too many reset requests. Please try again later." },
-      { status: 429 },
+      { status: 429 }
     );
   }
 
@@ -20,15 +21,15 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return NextResponse.json(
       { error: formatZodErrorMessage(parsed.error) },
-      { status: 400 },
+      { status: 400 }
     );
   }
 
-  const { email } = parsed.data;
+  const normalizedEmail = parsed.data.email.trim().toLowerCase();
 
-  const user = await prisma.users.findUnique({
+  const user = await prisma.users.findFirst({
     where: {
-      Email:email,
+      Email: { equals: normalizedEmail, mode: "insensitive" },
     },
   });
 
@@ -37,21 +38,21 @@ export async function POST(req: Request) {
   }
 
   const token = crypto.randomBytes(32).toString("hex");
-
   const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
 
-  await prisma.passwordresettoken.create({
+  await prisma.passwordResetTokens.create({
     data: {
-      email,
-      token,
-      expiresAt,
+      ResetTokenSID: generateUniqueSID(SchemaCodes.PasswordResetToken),
+      UserID: user.UserID,
+      TokenHash: hashToken(token),
+      ExpiresAt: expiresAt,
     },
   });
 
-  const resetLink = `${process.env.WEB_URL}/reset-password?token=${token}`;
+  const resetLink = `${process.env.WEB_URL || new URL(req.url).origin}/reset-password?token=${token}`;
 
   try {
-    await sendResetEmail(email, resetLink);
+    await sendResetEmail(user.Email, resetLink);
   } catch (err) {
     console.error("Email service failed:", err);
   }

@@ -4,9 +4,41 @@ import { z } from "zod";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
 import {
-  studentmentoring_LearnerType,
-  studentmentoring_StressLevel,
-} from "@/app/generated/prisma/client";
+  LearnerTypeCodeById,
+  LearnerTypeIds,
+  SchemaCodes,
+  StressLevelCodeById,
+  StressLevelIds,
+  generateUniqueSID,
+} from "@/app/lib/schemaCodes";
+
+function formatIntakeResponse(row: {
+  IntakeSID: string;
+  Transcript: unknown;
+  MentoringMeetingAgenda: string | null;
+  IssuesDiscussed: string | null;
+  StudentSummary: string | null;
+  StressLevelID: number | null;
+  LearnerTypeID: number | null;
+  CreatedAt: Date;
+}) {
+  return {
+    IntakeSID: row.IntakeSID,
+    Transcript: row.Transcript,
+    MentoringMeetingAgenda: row.MentoringMeetingAgenda,
+    IssuesDiscussed: row.IssuesDiscussed,
+    StudentSummary: row.StudentSummary,
+    StressLevel:
+      row.StressLevelID != null
+        ? StressLevelCodeById[row.StressLevelID] ?? null
+        : null,
+    LearnerType:
+      row.LearnerTypeID != null
+        ? LearnerTypeCodeById[row.LearnerTypeID] ?? null
+        : null,
+    CreatedAt: row.CreatedAt,
+  };
+}
 
 export const maxDuration = 30;
 
@@ -48,7 +80,7 @@ export async function GET() {
       return Response.json({ success: false, message: "Unauthorized" }, { status: 401 });
     }
 
-    const student = await prisma.student.findFirst({
+    const student = await prisma.students.findFirst({
       where: { UserID: user.UserID, CollegeID: user.CollegeID },
       select: { StudentID: true },
     });
@@ -57,14 +89,28 @@ export async function GET() {
       return Response.json({ success: false, message: "Student not found" }, { status: 404 });
     }
 
-    const pendingIntake = await prisma.prementoringintake.findFirst({
+    const rawPendingIntake = await prisma.preMentoringIntakes.findFirst({
       where: {
         StudentID: student.StudentID,
         CollegeID: user.CollegeID,
-        IsConsumed: false,
+        ConsumedSessionID: null,
       },
       orderBy: { CreatedAt: "desc" },
+      select: {
+        IntakeSID: true,
+        Transcript: true,
+        MentoringMeetingAgenda: true,
+        IssuesDiscussed: true,
+        StudentSummary: true,
+        StressLevelID: true,
+        LearnerTypeID: true,
+        CreatedAt: true,
+      },
     });
+
+    const pendingIntake = rawPendingIntake
+      ? formatIntakeResponse(rawPendingIntake)
+      : null;
 
     return Response.json({ success: true, pendingIntake });
   } catch (error) {
@@ -122,15 +168,15 @@ export async function POST(req: Request) {
       );
     }
 
-    const student = await prisma.student.findFirst({
+    const student = await prisma.students.findFirst({
       where: { UserID: user.UserID, CollegeID: user.CollegeID },
       select: {
         StudentID: true,
         CollegeID: true,
-        StudentName: true,
-        department: { select: { DepartmentName: true } },
+        User: { select: { Name: true } },
+        Department: { select: { DepartmentName: true } },
         CurrentSem: true,
-        studentmentor: {
+        StudentMentors: {
           where: {
             OR: [{ ToDate: null }, { ToDate: { gt: new Date() } }],
           },
@@ -148,11 +194,12 @@ export async function POST(req: Request) {
       );
     }
 
+    const studentName = student.User.Name;
     const transcriptJson = messages
       .filter((m) => typeof m.text === "string" && m.text.trim().length > 0)
       .map((m) => ({
         role: m.role,
-        speaker: m.role === "assistant" ? "Mentora AI" : student.StudentName,
+        speaker: m.role === "assistant" ? "Mentora AI" : studentName,
         text: m.text.trim(),
       }));
 
@@ -165,7 +212,7 @@ export async function POST(req: Request) {
       model: google("gemini-3.5-flash-lite"),
       schema: extractionSchema,
       prompt: `Extract structured pre-mentoring details from this student voice check-in transcript.
-Student: ${student.StudentName} (${student.department?.DepartmentName || "N/A"}, Semester ${student.CurrentSem ?? "N/A"})
+Student: ${studentName} (${student.Department?.DepartmentName || "N/A"}, Semester ${student.CurrentSem ?? "N/A"})
 
 Transcript:
 ${transcriptText}
@@ -173,10 +220,11 @@ ${transcriptText}
 Only extract facts stated by the student (do not invent details). If the student ended the call early on the 1st or 2nd question, summarize whatever information was collected so far and clearly note that the call ended early (use StressLevel "MEDIUM" and LearnerType "AVERAGE" if not mentioned). Keep fields concise and ready for a mentor to review before their physical session.`,
     });
 
-    const activeAssignmentId = student.studentmentor[0]?.StudentMentorID ?? null;
+    const activeAssignmentId = student.StudentMentors[0]?.StudentMentorID ?? null;
 
-    const intake = await prisma.prementoringintake.create({
+    const createdIntake = await prisma.preMentoringIntakes.create({
       data: {
+        IntakeSID: generateUniqueSID(SchemaCodes.PreMentoringIntake),
         StudentID: student.StudentID,
         CollegeID: user.CollegeID,
         StudentMentorID: activeAssignmentId,
@@ -184,13 +232,25 @@ Only extract facts stated by the student (do not invent details). If the student
         MentoringMeetingAgenda: object.MentoringMeetingAgenda,
         IssuesDiscussed: object.IssuesDiscussed,
         StudentSummary: object.StudentSummary,
-        StressLevel: object.StressLevel as studentmentoring_StressLevel,
-        LearnerType: object.LearnerType as studentmentoring_LearnerType,
-        IsConsumed: false,
+        StressLevelID: StressLevelIds[object.StressLevel],
+        LearnerTypeID: LearnerTypeIds[object.LearnerType],
+      },
+      select: {
+        IntakeSID: true,
+        Transcript: true,
+        MentoringMeetingAgenda: true,
+        IssuesDiscussed: true,
+        StudentSummary: true,
+        StressLevelID: true,
+        LearnerTypeID: true,
+        CreatedAt: true,
       },
     });
 
-    return Response.json({ success: true, intake });
+    return Response.json({
+      success: true,
+      intake: formatIntakeResponse(createdIntake),
+    });
   } catch (error) {
     console.error("Error completing pre-mentoring intake:", error);
     return Response.json(

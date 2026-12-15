@@ -6,6 +6,15 @@ import { prisma } from "@/app/lib/prisma";
 import { emailSchema, formatZodErrorMessage } from "@/app/lib/validation";
 import { checkRateLimit, getClientIp } from "@/app/lib/rateLimit";
 import { OTP_MAX_ATTEMPTS, verifyOtpHash } from "@/app/lib/otp";
+import {
+  AccountStatusIds,
+  ActivityStatusIds,
+  RoleCodeById,
+  RoleIds,
+  SchemaCodes,
+  generateUniqueSID,
+  hashToken,
+} from "@/app/lib/schemaCodes";
 
 const VerifyOtpSchema = z.object({
   email: emailSchema,
@@ -48,7 +57,7 @@ export async function POST(req: Request) {
     const user = await prisma.users.findFirst({
       where: { Email: { equals: email, mode: "insensitive" } },
       include: {
-        student: { select: { Status: true } },
+        Student: { select: { ActivityStatusID: true } },
       },
     });
 
@@ -60,13 +69,10 @@ export async function POST(req: Request) {
     }
 
     const isInactiveStudent =
-      user.Role === "STUDENT" && user.student.some((s) => s.Status === false);
+      user.RoleID === RoleIds.STUDENT &&
+      user.Student?.ActivityStatusID === ActivityStatusIds.INACTIVE;
 
-    if (
-      user.IsActive === false ||
-      user.AccountStatus === "SUSPENDED" ||
-      isInactiveStudent
-    ) {
+    if (user.AccountStatusID === AccountStatusIds.SUSPENDED || isInactiveStudent) {
       return NextResponse.json(
         {
           success: false,
@@ -77,7 +83,7 @@ export async function POST(req: Request) {
     }
 
     const now = new Date();
-    const otpRecord = await prisma.loginotp.findFirst({
+    const otpRecord = await prisma.loginOtps.findFirst({
       where: {
         UserID: user.UserID,
         ConsumedAt: null,
@@ -93,7 +99,7 @@ export async function POST(req: Request) {
     }
 
     if (otpRecord.Attempts >= OTP_MAX_ATTEMPTS) {
-      await prisma.loginotp.update({
+      await prisma.loginOtps.update({
         where: { OtpID: otpRecord.OtpID },
         data: { ConsumedAt: now },
       });
@@ -109,7 +115,7 @@ export async function POST(req: Request) {
     const isValid = verifyOtpHash(user.Email, otp, otpRecord.OtpHash);
     if (!isValid) {
       const nextAttempts = otpRecord.Attempts + 1;
-      await prisma.loginotp.update({
+      await prisma.loginOtps.update({
         where: { OtpID: otpRecord.OtpID },
         data: {
           Attempts: nextAttempts,
@@ -132,7 +138,7 @@ export async function POST(req: Request) {
 
     const sessionToken = crypto.randomUUID();
     await prisma.$transaction(async (tx) => {
-      await tx.loginotp.update({
+      await tx.loginOtps.update({
         where: { OtpID: otpRecord.OtpID },
         data: { ConsumedAt: now },
       });
@@ -140,18 +146,17 @@ export async function POST(req: Request) {
       await tx.users.update({
         where: { UserID: user.UserID },
         data: {
-          AccountStatus: "ACTIVE",
-          EmailVerified: true,
-          EmailVerifyToken: null,
-          EmailVerifyExpiry: null,
+          AccountStatusID: AccountStatusIds.ACTIVE,
+          EmailVerified: 1,
         },
       });
 
-      await tx.usersession.create({
+      await tx.userSessions.create({
         data: {
-          token: sessionToken,
-          userId: user.UserID,
-          expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24),
+          SessionSID: generateUniqueSID(SchemaCodes.UserSession),
+          TokenHash: hashToken(sessionToken),
+          UserID: user.UserID,
+          ExpiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24),
         },
       });
     });
@@ -164,16 +169,18 @@ export async function POST(req: Request) {
       maxAge: 60 * 60 * 24,
     });
 
+    const roleCode = RoleCodeById[user.RoleID];
     return NextResponse.json({
       success: true,
       user: {
         UserID: user.UserID,
+        UserSID: user.UserSID,
         Name: user.Name,
         Email: user.Email,
-        Role: user.Role,
+        Role: roleCode,
         CollegeID: user.CollegeID,
       },
-      redirectTo: getDashboardPath(user.Role),
+      redirectTo: getDashboardPath(roleCode),
     });
   } catch (err) {
     console.error("Failed to verify login OTP:", err);

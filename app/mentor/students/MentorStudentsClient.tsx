@@ -22,7 +22,7 @@ import { PaginationBar } from "@/app/components/PaginationBar";
 import { ThemedSelect } from "@/app/components/ui/themed-select";
 
 export interface MentorAssignedStudent {
-  StudentID: number;
+  StudentSID: string;
   StudentName: string;
   EnrollmentNo: string;
   MobileNo?: string | null;
@@ -216,7 +216,7 @@ export default function MentorStudentsClient({
                       Math.min(page, Math.max(1, Math.ceil(filteredStudents.length / pageSize))) * pageSize
                     )
                     .map((student) => (
-                    <TableRow key={student.StudentID} className="group">
+                    <TableRow key={student.StudentSID} className="group">
                       <TableCell>
                         <div className="flex items-center gap-4">
                           <ProfileAvatar
@@ -315,7 +315,7 @@ export default function MentorStudentsClient({
                                 </a>
                               ) : null;
                             })()}
-                          <Link href={`/mentor/students/${student.StudentID}`}>
+                          <Link href={`/mentor/students/${student.StudentSID}`}>
                             <Button
                               variant="ghost"
                               size="icon"

@@ -16,13 +16,13 @@ import {
   AlertDialogTitle,
 } from "@/app/components/ui/alert-dialog";
 
-export default function DeleteMentorButton({ mentorId }: { mentorId: number }) {
+export default function DeleteMentorButton({ mentorSid }: { mentorSid: string }) {
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   const handleConfirm = () => {
     startTransition(async () => {
-      const result = await deleteMentorAction(mentorId);
+      const result = await deleteMentorAction(mentorSid);
       if (result.success) {
         toast.success("Mentor deleted successfully");
         setOpen(false);

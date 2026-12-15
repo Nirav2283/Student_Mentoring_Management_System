@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { SchemaCodes, isValidSID } from "@/app/lib/schemaCodes";
 
 function getBaseUrl(req: Request): string {
   const reqUrl = new URL(req.url);
@@ -17,12 +18,12 @@ function getBaseUrl(req: Request): string {
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const mode = searchParams.get("mode") === "setup-admin" ? "setup-admin" : "login";
-  const rawCollegeId = searchParams.get("collegeId");
+  const rawCollegeSid = searchParams.get("collegeSid")?.trim() || null;
   const baseUrl = getBaseUrl(req);
 
   const fallbackPath =
-    mode === "setup-admin" && rawCollegeId
-      ? `/register/setup-admin?CollegeID=${encodeURIComponent(rawCollegeId)}`
+    mode === "setup-admin" && rawCollegeSid
+      ? `/register/setup-admin?CollegeSID=${encodeURIComponent(rawCollegeSid)}`
       : "/login";
 
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
@@ -37,10 +38,9 @@ export async function GET(req: Request) {
     return NextResponse.redirect(errUrl);
   }
 
-  let collegeId: number | null = null;
+  let collegeSid: string | null = null;
   if (mode === "setup-admin") {
-    const parsedId = Number(rawCollegeId);
-    if (!Number.isInteger(parsedId) || parsedId <= 0) {
+    if (!isValidSID(rawCollegeSid, SchemaCodes.College)) {
       const errUrl = new URL("/register", baseUrl);
       errUrl.searchParams.set("error", "Invalid college registration link.");
       return NextResponse.redirect(errUrl);
@@ -55,14 +55,14 @@ export async function GET(req: Request) {
       );
       return NextResponse.redirect(errUrl);
     }
-    collegeId = parsedId;
+    collegeSid = rawCollegeSid;
   }
 
   const state = crypto.randomBytes(24).toString("hex");
   const cookieStore = await cookies();
   cookieStore.set(
     "google_oauth_state",
-    JSON.stringify({ state, mode, collegeId }),
+    JSON.stringify({ state, mode, collegeSid }),
     {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",

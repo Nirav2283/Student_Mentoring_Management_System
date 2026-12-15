@@ -5,6 +5,14 @@ import bcrypt from "bcrypt";
 import { sendAdminWelcomeEmail } from "@/app/lib/adminmail";
 import crypto from "crypto";
 import { SetupAdminSchema, formatZodErrorMessage } from "@/app/lib/validation";
+import {
+  AccountStatusIds,
+  RoleIds,
+  SchemaCodes,
+  generateUniqueSID,
+  hashToken,
+  verifySetupAdminToken,
+} from "@/app/lib/schemaCodes";
 
 export async function POST(req: Request) {
   try {
@@ -14,50 +22,40 @@ export async function POST(req: Request) {
     if (!parsed.success) {
       return NextResponse.json(
         { error: formatZodErrorMessage(parsed.error) },
-        { status: 400 },
+        { status: 400 }
       );
     }
 
-    const { Name, Email, Password, CollegeID } = parsed.data;
+    const { Name, Email, Password, CollegeSID } = parsed.data;
+    const normalizedEmail = Email.trim().toLowerCase();
 
     const cookieStore = await cookies();
     const setupToken = cookieStore.get("setup_admin_token")?.value;
-    if (!setupToken) {
+    if (!setupToken || !verifySetupAdminToken(setupToken, CollegeSID)) {
       return NextResponse.json(
-        { error: "Unauthorized: Missing college registration session" },
-        { status: 403 },
+        { error: "Unauthorized: Missing or expired college registration session" },
+        { status: 403 }
       );
     }
 
     const PasswordHash = await bcrypt.hash(Password, 10);
     const verifyToken = crypto.randomBytes(32).toString("hex");
+    const verifyTokenHash = hashToken(verifyToken);
 
     const txResult = await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT "CollegeID" FROM "college" WHERE "CollegeID" = ${CollegeID} FOR UPDATE`;
+      await tx.$executeRaw`SELECT "CollegeID" FROM "Colleges" WHERE "CollegeSID" = ${CollegeSID} FOR UPDATE`;
 
-      const college = await tx.college.findUnique({
-        where: { CollegeID },
+      const college = await tx.colleges.findUnique({
+        where: { CollegeSID },
       });
       if (!college) {
         return { error: "Invalid College", status: 404 as const };
       }
 
-      const claimed = await tx.passwordresettoken.deleteMany({
-        where: {
-          email: `setup-admin:${CollegeID}`,
-          token: setupToken,
-          expiresAt: { gt: new Date() },
-        },
-      });
-
-      if (claimed.count === 0) {
-        return { error: "Invalid or expired registration session", status: 403 as const };
-      }
-
       const existingAdmin = await tx.users.findFirst({
         where: {
-          CollegeID,
-          Role: "ADMIN",
+          CollegeID: college.CollegeID,
+          RoleID: RoleIds.ADMIN,
         },
       });
       if (existingAdmin) {
@@ -65,7 +63,7 @@ export async function POST(req: Request) {
       }
 
       const existingEmail = await tx.users.findUnique({
-        where: { Email },
+        where: { Email: normalizedEmail },
       });
       if (existingEmail) {
         return {
@@ -76,14 +74,26 @@ export async function POST(req: Request) {
 
       const admin = await tx.users.create({
         data: {
-          Name,
-          Email,
-          PasswordHash,
-          Role: "ADMIN",
-          CollegeID,
-          EmailVerified: false,
-          EmailVerifyToken: verifyToken,
-          EmailVerifyExpiry: new Date(Date.now() + 60 * 60 * 1000), // 1 hour
+          UserSID: generateUniqueSID(SchemaCodes.User),
+          Name: Name.trim(),
+          Email: normalizedEmail,
+          RoleID: RoleIds.ADMIN,
+          CollegeID: college.CollegeID,
+          AccountStatusID: AccountStatusIds.ACTIVE,
+          EmailVerified: 0,
+          UserPassword: {
+            create: {
+              UserPasswordSID: generateUniqueSID(SchemaCodes.UserPassword),
+              PasswordHash,
+            },
+          },
+          EmailVerificationTokens: {
+            create: {
+              VerificationTokenSID: generateUniqueSID(SchemaCodes.EmailVerificationToken),
+              TokenHash: verifyTokenHash,
+              ExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
+            },
+          },
         },
       });
 
@@ -94,27 +104,32 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: txResult.error }, { status: txResult.status });
     }
 
+    const { admin, college } = txResult;
     cookieStore.delete("setup_admin_token");
 
     try {
-      await sendAdminWelcomeEmail(Email, Name, txResult.college.CollegeName, verifyToken);
+      const verifyUrl = `${process.env.WEB_URL || new URL(req.url).origin}/api/auth/verify-email?token=${verifyToken}`;
+      await sendAdminWelcomeEmail(admin.Email, admin.Name, college.CollegeName, verifyUrl);
     } catch (mailError) {
-      console.error("Email service failed:", mailError);
+      console.error("Failed to send verification email:", mailError);
     }
 
     return NextResponse.json({
       success: true,
-      message: "Admin created please verify email",
-      adminId: txResult.admin.UserID,
+      message: "Admin account created! Please verify your email before logging in.",
+      admin: {
+        UserSID: admin.UserSID,
+        Name: admin.Name,
+        Email: admin.Email,
+        Role: "ADMIN",
+        CollegeSID: college.CollegeSID,
+      },
     });
-  } catch (err: unknown) {
+  } catch (err) {
     console.error("Setup admin error:", err);
-    return NextResponse.json({ error: "Failed to create admin account" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to create admin account" },
+      { status: 500 }
+    );
   }
-}
-
-export async function GET() {
-  return NextResponse.json({
-    message: "API is working",
-  });
 }

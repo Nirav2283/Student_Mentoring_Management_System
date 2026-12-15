@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { MentorFormSchema, formatZodErrorMessage } from "@/app/lib/validation";
 import { getSafePrismaConflict } from "@/app/lib/prismaError";
+import { SchemaCodes, isValidSID } from "@/app/lib/schemaCodes";
 
 export async function PATCH(
   req: Request,
@@ -24,9 +25,9 @@ export async function PATCH(
       );
     }
 
-    const { id } = await params;
-    const mentorId = Number(id);
-    if (!Number.isInteger(mentorId) || mentorId <= 0) {
+    const { id: rawSid } = await params;
+    const mentorSid = rawSid?.trim();
+    if (!isValidSID(mentorSid, SchemaCodes.Mentor)) {
       return NextResponse.json(
         { success: false, message: "Invalid mentor ID" },
         { status: 400 }
@@ -46,13 +47,13 @@ export async function PATCH(
       MentorName,
       MobileNo,
       EmailAddress,
-      DepartmentID,
+      DepartmentSID,
       Description,
       Education,
     } = parsed.data;
 
-    const validDepartment = await prisma.department.findFirst({
-      where: { DepartmentID, CollegeID: sessionUser.CollegeID },
+    const validDepartment = await prisma.departments.findFirst({
+      where: { DepartmentSID, CollegeID: sessionUser.CollegeID },
       select: { DepartmentID: true },
     });
     if (!validDepartment) {
@@ -62,8 +63,8 @@ export async function PATCH(
       );
     }
 
-    const mentor = await prisma.mentor.findFirst({
-      where: { MentorID: mentorId, CollegeID: sessionUser.CollegeID },
+    const mentor = await prisma.mentors.findFirst({
+      where: { MentorSID: mentorSid, CollegeID: sessionUser.CollegeID },
     });
 
     if (!mentor) {
@@ -78,25 +79,26 @@ export async function PATCH(
         where: { UserID: mentor.UserID },
         data: {
           Name: MentorName,
-          Email: EmailAddress,
+          Email: EmailAddress.trim().toLowerCase(),
+          MobileNo,
         },
       });
 
-      return tx.mentor.update({
-        where: { MentorID: mentorId },
+      return tx.mentors.update({
+        where: { MentorID: mentor.MentorID },
         data: {
-          MentorName,
-          EmailAddress,
-          DepartmentID,
+          DepartmentID: validDepartment.DepartmentID,
           Education,
-          MobileNo,
           Description: Description ?? null,
+        },
+        select: {
+          MentorSID: true,
         },
       });
     });
 
     revalidatePath("/admin/mentors");
-    revalidatePath(`/admin/mentors/${mentorId}`);
+    revalidatePath(`/admin/mentors/${mentorSid}`);
     revalidatePath("/admin/dashboard");
 
     return NextResponse.json({
@@ -104,7 +106,7 @@ export async function PATCH(
       message: "Mentor updated successfully",
       mentor: updatedMentor,
     });
-  } catch (err: unknown) {
+  } catch (err) {
     console.error("Failed to update mentor:", err);
     const conflict = getSafePrismaConflict(err);
     if (conflict) {

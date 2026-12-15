@@ -14,6 +14,7 @@ import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@
 import { UserPlus, Eye, Pencil, Mail, Phone, Users, Upload } from "lucide-react";
 import { EmptyState } from "@/app/components/EmptyState";
 import { PaginationBar } from "@/app/components/PaginationBar";
+import { AccountStatusCodeById } from "@/app/lib/schemaCodes";
 
 const ALLOWED_PAGE_SIZES = [5, 10, 15, 20, 30] as const;
 
@@ -37,32 +38,41 @@ export default async function MentorListPage(props: {
   const whereClause = {
     CollegeID,
     OR: [
-      { MentorName: { contains: query, mode: "insensitive" as const } },
-      { EmailAddress: { contains: query, mode: "insensitive" as const } },
-      { department: { DepartmentName: { contains: query, mode: "insensitive" as const } } },
-      ...(isNaN(Number(query)) || query === "" ? [] : [{ MentorID: Number(query) }]),
+      { User: { Name: { contains: query, mode: "insensitive" as const } } },
+      { User: { Email: { contains: query, mode: "insensitive" as const } } },
+      { Department: { DepartmentName: { contains: query, mode: "insensitive" as const } } },
+      ...(query ? [{ MentorSID: { contains: query, mode: "insensitive" as const } }] : []),
     ],
   };
 
-  const totalMentors = await prisma.mentor.count({ where: whereClause });
+  const totalMentors = await prisma.mentors.count({ where: whereClause });
   const totalPages = Math.max(1, Math.ceil(totalMentors / pageSize));
   const currentPage = Math.min(requestedPage, totalPages);
 
-  const mentors = await prisma.mentor.findMany({
+  const mentors = await prisma.mentors.findMany({
     where: whereClause,
     orderBy: { MentorID: "desc" },
     skip: (currentPage - 1) * pageSize,
     take: pageSize,
     select: {
-      MentorID: true, MentorName: true,
-      users: { select: { AccountStatus: true, ProfileImagePath: true } },
-      department: { select: { DepartmentName: true } },
-      Education: true, EmailAddress: true, MobileNo: true, CreatedAt: true,
+      MentorSID: true,
+      User: {
+        select: {
+          Name: true,
+          Email: true,
+          MobileNo: true,
+          AccountStatusID: true,
+          ProfileImagePath: true,
+        },
+      },
+      Department: { select: { DepartmentName: true } },
+      Education: true,
+      CreatedAt: true,
     },
   });
 
   const signedUrlMap = await createSignedProfileImageUrls(
-    mentors.map((m) => m.users.ProfileImagePath)
+    mentors.map((m) => m.User.ProfileImagePath)
   );
 
   return (
@@ -125,77 +135,81 @@ export default async function MentorListPage(props: {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {mentors.map((mentor) => (
-                <TableRow key={mentor.MentorID} className="group">
-                  <TableCell>
-                    <div className="flex items-center gap-4">
-                      <ProfileAvatar
-                        name={mentor.MentorName}
-                        src={
-                          mentor.users.ProfileImagePath
-                            ? signedUrlMap[mentor.users.ProfileImagePath]
-                            : null
+              {mentors.map((mentor) => {
+                const accountStatus =
+                  AccountStatusCodeById[mentor.User.AccountStatusID] ?? "INVITED";
+                return (
+                  <TableRow key={mentor.MentorSID} className="group">
+                    <TableCell>
+                      <div className="flex items-center gap-4">
+                        <ProfileAvatar
+                          name={mentor.User.Name}
+                          src={
+                            mentor.User.ProfileImagePath
+                              ? signedUrlMap[mentor.User.ProfileImagePath]
+                              : null
+                          }
+                        />
+                        <div>
+                          <div className="text-sm font-bold text-foreground">{mentor.User.Name}</div>
+
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="text-sm text-foreground font-semibold">{mentor.Department?.DepartmentName?.toUpperCase() || "UNASSIGNED"}</div>
+                      <div className="text-xs text-muted-foreground max-w-[200px] truncate" title={mentor.Education!}>
+                        {mentor.Education!}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <Mail className="size-3.5" />{mentor.User.Email}
+                        </div>
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <Phone className="size-3.5" />{mentor.User.MobileNo}
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={
+                          accountStatus === "ACTIVE"
+                            ? "success"
+                            : accountStatus === "SUSPENDED"
+                              ? "destructive"
+                              : "warning"
                         }
-                      />
-                      <div>
-                        <div className="text-sm font-bold text-foreground">{mentor.MentorName}</div>
-                        <div className="text-xs text-muted-foreground">ID: {mentor.MentorID}</div>
+                      >
+                        {accountStatus}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="text-sm text-foreground">
+                        {new Date(mentor.CreatedAt!).toLocaleDateString("en-US", {
+                          month: "short", day: "numeric", year: "numeric",
+                        })}
                       </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="text-sm text-foreground font-semibold">{mentor.department?.DepartmentName?.toUpperCase() || "UNASSIGNED"}</div>
-                    <div className="text-xs text-muted-foreground max-w-[200px] truncate" title={mentor.Education!}>
-                      {mentor.Education!}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col gap-1">
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <Mail className="size-3.5" />{mentor.EmailAddress}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <Link href={`mentors/${mentor.MentorSID}`}>
+                          <Button variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-foreground">
+                            <Eye className="size-4" />
+                          </Button>
+                        </Link>
+                        <Link href={`/admin/mentors/${mentor.MentorSID}/edit`}>
+                          <Button variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-foreground">
+                            <Pencil className="size-4" />
+                          </Button>
+                        </Link>
+                        <DeleteMentorButton mentorSid={mentor.MentorSID} />
                       </div>
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <Phone className="size-3.5" />{mentor.MobileNo}
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={
-                        mentor.users.AccountStatus === "ACTIVE"
-                          ? "success"
-                          : mentor.users.AccountStatus === "SUSPENDED"
-                            ? "destructive"
-                            : "warning"
-                      }
-                    >
-                      {mentor.users.AccountStatus}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div className="text-sm text-foreground">
-                      {new Date(mentor.CreatedAt!).toLocaleDateString("en-US", {
-                        month: "short", day: "numeric", year: "numeric",
-                      })}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <Link href={`mentors/${mentor.MentorID}`}>
-                        <Button variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-foreground">
-                          <Eye className="size-4" />
-                        </Button>
-                      </Link>
-                      <Link href={`/admin/mentors/${mentor.MentorID}/edit`}>
-                        <Button variant="ghost" size="icon" className="size-8 text-muted-foreground hover:text-foreground">
-                          <Pencil className="size-4" />
-                        </Button>
-                      </Link>
-                      <DeleteMentorButton mentorId={mentor.MentorID} />
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         )}
