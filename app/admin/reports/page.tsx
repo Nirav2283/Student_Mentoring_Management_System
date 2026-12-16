@@ -18,20 +18,22 @@ const ReportsPage = async () => {
   const CollegeID = user.CollegeID;
 
   const now = new Date();
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
-  const startOfYear = new Date(now.getFullYear(), 0, 1);
-  const endOfYear = new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999);
+  const todayStart = new Date(now);
+  todayStart.setHours(0, 0, 0, 0);
+  const todayEnd = new Date(now);
+  todayEnd.setHours(23, 59, 59, 999);
+  const currentYear = now.getFullYear();
+  const startOfMonth = new Date(currentYear, now.getMonth(), 1);
+  const endOfMonth = new Date(currentYear, now.getMonth() + 1, 0, 23, 59, 59, 999);
 
   const [
     totalStudents,
     totalMentors,
     totalSessions,
-    pendingSessions,
+    activeStudentMentors,
     monthlySessions,
     sessionsWithStatus,
     presentSessions,
-    yearSessions,
     mentorFeedbackAgg,
     college,
     departments,
@@ -40,8 +42,24 @@ const ReportsPage = async () => {
     prisma.students.count({ where: { CollegeID, ActivityStatusID: ActivityStatusIds.ACTIVE } }),
     prisma.mentors.count({ where: { CollegeID } }),
     prisma.mentoringSessions.count({ where: { StudentMentor: { CollegeID } } }),
-    prisma.mentoringSessions.count({
-      where: { StudentMentor: { CollegeID }, AttendanceStatusID: null },
+    prisma.studentMentors.findMany({
+      where: {
+        CollegeID,
+        Student: { ActivityStatusID: ActivityStatusIds.ACTIVE },
+        FromDate: { lte: todayEnd },
+        OR: [{ ToDate: null }, { ToDate: { gt: now } }],
+      },
+      select: {
+        StudentMentorID: true,
+        MentoringSessions: {
+          orderBy: [{ DateOfMentoring: 'desc' }, { CreatedAt: 'desc' }],
+          take: 1,
+          select: {
+            NextMentoringDate: true,
+            AttendanceStatusID: true,
+          },
+        },
+      },
     }),
     prisma.mentoringSessions.count({
       where: {
@@ -60,13 +78,6 @@ const ReportsPage = async () => {
         StudentMentor: { CollegeID },
         AttendanceStatusID: AttendanceStatusIds.PRESENT,
       },
-    }),
-    prisma.mentoringSessions.findMany({
-      where: {
-        StudentMentor: { CollegeID },
-        DateOfMentoring: { gte: startOfYear, lte: endOfYear },
-      },
-      select: { DateOfMentoring: true },
     }),
     prisma.mentors.aggregate({
       where: { CollegeID, Feedback: { not: null } },
@@ -95,10 +106,12 @@ const ReportsPage = async () => {
     prisma.mentoringSessions.findMany({
       where: { StudentMentor: { CollegeID } },
       select: {
+        DateOfMentoring: true,
         AttendanceStatusID: true,
         StressLevelID: true,
         StudentMentor: {
           select: {
+            StudentID: true,
             Student: { select: { DepartmentID: true } },
             Mentor: { select: { DepartmentID: true } },
           },
@@ -107,22 +120,57 @@ const ReportsPage = async () => {
     }),
   ]);
 
+  const pendingSessions = activeStudentMentors.filter((sm) => {
+    const lastSession = sm.MentoringSessions[0];
+    if (!lastSession) return true;
+    const isAbsent = lastSession.AttendanceStatusID === AttendanceStatusIds.ABSENT;
+    const isOverdue = Boolean(
+      lastSession.NextMentoringDate && lastSession.NextMentoringDate < todayStart
+    );
+    return isAbsent || isOverdue;
+  }).length;
+
   const attendanceStats =
     sessionsWithStatus > 0 ? (presentSessions / sessionsWithStatus) * 100 : 0;
-
-  const chartData = new Array(12).fill(0);
-  yearSessions.forEach((session) => {
-    if (session.DateOfMentoring) {
-      const month = new Date(session.DateOfMentoring).getMonth();
-      chartData[month]++;
-    }
-  });
 
   const avgRatingMentor = mentorFeedbackAgg._avg.Feedback
     ? mentorFeedbackAgg._avg.Feedback.toFixed(1)
     : 'N/A';
 
+  const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  type MonthBucket = {
+    total: number;
+    present: number;
+    absent: number;
+    pending: number;
+    highStress: number;
+    studentIds: Set<number>;
+  };
+
+  const yearBuckets = new Map<number, MonthBucket[]>();
+  const getOrCreateYear = (yr: number) => {
+    let arr = yearBuckets.get(yr);
+    if (!arr) {
+      arr = Array.from({ length: 12 }, () => ({
+        total: 0,
+        present: 0,
+        absent: 0,
+        pending: 0,
+        highStress: 0,
+        studentIds: new Set<number>(),
+      }));
+      yearBuckets.set(yr, arr);
+    }
+    return arr;
+  };
+
+  // Always provide current year and previous year for comparison
+  getOrCreateYear(currentYear);
+  getOrCreateYear(currentYear - 1);
+
   let highStressCases = 0;
+  let absentSessions = 0;
   const deptSessionAgg = new Map<
     number,
     { total: number; present: number; withStatus: number; highStress: number }
@@ -130,6 +178,27 @@ const ReportsPage = async () => {
 
   for (const s of allDeptSessions) {
     if (s.StressLevelID === StressLevelIds.HIGH) highStressCases++;
+    if (s.AttendanceStatusID === AttendanceStatusIds.ABSENT) absentSessions++;
+
+    if (s.DateOfMentoring) {
+      const dt = new Date(s.DateOfMentoring);
+      const yr = dt.getFullYear();
+      const mo = dt.getMonth();
+      const bucket = getOrCreateYear(yr)[mo];
+      bucket.total++;
+      if (s.AttendanceStatusID === AttendanceStatusIds.PRESENT) {
+        bucket.present++;
+      } else if (s.AttendanceStatusID === AttendanceStatusIds.ABSENT) {
+        bucket.absent++;
+      } else {
+        bucket.pending++;
+      }
+      if (s.StressLevelID === StressLevelIds.HIGH) {
+        bucket.highStress++;
+      }
+      bucket.studentIds.add(s.StudentMentor.StudentID);
+    }
+
     const deptId =
       s.StudentMentor.Student.DepartmentID ?? s.StudentMentor.Mentor.DepartmentID;
     if (!deptId) continue;
@@ -147,6 +216,38 @@ const ReportsPage = async () => {
     }
     if (s.StressLevelID === StressLevelIds.HIGH) entry.highStress++;
     deptSessionAgg.set(deptId, entry);
+  }
+
+  // Reflect live pending students count (from Mentor Dashboard logic) in the current month's bucket
+  getOrCreateYear(currentYear)[now.getMonth()].pending = pendingSessions;
+
+  const availableYears = Array.from(yearBuckets.keys()).sort((a, b) => b - a);
+  const yearlyMonthlyStats: Record<
+    number,
+    Array<{
+      monthIndex: number;
+      month: string;
+      total: number;
+      present: number;
+      absent: number;
+      pending: number;
+      highStress: number;
+      uniqueStudents: number;
+    }>
+  > = {};
+
+  for (const yr of availableYears) {
+    const buckets = yearBuckets.get(yr)!;
+    yearlyMonthlyStats[yr] = buckets.map((b, idx) => ({
+      monthIndex: idx,
+      month: MONTH_LABELS[idx],
+      total: b.total,
+      present: b.present,
+      absent: b.absent,
+      pending: b.pending,
+      highStress: b.highStress,
+      uniqueStudents: b.studentIds.size,
+    }));
   }
 
   const departmentStats = departments.map((d) => {
@@ -175,13 +276,16 @@ const ReportsPage = async () => {
       totalMentors={totalMentors}
       totalSessions={totalSessions}
       pendingSessions={pendingSessions}
+      presentSessions={presentSessions}
+      absentSessions={absentSessions}
       avgRatingMentor={avgRatingMentor}
       avgRatingStudent="4.2"
       monthlySessions={monthlySessions}
       attendanceStats={attendanceStats}
       highStressCases={highStressCases}
       departmentStats={departmentStats}
-      chartData={chartData}
+      availableYears={availableYears}
+      yearlyMonthlyStats={yearlyMonthlyStats}
     />
   );
 };

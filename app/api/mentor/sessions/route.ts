@@ -164,6 +164,22 @@ export async function POST(req: Request) {
         },
       });
 
+      // If a session is taken early (before a previously scheduled NextMentoringDate),
+      // clear that superseded future date on prior sessions so the student is removed
+      // from upcoming mentoring lists/counts.
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      await tx.mentoringSessions.updateMany({
+        where: {
+          StudentMentorID: assignment.StudentMentorID,
+          StudentMentoringID: { not: createdSession.StudentMentoringID },
+          NextMentoringDate: { gte: todayStart },
+        },
+        data: {
+          NextMentoringDate: null,
+        },
+      });
+
       if (IntakeSID) {
         const claimedIntake = await tx.preMentoringIntakes.updateMany({
           where: {

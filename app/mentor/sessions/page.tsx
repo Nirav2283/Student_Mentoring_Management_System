@@ -321,6 +321,7 @@ const SessionRecordForm = () => {
         );
         setMessage({ type: 'success', text: 'Session recorded successfully!' });
         toast.success('Session recorded successfully!');
+        router.refresh();
 
         const parentPhone = (selectedStudent?.ParentMobileNo || '').trim();
         if (parentPhone) {
