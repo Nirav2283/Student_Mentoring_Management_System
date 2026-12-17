@@ -27,6 +27,7 @@ model ActivityStatuses {
   ActivityStatusID Int           @id
   Code             String        @unique
   Colleges         Colleges[]
+  Institutes       Institutes[]
   Departments      Departments[]
   Students         Students[]
 }
@@ -67,6 +68,7 @@ model Colleges {
   CreatedAt           DateTime              @default(now())
   UpdatedAt           DateTime              @updatedAt
   ActivityStatus      ActivityStatuses      @relation(fields: [ActivityStatusID], references: [ActivityStatusID])
+  Institutes          Institutes[]
   Departments         Departments[]
   Users               Users[]
   Students            Students[]
@@ -75,10 +77,30 @@ model Colleges {
   PreMentoringIntakes PreMentoringIntakes[]
 }
 
+model Institutes {
+  InstituteID      Int              @id @default(autoincrement())
+  InstituteSID     String           @unique
+  CollegeID        Int
+  InstituteName    String
+  InstituteCode    String
+  DegreeName       String?
+  Description      String?
+  ActivityStatusID Int              @default(1)
+  CreatedAt        DateTime         @default(now())
+  UpdatedAt        DateTime         @updatedAt
+  College          Colleges         @relation(fields: [CollegeID], references: [CollegeID], onDelete: Cascade)
+  ActivityStatus   ActivityStatuses @relation(fields: [ActivityStatusID], references: [ActivityStatusID])
+  Departments      Departments[]
+
+  @@unique([CollegeID, InstituteCode])
+  @@index([CollegeID])
+}
+
 model Departments {
   DepartmentID     Int              @id @default(autoincrement())
   DepartmentSID    String           @unique
   CollegeID        Int
+  InstituteID      Int?
   DepartmentName   String
   DepartmentCode   String?
   Description      String?
@@ -86,12 +108,14 @@ model Departments {
   CreatedAt        DateTime         @default(now())
   UpdatedAt        DateTime         @updatedAt
   College          Colleges         @relation(fields: [CollegeID], references: [CollegeID], onDelete: Cascade)
+  Institute        Institutes?      @relation(fields: [InstituteID], references: [InstituteID], onDelete: SetNull)
   ActivityStatus   ActivityStatuses @relation(fields: [ActivityStatusID], references: [ActivityStatusID])
   Students         Students[]
   Mentors          Mentors[]
 
-  @@unique([CollegeID, DepartmentName])
+  @@unique([CollegeID, InstituteID, DepartmentName])
   @@index([CollegeID])
+  @@index([InstituteID])
 }
 
 model Users {

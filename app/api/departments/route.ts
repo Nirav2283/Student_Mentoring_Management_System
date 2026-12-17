@@ -24,13 +24,21 @@ export async function GET(req: Request) {
         CollegeID: sessionUser.CollegeID,
         ...(activeOnly ? { ActivityStatusID: ActivityStatusIds.ACTIVE } : {}),
       },
-      orderBy: { DepartmentName: "asc" },
+      orderBy: [{ DepartmentName: "asc" }],
       select: {
         DepartmentSID: true,
         DepartmentName: true,
         DepartmentCode: true,
         Description: true,
         ActivityStatusID: true,
+        Institute: {
+          select: {
+            InstituteSID: true,
+            InstituteName: true,
+            InstituteCode: true,
+            DegreeName: true,
+          },
+        },
         _count: {
           select: {
             Students: true,
@@ -46,6 +54,14 @@ export async function GET(req: Request) {
       DepartmentCode: d.DepartmentCode,
       Description: d.Description,
       IsActive: d.ActivityStatusID === ActivityStatusIds.ACTIVE,
+      Institute: d.Institute
+        ? {
+            InstituteSID: d.Institute.InstituteSID,
+            InstituteName: d.Institute.InstituteName,
+            InstituteCode: d.Institute.InstituteCode,
+            DegreeName: d.Institute.DegreeName,
+          }
+        : null,
       _count: {
         student: d._count.Students,
         mentor: d._count.Mentors,
@@ -87,12 +103,28 @@ export async function POST(req: Request) {
       );
     }
 
-    const { DepartmentName, DepartmentCode, Description, IsActive } = parsed.data;
+    const { InstituteSID, DepartmentName, DepartmentCode, Description, IsActive } = parsed.data;
+
+    let instituteId: number | null = null;
+    if (InstituteSID) {
+      const institute = await prisma.institutes.findFirst({
+        where: { InstituteSID, CollegeID: sessionUser.CollegeID },
+        select: { InstituteID: true },
+      });
+      if (!institute) {
+        return NextResponse.json(
+          { success: false, message: "Selected institute / programme not found" },
+          { status: 400 }
+        );
+      }
+      instituteId = institute.InstituteID;
+    }
 
     const created = await prisma.departments.create({
       data: {
         DepartmentSID: generateUniqueSID(SchemaCodes.Department),
         CollegeID: sessionUser.CollegeID,
+        InstituteID: instituteId,
         DepartmentName,
         DepartmentCode: DepartmentCode ?? null,
         Description: Description ?? null,
@@ -105,6 +137,14 @@ export async function POST(req: Request) {
         DepartmentCode: true,
         Description: true,
         ActivityStatusID: true,
+        Institute: {
+          select: {
+            InstituteSID: true,
+            InstituteName: true,
+            InstituteCode: true,
+            DegreeName: true,
+          },
+        },
         _count: {
           select: {
             Students: true,
@@ -120,6 +160,14 @@ export async function POST(req: Request) {
       DepartmentCode: created.DepartmentCode,
       Description: created.Description,
       IsActive: created.ActivityStatusID === ActivityStatusIds.ACTIVE,
+      Institute: created.Institute
+        ? {
+            InstituteSID: created.Institute.InstituteSID,
+            InstituteName: created.Institute.InstituteName,
+            InstituteCode: created.Institute.InstituteCode,
+            DegreeName: created.Institute.DegreeName,
+          }
+        : null,
       _count: {
         student: created._count.Students,
         mentor: created._count.Mentors,

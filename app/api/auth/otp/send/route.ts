@@ -95,17 +95,28 @@ export async function POST(req: Request) {
       }
     }
 
+    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
+      console.error("OTP send aborted: EMAIL_USER or EMAIL_PASS is not configured.");
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Email service is not configured on the server. Please contact your administrator.",
+        },
+        { status: 500 }
+      );
+    }
+
     const otp = generateOtpCode();
     const otpHash = hashOtpCode(user.Email, otp);
     const expiresAt = new Date(now.getTime() + OTP_EXPIRY_MS);
 
-    await prisma.$transaction(async (tx) => {
+    const createdOtp = await prisma.$transaction(async (tx) => {
       await tx.loginOtps.updateMany({
         where: { UserID: user.UserID, ConsumedAt: null },
         data: { ConsumedAt: now },
       });
 
-      await tx.loginOtps.create({
+      return tx.loginOtps.create({
         data: {
           OtpSID: generateUniqueSID(SchemaCodes.LoginOtp),
           UserID: user.UserID,
@@ -117,7 +128,18 @@ export async function POST(req: Request) {
       });
     });
 
-    await sendLoginOtpEmail(user.Email, user.Name, otp);
+    try {
+      await sendLoginOtpEmail(user.Email, user.Name, otp);
+    } catch (mailErr) {
+      // Mark the un-sent OTP consumed so the user is not blocked by the 60s resend cooldown
+      await prisma.loginOtps
+        .update({
+          where: { OtpID: createdOtp.OtpID },
+          data: { ConsumedAt: new Date() },
+        })
+        .catch(() => undefined);
+      throw mailErr;
+    }
 
     return NextResponse.json({
       success: true,
@@ -126,8 +148,15 @@ export async function POST(req: Request) {
     });
   } catch (err) {
     console.error("Failed to send login OTP:", err);
+    const devDetail =
+      process.env.NODE_ENV !== "production" && err instanceof Error
+        ? ` (${err.message})`
+        : "";
     return NextResponse.json(
-      { success: false, message: "Unable to send OTP right now. Please try again." },
+      {
+        success: false,
+        message: `Unable to send OTP right now. Please try again.${devDetail}`,
+      },
       { status: 500 }
     );
   }

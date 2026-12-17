@@ -2,6 +2,7 @@ import crypto from "crypto";
 
 export const SchemaCodes = {
   College: "COL",
+  Institute: "INS",
   Department: "DEP",
   User: "USR",
   Student: "STU",

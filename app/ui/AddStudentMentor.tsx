@@ -1,6 +1,7 @@
 "use client";
 import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { Label } from "@/app/components/ui/label";
@@ -178,6 +179,16 @@ export default function AddStudentMentor({
   photoSlot,
   footerSlot,
 }: UniversalFormProps) {
+  const router = useRouter();
+
+  const handleCancel = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push(breadcrumbHref);
+    }
+  };
+
   return (
     <div className="bg-background text-foreground font-sans min-h-screen flex flex-col">
       <main className="flex-grow flex flex-col items-center justify-center p-4 py-8 sm:py-12 relative">
@@ -258,7 +269,13 @@ export default function AddStudentMentor({
                 {footerSlot}
 
                 <div className="pt-4 flex gap-3">
-                  <Button variant="outline" type="button" disabled={isLoading} className="flex-1">
+                  <Button
+                    variant="outline"
+                    type="button"
+                    disabled={isLoading}
+                    onClick={handleCancel}
+                    className="flex-1"
+                  >
                     Cancel
                   </Button>
                   <Button type="submit" disabled={isLoading} className="flex-[2] gap-2">

@@ -53,11 +53,27 @@ export async function PATCH(
       );
     }
 
-    const { DepartmentName, DepartmentCode, Description, IsActive } = parsed.data;
+    const { InstituteSID, DepartmentName, DepartmentCode, Description, IsActive } = parsed.data;
+
+    let instituteId: number | null = null;
+    if (InstituteSID) {
+      const institute = await prisma.institutes.findFirst({
+        where: { InstituteSID, CollegeID: sessionUser.CollegeID },
+        select: { InstituteID: true },
+      });
+      if (!institute) {
+        return NextResponse.json(
+          { success: false, message: "Selected institute / programme not found" },
+          { status: 400 }
+        );
+      }
+      instituteId = institute.InstituteID;
+    }
 
     const updated = await prisma.departments.update({
       where: { DepartmentID: existing.DepartmentID },
       data: {
+        InstituteID: instituteId,
         DepartmentName,
         DepartmentCode: DepartmentCode ?? null,
         Description: Description ?? null,
@@ -74,6 +90,14 @@ export async function PATCH(
         DepartmentCode: true,
         Description: true,
         ActivityStatusID: true,
+        Institute: {
+          select: {
+            InstituteSID: true,
+            InstituteName: true,
+            InstituteCode: true,
+            DegreeName: true,
+          },
+        },
         _count: {
           select: {
             Students: true,
@@ -89,6 +113,14 @@ export async function PATCH(
       DepartmentCode: updated.DepartmentCode,
       Description: updated.Description,
       IsActive: updated.ActivityStatusID === ActivityStatusIds.ACTIVE,
+      Institute: updated.Institute
+        ? {
+            InstituteSID: updated.Institute.InstituteSID,
+            InstituteName: updated.Institute.InstituteName,
+            InstituteCode: updated.Institute.InstituteCode,
+            DegreeName: updated.Institute.DegreeName,
+          }
+        : null,
       _count: {
         student: updated._count.Students,
         mentor: updated._count.Mentors,

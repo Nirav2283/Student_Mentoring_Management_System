@@ -36,6 +36,7 @@ import {
 } from "@/app/components/ui/alert-dialog";
 import { EmptyState } from "@/app/components/EmptyState";
 import { PaginationBar } from "@/app/components/PaginationBar";
+import { ThemedSelect } from "@/app/components/ui/themed-select";
 import {
   Building2,
   Plus,
@@ -48,12 +49,20 @@ import {
   GraduationCap,
 } from "lucide-react";
 
+export interface InstituteOption {
+  InstituteSID: string;
+  InstituteName: string;
+  InstituteCode: string;
+  DegreeName: string | null;
+}
+
 export interface DepartmentRow {
   DepartmentSID: string;
   DepartmentName: string;
   DepartmentCode: string | null;
   Description: string | null;
   IsActive: boolean;
+  Institute: InstituteOption | null;
   _count: {
     student: number;
     mentor: number;
@@ -62,8 +71,10 @@ export interface DepartmentRow {
 
 export default function DepartmentsClient({
   initialDepartments,
+  institutes,
 }: {
   initialDepartments: DepartmentRow[];
+  institutes: InstituteOption[];
 }) {
   const router = useRouter();
   const [departments, setDepartments] = useState<DepartmentRow[]>(initialDepartments);
@@ -76,6 +87,7 @@ export default function DepartmentsClient({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const [form, setForm] = useState({
+    InstituteSID: "",
     DepartmentName: "",
     DepartmentCode: "",
     Description: "",
@@ -89,6 +101,9 @@ export default function DepartmentsClient({
       (d) =>
         d.DepartmentName.toLowerCase().includes(q) ||
         (d.DepartmentCode || "").toLowerCase().includes(q) ||
+        (d.Institute?.InstituteCode || "").toLowerCase().includes(q) ||
+        (d.Institute?.InstituteName || "").toLowerCase().includes(q) ||
+        (d.Institute?.DegreeName || "").toLowerCase().includes(q) ||
         (d.Description || "").toLowerCase().includes(q)
     );
   }, [departments, searchQuery]);
@@ -97,6 +112,7 @@ export default function DepartmentsClient({
     setEditingSid(null);
     setFieldErrors({});
     setForm({
+      InstituteSID: "",
       DepartmentName: "",
       DepartmentCode: "",
       Description: "",
@@ -109,6 +125,7 @@ export default function DepartmentsClient({
     setEditingSid(dept.DepartmentSID);
     setFieldErrors({});
     setForm({
+      InstituteSID: dept.Institute?.InstituteSID ?? "",
       DepartmentName: dept.DepartmentName,
       DepartmentCode: dept.DepartmentCode ?? "",
       Description: dept.Description ?? "",
@@ -263,6 +280,35 @@ export default function DepartmentsClient({
           </CardHeader>
           <CardContent>
             <form noValidate onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="dept-institute">
+                  Institute / Programme (Optional)
+                </Label>
+                <ThemedSelect
+                  value={form.InstituteSID}
+                  onChange={(val) =>
+                    setForm({ ...form, InstituteSID: val })
+                  }
+                  placeholder="Select Institute / Programme..."
+                  searchPlaceholder="Search institutes..."
+                  searchable
+                  options={[
+                    { value: "", label: "No Institute (College-wide)" },
+                    ...institutes.map((ins) => ({
+                      value: ins.InstituteSID,
+                      label: `${ins.InstituteCode} — ${ins.InstituteName}${
+                        ins.DegreeName ? ` (${ins.DegreeName})` : ""
+                      }`,
+                    })),
+                  ]}
+                />
+                {fieldErrors.InstituteSID && (
+                  <p className="text-xs text-destructive font-medium">
+                    {fieldErrors.InstituteSID}
+                  </p>
+                )}
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="dept-name">
@@ -435,6 +481,7 @@ export default function DepartmentsClient({
                 <TableHeader>
                   <TableRow className="bg-muted/50">
                     <TableHead>Department</TableHead>
+                    <TableHead>Institute / Program</TableHead>
                     <TableHead>Code</TableHead>
                     <TableHead>Students</TableHead>
                     <TableHead>Mentors</TableHead>
@@ -458,6 +505,22 @@ export default function DepartmentsClient({
                           <div className="text-xs text-muted-foreground max-w-md truncate">
                             {dept.Description}
                           </div>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {dept.Institute ? (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant="secondary" className="font-bold">
+                              {dept.Institute.InstituteCode}
+                            </Badge>
+                            {dept.Institute.DegreeName && (
+                              <span className="text-xs text-muted-foreground">
+                                {dept.Institute.DegreeName}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
                         )}
                       </TableCell>
                       <TableCell>

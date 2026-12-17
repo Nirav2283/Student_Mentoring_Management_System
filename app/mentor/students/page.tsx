@@ -31,7 +31,18 @@ export default async function StudentListPage() {
         select: {
           StudentSID: true,
           EnrollmentNo: true,
-          Department: { select: { DepartmentName: true } },
+          Department: {
+            select: {
+              DepartmentName: true,
+              Institute: {
+                select: {
+                  InstituteCode: true,
+                  InstituteName: true,
+                  DegreeName: true,
+                },
+              },
+            },
+          },
           CurrentSem: true,
           User: { select: { Name: true, MobileNo: true, ProfileImagePath: true } },
         },
@@ -73,6 +84,9 @@ export default async function StudentListPage() {
       EnrollmentNo: item.Student.EnrollmentNo,
       MobileNo: item.Student.User.MobileNo ?? null,
       Department: item.Student.Department?.DepartmentName ?? null,
+      InstituteCode: item.Student.Department?.Institute?.InstituteCode ?? null,
+      InstituteName: item.Student.Department?.Institute?.InstituteName ?? null,
+      DegreeName: item.Student.Department?.Institute?.DegreeName ?? null,
       CurrentSem: item.Student.CurrentSem,
       pairingStatus: isUpcomingPairing ? ("UPCOMING" as const) : ("ACTIVE" as const),
       fromDate: item.FromDate.toISOString(),

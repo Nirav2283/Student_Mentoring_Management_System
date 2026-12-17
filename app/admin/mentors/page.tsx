@@ -65,7 +65,18 @@ export default async function MentorListPage(props: {
           ProfileImagePath: true,
         },
       },
-      Department: { select: { DepartmentName: true } },
+      Department: {
+        select: {
+          DepartmentName: true,
+          Institute: {
+            select: {
+              InstituteCode: true,
+              InstituteName: true,
+              DegreeName: true,
+            },
+          },
+        },
+      },
       Education: true,
       CreatedAt: true,
     },
@@ -127,7 +138,8 @@ export default async function MentorListPage(props: {
             <TableHeader>
               <TableRow className="bg-muted/50">
                 <TableHead>Mentor Details</TableHead>
-                <TableHead>Designation</TableHead>
+                <TableHead>Institute</TableHead>
+                <TableHead>Departments</TableHead>
                 <TableHead>Contact Info</TableHead>
                 <TableHead>Account Status</TableHead>
                 <TableHead>Registration Date</TableHead>
@@ -155,6 +167,22 @@ export default async function MentorListPage(props: {
 
                         </div>
                       </div>
+                    </TableCell>
+                    <TableCell>
+                      {mentor.Department?.Institute ? (
+                        <div className="flex flex-col items-start gap-0.5" title={mentor.Department.Institute.InstituteName}>
+                          <Badge variant="secondary" className="font-bold">
+                            {mentor.Department.Institute.InstituteCode}
+                          </Badge>
+                          {mentor.Department.Institute.DegreeName && (
+                            <span className="text-xs text-muted-foreground">
+                              {mentor.Department.Institute.DegreeName}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
                     </TableCell>
                     <TableCell>
                       <div className="text-sm text-foreground font-semibold">{mentor.Department?.DepartmentName?.toUpperCase() || "UNASSIGNED"}</div>

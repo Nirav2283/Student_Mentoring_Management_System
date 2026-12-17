@@ -117,7 +117,11 @@ export default function EditMentorPage({ params }: { params: Promise<{ id: strin
           );
           setDepartmentOptions(
             activeOrAssigned.map((d: any) => ({
-              label: d.DepartmentName,
+              label: d.Institute
+                ? `${d.DepartmentName} (${d.Institute.InstituteCode}${
+                    d.Institute.DegreeName ? ` - ${d.Institute.DegreeName}` : ""
+                  })`
+                : d.DepartmentName,
               value: d.DepartmentSID,
             }))
           );

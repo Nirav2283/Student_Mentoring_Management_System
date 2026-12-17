@@ -40,7 +40,11 @@ export default function AddMentorPage() {
         if (data.success && Array.isArray(data.departments)) {
           setDepartmentOptions(
             data.departments.map((d: any) => ({
-              label: d.DepartmentName,
+              label: d.Institute
+                ? `${d.DepartmentName} (${d.Institute.InstituteCode}${
+                    d.Institute.DegreeName ? ` - ${d.Institute.DegreeName}` : ""
+                  })`
+                : d.DepartmentName,
               value: d.DepartmentSID,
             }))
           );

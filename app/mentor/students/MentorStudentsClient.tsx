@@ -27,6 +27,9 @@ export interface MentorAssignedStudent {
   EnrollmentNo: string;
   MobileNo?: string | null;
   Department: string | null;
+  InstituteCode?: string | null;
+  InstituteName?: string | null;
+  DegreeName?: string | null;
   CurrentSem: number | null;
   pairingStatus: "ACTIVE" | "UPCOMING";
   fromDate: string;
@@ -81,7 +84,9 @@ export default function MentorStudentsClient({
       return (
         student.StudentName.toLowerCase().includes(q) ||
         student.EnrollmentNo.toLowerCase().includes(q) ||
-        (student.Department || "").toLowerCase().includes(q)
+        (student.Department || "").toLowerCase().includes(q) ||
+        (student.InstituteCode || "").toLowerCase().includes(q) ||
+        (student.InstituteName || "").toLowerCase().includes(q)
       );
     });
   }, [students, searchQuery, departmentFilter]);
@@ -202,6 +207,7 @@ export default function MentorStudentsClient({
                   <TableRow className="bg-muted/50">
                     <TableHead>Student Name</TableHead>
                     <TableHead>Enrollment Number</TableHead>
+                    <TableHead>Institute</TableHead>
                     <TableHead>Department</TableHead>
                     <TableHead>Current Semester</TableHead>
                     <TableHead>Pairing Status</TableHead>
@@ -231,6 +237,22 @@ export default function MentorStudentsClient({
                       </TableCell>
                       <TableCell className="font-mono text-muted-foreground">
                         {student.EnrollmentNo}
+                      </TableCell>
+                      <TableCell>
+                        {student.InstituteCode ? (
+                          <div className="flex flex-col items-start gap-0.5" title={student.InstituteName || student.InstituteCode}>
+                            <Badge variant="secondary" className="font-bold">
+                              {student.InstituteCode}
+                            </Badge>
+                            {student.DegreeName && (
+                              <span className="text-[11px] text-muted-foreground">
+                                {student.DegreeName}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline">

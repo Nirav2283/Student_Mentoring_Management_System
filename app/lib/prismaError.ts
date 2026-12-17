@@ -45,6 +45,14 @@ export function getSafePrismaConflict(err: unknown): SafePrismaConflict | null {
     };
   }
 
+  if (targetStr.includes("institutecode") || msgLower.includes("institutecode")) {
+    return {
+      status: 409,
+      field: "InstituteCode",
+      message: "An institute / programme with this code already exists in your college.",
+    };
+  }
+
   if (
     targetStr.includes("departmentname") ||
     targetStr.includes("uq_department_college_name") ||
@@ -53,7 +61,7 @@ export function getSafePrismaConflict(err: unknown): SafePrismaConflict | null {
     return {
       status: 409,
       field: "DepartmentName",
-      message: "A department with this name already exists in your college.",
+      message: "A department with this name already exists in this institute / programme.",
     };
   }
 

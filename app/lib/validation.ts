@@ -96,7 +96,42 @@ export const departmentSidSchema = createSidSchema(
   SchemaCodes.Department
 );
 
+export const instituteSidSchema = createSidSchema(
+  "Please select an institute / programme",
+  "Please select a valid institute / programme",
+  SchemaCodes.Institute
+);
+
+export const InstituteFormSchema = z.object({
+  InstituteName: z
+    .string()
+    .trim()
+    .min(2, "Institute / programme name must be at least 2 characters")
+    .max(150, "Institute / programme name must not exceed 150 characters"),
+  InstituteCode: z
+    .string()
+    .trim()
+    .min(2, "Institute code must be at least 2 characters")
+    .max(20, "Institute code must not exceed 20 characters")
+    .regex(
+      /^[a-zA-Z0-9_-]+$/,
+      "Institute code can only contain letters, numbers, hyphens, and underscores"
+    ),
+  DegreeName: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .trim()
+      .min(2, "Degree / programme level must be at least 2 characters")
+      .max(100, "Degree / programme level must not exceed 100 characters")
+      .optional()
+  ),
+  Description: optionalDescriptionSchema,
+  IsActive: z.boolean().optional().default(true),
+});
+
 export const DepartmentFormSchema = z.object({
+  InstituteSID: z.preprocess(emptyToUndefined, instituteSidSchema.optional()),
   DepartmentName: departmentSchema,
   DepartmentCode: z.preprocess(
     emptyToUndefined,

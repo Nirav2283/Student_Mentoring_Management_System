@@ -73,6 +73,8 @@ export default async function StudentListPage(props: {
       { User: { Name: { contains: query, mode: "insensitive" as const } } },
       { User: { Email: { contains: query, mode: "insensitive" as const } } },
       { Department: { DepartmentName: { contains: query, mode: "insensitive" as const } } },
+      { Department: { Institute: { InstituteCode: { contains: query, mode: "insensitive" as const } } } },
+      { Department: { Institute: { InstituteName: { contains: query, mode: "insensitive" as const } } } },
       { EnrollmentNo: { contains: query, mode: "insensitive" as const } },
       ...(query ? [{ StudentSID: { contains: query, mode: "insensitive" as const } }] : []),
     ],
@@ -92,7 +94,18 @@ export default async function StudentListPage(props: {
       ActivityStatusID: true,
       CurrentSem: true,
       User: { select: { Name: true, Email: true, AccountStatusID: true, ProfileImagePath: true } },
-      Department: { select: { DepartmentName: true } },
+      Department: {
+        select: {
+          DepartmentName: true,
+          Institute: {
+            select: {
+              InstituteCode: true,
+              InstituteName: true,
+              DegreeName: true,
+            },
+          },
+        },
+      },
       StudentMentors: {
         where: { OR: [{ ToDate: null }, { ToDate: { gt: new Date() } }] },
         orderBy: { CreatedAt: "desc" },
@@ -164,6 +177,7 @@ export default async function StudentListPage(props: {
             <TableHeader>
               <TableRow className="bg-muted/50">
                 <TableHead>Student Details</TableHead>
+                <TableHead>Institute</TableHead>
                 <TableHead>Department</TableHead>
                 <TableHead>Mentor</TableHead>
                 <TableHead>Status</TableHead>
@@ -193,6 +207,22 @@ export default async function StudentListPage(props: {
                         <div className="text-xs text-muted-foreground">{student.User.Email}</div>
                       </div>
                     </div>
+                  </TableCell>
+                  <TableCell>
+                    {student.Department?.Institute ? (
+                      <div className="flex flex-col items-start gap-0.5" title={student.Department.Institute.InstituteName}>
+                        <Badge variant="secondary" className="font-bold">
+                          {student.Department.Institute.InstituteCode}
+                        </Badge>
+                        {student.Department.Institute.DegreeName && (
+                          <span className="text-xs text-muted-foreground">
+                            {student.Department.Institute.DegreeName}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">—</span>
+                    )}
                   </TableCell>
                   <TableCell>
                     <div className="text-sm text-foreground font-medium">{student.Department?.DepartmentName || "Unassigned"}</div>
