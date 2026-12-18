@@ -73,6 +73,10 @@ export function NavigationProgressProvider({
       if (target.pathname === current.pathname && target.search === current.search) {
         return;
       }
+      if (current.pathname === "/" || target.pathname === "/") {
+        router.push(href);
+        return;
+      }
       startNavigation();
       router.push(href);
     },
@@ -103,6 +107,9 @@ export function NavigationProgressProvider({
       }
 
       const destination = new URL(link.href, window.location.href);
+      if (window.location.pathname === "/" || destination.pathname === "/") {
+        return;
+      }
       const isSameOrigin = destination.origin === window.location.origin;
       const isDifferentRoute =
         destination.pathname !== window.location.pathname ||
@@ -114,6 +121,10 @@ export function NavigationProgressProvider({
     };
 
     const handlePopState = () => {
+      if (window.location.pathname === "/") {
+        stopNavigation();
+        return;
+      }
       startNavigation();
     };
 
