@@ -31,7 +31,7 @@ export function Navbar() {
               width={144}
               height={38}
               priority
-              sizes="144px"
+              unoptimized
               className="h-8 w-auto object-contain sm:h-9"
             />
           </Link>
@@ -66,20 +66,22 @@ export function Navbar() {
           </a>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setMobileOpen((prev) => !prev)}
-          aria-expanded={mobileOpen}
-          aria-controls="mobile-nav"
-          aria-label={mobileOpen ? "Close menu" : "Open menu"}
-          className="m-btn-secondary !min-h-[42px] !px-2.5 md:hidden"
-        >
-          {mobileOpen ? (
-            <X className="size-5" aria-hidden="true" />
-          ) : (
-            <Menu className="size-5" aria-hidden="true" />
-          )}
-        </button>
+        <div className="md:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            aria-expanded={mobileOpen}
+            aria-controls="mobile-nav"
+            aria-label={mobileOpen ? "Close menu" : "Open menu"}
+            className="m-btn-secondary !min-h-[42px] !px-2.5"
+          >
+            {mobileOpen ? (
+              <X className="size-5" aria-hidden="true" />
+            ) : (
+              <Menu className="size-5" aria-hidden="true" />
+            )}
+          </button>
+        </div>
       </div>
 
       {mobileOpen && (

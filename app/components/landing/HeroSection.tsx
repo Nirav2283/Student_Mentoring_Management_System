@@ -76,7 +76,7 @@ export function HeroSection() {
               width={1440}
               height={900}
               priority
-              sizes="(max-width: 1024px) 100vw, 56vw"
+              unoptimized
               className="h-auto w-full object-contain"
             />
           </div>

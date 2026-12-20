@@ -174,7 +174,7 @@ export function ProductShowcase() {
                 alt={currentView.alt}
                 width={1440}
                 height={900}
-                sizes="(max-width: 1024px) 100vw, 62vw"
+                unoptimized
                 className="max-h-[540px] h-auto w-full object-contain"
               />
             </motion.div>

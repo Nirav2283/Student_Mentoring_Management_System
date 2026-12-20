@@ -297,7 +297,7 @@ export function Footer({ onOpenVideo }: { onOpenVideo: () => void }) {
             alt="Mentora"
             width={136}
             height={36}
-            sizes="136px"
+            unoptimized
             className="h-8 w-auto object-contain"
           />
           <p className="text-sm" style={{ color: "var(--m-muted)" }}>
