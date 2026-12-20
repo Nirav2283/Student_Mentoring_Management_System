@@ -18,8 +18,9 @@ const geistMono = Geist_Mono({
 export const preferredRegion = "bom1";
 
 export const metadata: Metadata = {
-  title: "Mentora",
-  description: "Mentoring Management System",
+  title: "Mentora — Student Mentoring Management System for Colleges & Universities",
+  description:
+    "Manage institute hierarchies, bulk CSV student imports, mentor assignments, AI voice check-ins, attendance logs, multilingual WhatsApp parent summaries, and printable mentoring records.",
   icons: {
     icon: "/Mentora_Logo.svg",
     shortcut: "/Mentora_Logo.svg",
@@ -33,6 +34,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
+      <head>
+        <link
+          rel="stylesheet"
+          href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap"
+        />
+      </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
