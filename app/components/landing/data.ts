@@ -60,21 +60,21 @@ export const SHOWCASE_TABS: ShowcaseTab[] = [
       {
         id: "overview",
         label: "Console overview",
-        src: "/landing/product-placeholder.png",
+        src: "/landing/product-placeholder.webp",
         alt: "Mentora Admin Console dashboard with student totals, upcoming mentoring reminders, weekly activity chart, and AI assistant",
         caption: "Admin Console overview with reminders, weekly mentoring activity, and AI stats assistant.",
       },
       {
         id: "institutes",
         label: "Institutes & Programs",
-        src: "/landing/Institutes.png",
+        src: "/landing/Institutes.webp",
         alt: "Mentora Institutes and Programs management table showing codes, degrees, department counts, and status",
         caption: "Manage separate institutes and degree programmes under one campus account.",
       },
       {
         id: "departments",
         label: "Departments",
-        src: "/landing/Departments.png",
+        src: "/landing/Departments.webp",
         alt: "Mentora Departments list showing student counts, mentor counts, and active status per department",
         caption: "Track student and mentor distribution across every academic department.",
       },
@@ -90,7 +90,7 @@ export const SHOWCASE_TABS: ShowcaseTab[] = [
       {
         id: "reports",
         label: "Attendance & trends",
-        src: "/landing/Reports.png",
+        src: "/landing/Reports.webp",
         alt: "Mentora mentoring sessions per month trend chart and attendance breakdown donut showing present, absent, and pending counts",
         caption: "Yearly mentoring trend comparison alongside live attendance breakdown.",
         note: "Shown from the live reporting view. Dedicated mentor caseload screenshot can be added here when captured.",
@@ -98,7 +98,7 @@ export const SHOWCASE_TABS: ShowcaseTab[] = [
       {
         id: "print",
         label: "Printable record",
-        src: "/landing/Print.png",
+        src: "/landing/Print.webp",
         alt: "Mentora official printable student mentoring record sheet with session log table and signature lines for Student, Mentor, and HOD or Dean",
         caption: "Signature-ready mentoring dossier with session logs and approval lines.",
       },
@@ -114,7 +114,7 @@ export const SHOWCASE_TABS: ShowcaseTab[] = [
       {
         id: "ai-voice",
         label: "AI voice check-in",
-        src: "/landing/MentoraAI.png",
+        src: "/landing/MentoraAI.webp",
         alt: "Mentora AI live voice pre-mentoring call screen showing student microphone controls and live transcript subtitles",
         caption: "Live voice pre-mentoring call with subtitles and session history.",
         note: "Student dashboard home screenshot can be added as an additional view when captured.",

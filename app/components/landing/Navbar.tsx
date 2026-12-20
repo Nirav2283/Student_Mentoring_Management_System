@@ -26,7 +26,7 @@ export function Navbar() {
             aria-label="Mentora home"
           >
             <Image
-              src="/Mentora.png"
+              src="/Mentora.webp"
               alt="Mentora"
               width={144}
               height={38}

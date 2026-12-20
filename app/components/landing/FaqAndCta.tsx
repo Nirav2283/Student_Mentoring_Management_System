@@ -293,7 +293,7 @@ export function Footer({ onOpenVideo }: { onOpenVideo: () => void }) {
           style={{ borderColor: "var(--m-rule)" }}
         >
           <Image
-            src="/Mentora.png"
+            src="/Mentora.webp"
             alt="Mentora"
             width={136}
             height={36}
@@ -449,7 +449,7 @@ export function VideoModal({
               <video
                 controls
                 preload="metadata"
-                poster="/landing/product-placeholder.png"
+                poster="/landing/product-placeholder.webp"
                 src="/mentora-demo.mp4"
                 className="h-full w-full object-contain"
               />
