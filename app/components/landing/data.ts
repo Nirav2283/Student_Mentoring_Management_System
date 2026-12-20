@@ -60,7 +60,7 @@ export const SHOWCASE_TABS: ShowcaseTab[] = [
       {
         id: "overview",
         label: "Console overview",
-        src: "/landing/product-placeholder.webp",
+        src: "/landing/AdminDashboard.webp",
         alt: "Mentora Admin Console dashboard with student totals, upcoming mentoring reminders, weekly activity chart, and AI assistant",
         caption: "Admin Console overview with reminders, weekly mentoring activity, and AI stats assistant.",
       },
@@ -78,22 +78,42 @@ export const SHOWCASE_TABS: ShowcaseTab[] = [
         alt: "Mentora Departments list showing student counts, mentor counts, and active status per department",
         caption: "Track student and mentor distribution across every academic department.",
       },
+      {
+        id: "reports",
+        label: "Reports & Stats",
+        src: "/landing/Reports.webp",
+        alt: "Reports and stats",
+        caption: "Yearly trend comparison attendance distribution and generation of reports in tabular format as well as pdf format"
+      },
+      {
+        id: "assignmentors",
+        label: "Assign Mentors",
+        src: "/landing/Assignmentor.webp",
+        alt: "Assign mentors",
+        caption: "Assign mentors to students Easy and efficient mentor assignment process."
+      }
     ],
   },
   {
     id: "mentor",
     label: "Mentor dashboard",
-    headline: "Review attendance trends and print official mentoring dossiers",
+    headline: "Take mentoring Sessions and print official mentoring dossiers",
     description:
-      "Track monthly and yearly mentoring sessions, review participation rates, and export clean signature-ready student records for HOD or dean sign-off.",
+      "Take mentoring Sessions, Track monthly and yearly mentoring sessions, review participation rates, and export clean signature-ready student records for HOD or dean sign-off.",
     views: [
       {
-        id: "reports",
-        label: "Attendance & trends",
-        src: "/landing/Reports.webp",
-        alt: "Mentora mentoring sessions per month trend chart and attendance breakdown donut showing present, absent, and pending counts",
-        caption: "Yearly mentoring trend comparison alongside live attendance breakdown.",
-        note: "Shown from the live reporting view. Dedicated mentor caseload screenshot can be added here when captured.",
+        id: "overview",
+        label: "Console overview",
+        src: "/landing/MentorDashboard.webp",
+        alt: "Mentora Mentor Console dashboard with Active mentees, upcoming pairings, upcoming meetings, and pending mentoring.",
+        caption: "Mentor console with upcoming mentoring , pending students and upcoming pairing lists and counts.",
+      },
+      {
+        id: "recordsession",
+        label: "Record Mentoring Session",
+        src: "/landing/RecordSession.webp",
+        alt: "Record Mentoring session",
+        caption: "Record Session of students select students and fill the form of according to student progress.",
       },
       {
         id: "print",
@@ -112,12 +132,25 @@ export const SHOWCASE_TABS: ShowcaseTab[] = [
       "Before meeting their faculty mentor, students speak with Mentora AI to surface coursework challenges, goals, and discussion topics with live subtitles.",
     views: [
       {
+        id: "overview",
+        label: "Console overview",
+        src: "/landing/StudentDashboard.webp",
+        alt: "Mentora Student dashboard displaying mentoring overview, assigned mentor, upcoming meetings, and progress summary",
+        caption: "Student dashboard with assigned mentor details, session overview, and upcoming meetings.",
+      },
+      {
         id: "ai-voice",
         label: "AI voice check-in",
         src: "/landing/MentoraAI.webp",
         alt: "Mentora AI live voice pre-mentoring call screen showing student microphone controls and live transcript subtitles",
         caption: "Live voice pre-mentoring call with subtitles and session history.",
-        note: "Student dashboard home screenshot can be added as an additional view when captured.",
+      },
+      {
+        id: "mentor-feedback",
+        label: "Mentor feedback",
+        src: "/landing/Mentorfeedback.webp",
+        alt: "Mentora student view displaying mentor feedback and session notes",
+        caption: "Student-visible constructive feedback and notes shared by the mentor after each session.",
       },
     ],
   },

@@ -3,12 +3,13 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Building2, CreditCard } from "lucide-react";
+import { LayoutDashboard, Building2, CreditCard, MessageSquareText } from "lucide-react";
 import { Button } from "@/app/components/ui/button";
 
 const NAV_ITEMS = [
   { href: "/super-admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/super-admin/colleges", label: "College Management", icon: Building2 },
+  { href: "/super-admin/demo-inquiries", label: "Demo Inquiries", icon: MessageSquareText },
   { href: "/super-admin/subscriptions", label: "Subscriptions & Plans", icon: CreditCard },
 ];
 

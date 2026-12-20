@@ -353,3 +353,20 @@ model UserSessions {
 
   @@index([UserID])
 }
+
+model DemoInquiries {
+  DemoInquiryID  Int      @id @default(autoincrement())
+  DemoInquirySID String   @unique
+  Name           String
+  Role           String
+  Institution    String
+  Email          String
+  MobileNo       String?
+  Message        String?
+  Status         String   @default("NEW")
+  CreatedAt      DateTime @default(now())
+  UpdatedAt      DateTime @updatedAt
+
+  @@index([Status])
+  @@index([CreatedAt])
+}

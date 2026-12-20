@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown, Info, Play, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronDown, Loader2, Play, X } from "lucide-react";
 import { FAQS } from "./data";
 
 export function FaqSection() {
@@ -46,9 +46,8 @@ export function FaqSection() {
                 <span>{item.q}</span>
                 <ChevronDown
                   aria-hidden="true"
-                  className={`size-4 shrink-0 transition-transform duration-200 ${
-                    isOpen ? "rotate-180" : ""
-                  }`}
+                  className={`size-4 shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""
+                    }`}
                   style={{ color: "var(--m-muted)" }}
                 />
               </button>
@@ -80,9 +79,51 @@ export function FinalCtaSection({
     name: "",
     institution: "",
     email: "",
+    mobileNo: "",
+    message: "",
     role: "Principal / Dean",
   });
-  const [submittedNotice, setSubmittedNotice] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setErrorMsg(null);
+    setSubmittedEmail(null);
+
+    try {
+      const res = await fetch("/api/demo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        message?: string;
+      } | null;
+
+      if (!res.ok || !data?.success) {
+        setErrorMsg(data?.message || "Could not submit your request. Please try again.");
+        return;
+      }
+
+      setSubmittedEmail(form.email);
+      setForm({
+        name: "",
+        institution: "",
+        email: "",
+        mobileNo: "",
+        message: "",
+        role: "Principal / Dean",
+      });
+    } catch {
+      setErrorMsg("Network error. Please check your connection and try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <section
@@ -135,11 +176,7 @@ export function FinalCtaSection({
         </div>
 
         <form
-          data-endpoint=""
-          onSubmit={(e) => {
-            e.preventDefault();
-            setSubmittedNotice(true);
-          }}
+          onSubmit={handleSubmit}
           className="m-sheet space-y-4 p-6 sm:p-8"
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -156,10 +193,12 @@ export function FinalCtaSection({
                 name="name"
                 type="text"
                 required
+                disabled={submitting}
                 placeholder="Dr. Rajesh Mehta"
                 value={form.name}
                 onChange={(e) => {
-                  setSubmittedNotice(false);
+                  setErrorMsg(null);
+                  setSubmittedEmail(null);
                   setForm({ ...form, name: e.target.value });
                 }}
                 className="m-input"
@@ -177,9 +216,11 @@ export function FinalCtaSection({
               <select
                 id="demo-role"
                 name="role"
+                disabled={submitting}
                 value={form.role}
                 onChange={(e) => {
-                  setSubmittedNotice(false);
+                  setErrorMsg(null);
+                  setSubmittedEmail(null);
                   setForm({ ...form, role: e.target.value });
                 }}
                 className="m-input"
@@ -206,71 +247,144 @@ export function FinalCtaSection({
               name="institution"
               type="text"
               required
+              disabled={submitting}
               placeholder="Institute or University name"
               value={form.institution}
               onChange={(e) => {
-                setSubmittedNotice(false);
+                setErrorMsg(null);
+                setSubmittedEmail(null);
                 setForm({ ...form, institution: e.target.value });
               }}
               className="m-input"
             />
           </div>
 
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="demo-email"
+                className="mb-1.5 block text-sm font-medium"
+                style={{ color: "var(--m-ink)" }}
+              >
+                Official email address
+              </label>
+              <input
+                id="demo-email"
+                name="email"
+                type="email"
+                required
+                disabled={submitting}
+                placeholder="name@college.edu"
+                value={form.email}
+                onChange={(e) => {
+                  setErrorMsg(null);
+                  setSubmittedEmail(null);
+                  setForm({ ...form, email: e.target.value });
+                }}
+                className="m-input"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="demo-mobile"
+                className="mb-1.5 block text-sm font-medium"
+                style={{ color: "var(--m-ink)" }}
+              >
+                Mobile number{" "}
+                <span className="font-normal" style={{ color: "var(--m-muted)" }}>
+                  (optional)
+                </span>
+              </label>
+              <input
+                id="demo-mobile"
+                name="mobileNo"
+                type="tel"
+                disabled={submitting}
+                placeholder="+91 98765 43210"
+                value={form.mobileNo}
+                onChange={(e) => {
+                  setErrorMsg(null);
+                  setSubmittedEmail(null);
+                  setForm({ ...form, mobileNo: e.target.value });
+                }}
+                className="m-input"
+              />
+            </div>
+          </div>
+
           <div>
             <label
-              htmlFor="demo-email"
+              htmlFor="demo-message"
               className="mb-1.5 block text-sm font-medium"
               style={{ color: "var(--m-ink)" }}
             >
-              Official email address
+              Message or requirements{" "}
+              <span className="font-normal" style={{ color: "var(--m-muted)" }}>
+                (optional)
+              </span>
             </label>
-            <input
-              id="demo-email"
-              name="email"
-              type="email"
-              required
-              placeholder="name@college.edu"
-              value={form.email}
+            <textarea
+              id="demo-message"
+              name="message"
+              rows={3}
+              disabled={submitting}
+              placeholder="Tell us about your number of departments, students, or preferred walkthrough time."
+              value={form.message}
               onChange={(e) => {
-                setSubmittedNotice(false);
-                setForm({ ...form, email: e.target.value });
+                setErrorMsg(null);
+                setSubmittedEmail(null);
+                setForm({ ...form, message: e.target.value });
               }}
-              className="m-input"
+              className="m-input min-h-[96px] py-3 resize-y"
             />
           </div>
 
-          <button type="submit" className="m-btn-primary w-full cursor-pointer">
-            Request a demo
+          <button
+            type="submit"
+            disabled={submitting}
+            className="m-btn-primary w-full cursor-pointer"
+          >
+            {submitting ? (
+              <>
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                Submitting request...
+              </>
+            ) : (
+              "Request a demo"
+            )}
           </button>
 
-          {submittedNotice ? (
+          {errorMsg && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-[6px] border border-red-300 bg-red-50 p-3.5 text-sm leading-relaxed text-red-900"
+            >
+              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {submittedEmail && (
             <div
               role="status"
               className="flex items-start gap-2.5 rounded-[6px] border p-3.5 text-sm leading-relaxed"
               style={{
-                backgroundColor: "var(--m-accent-soft)",
-                borderColor: "color-mix(in oklch, var(--m-focus) 30%, transparent)",
+                backgroundColor: "var(--m-success-soft)",
+                borderColor: "color-mix(in oklch, var(--m-success) 35%, transparent)",
                 color: "var(--m-ink)",
               }}
             >
-              <Info
+              <CheckCircle2
                 className="mt-0.5 size-4 shrink-0"
-                style={{ color: "var(--m-ink)" }}
+                style={{ color: "var(--m-success)" }}
                 aria-hidden="true"
               />
               <span>
-                Nothing was sent yet because this form is not connected to a
-                backend endpoint. Connect a demo inquiry handler before launch.
+                Demo request received. Our team will reach out to{" "}
+                <strong>{submittedEmail}</strong> shortly.
               </span>
             </div>
-          ) : (
-            <p
-              className="text-[13px] leading-relaxed"
-              style={{ color: "var(--m-muted)" }}
-            >
-              Demo form endpoint pending wiring. Existing authentication and
-              registration links are active.
-            </p>
           )}
         </form>
       </div>
@@ -449,7 +563,7 @@ export function VideoModal({
               <video
                 controls
                 preload="metadata"
-                poster="/landing/product-placeholder.webp"
+                poster="/landing/AdminDashboard.webp"
                 src="/mentora-demo.mp4"
                 className="h-full w-full object-contain"
               />

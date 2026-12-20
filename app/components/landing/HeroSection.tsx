@@ -71,7 +71,7 @@ export function HeroSection() {
             style={{ backgroundColor: "var(--m-sheet)" }}
           >
             <Image
-              src="/landing/product-placeholder.webp"
+              src="/landing/AdminDashboard.webp"
               alt="Mentora Admin Console dashboard displaying student and mentor counts, upcoming mentoring reminders, weekly mentoring activity, and the built-in AI assistant"
               width={1440}
               height={900}

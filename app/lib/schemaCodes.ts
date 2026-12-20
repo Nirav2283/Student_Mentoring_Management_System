@@ -16,6 +16,7 @@ export const SchemaCodes = {
   PasswordResetToken: "PRT",
   LoginOtp: "OTP",
   UserSession: "USS",
+  DemoInquiry: "DMI",
 } as const;
 
 export const RoleIds = {
