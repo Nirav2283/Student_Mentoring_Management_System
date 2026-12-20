@@ -1,3 +1,6 @@
+/* Hallmark · v2.0.0 · redesign: full · theme: coral (Mentora amber) · genre: modern-minimal · shape: Workbench · hero: Stage · job: demo-inquiry · nav: wordmark-links-cta · footer: mast-3col */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V4 · weakest: V, keeping Mentora amber brand; replaced Evernote collage and navy split with warm Coral stationery desk, real tabbed dashboards, and ruled institutional sections */
+
 @import "tailwindcss";
 
 /* ── Yellow & Black Theme ── */
@@ -24,6 +27,39 @@
   --radius: 0.625rem;
 
   --mentora-accent: 45 96% 53%;
+
+  /* ── Scoped Landing Page Tokens (Coral × Mentora Amber; unused by dashboards) ── */
+  --m-paper: oklch(97.4% 0.007 80);
+  --m-desk: oklch(94.6% 0.009 76);
+  --m-well: oklch(92.4% 0.011 75);
+  --m-sheet: oklch(99.4% 0.003 85);
+  --m-ink: oklch(19% 0.011 52);
+  --m-ink-2: oklch(31% 0.011 54);
+  --m-muted: oklch(46% 0.011 56);
+  --m-rule: oklch(86.8% 0.010 76);
+  --m-rule-strong: oklch(78% 0.012 72);
+  --m-accent: hsl(45 96% 53%);
+  --m-accent-hover: hsl(45 96% 60%);
+  --m-accent-active: hsl(44 95% 47%);
+  --m-accent-ink: oklch(19% 0.011 52);
+  --m-accent-soft: oklch(93.5% 0.055 88);
+  --m-success: oklch(45% 0.105 152);
+  --m-success-soft: oklch(94.5% 0.032 152);
+  --m-focus: oklch(42% 0.115 72);
+  --m-board: oklch(20% 0.011 48);
+  --m-board-ink: oklch(96.5% 0.006 80);
+  --m-board-muted: oklch(74% 0.010 75);
+  --m-print-bg: oklch(99.5% 0.002 85);
+  --m-print-ink: oklch(14% 0.008 55);
+  --m-loader-backdrop: rgba(15, 23, 42, 0.25);
+  --m-loader-shadow: rgba(15, 23, 42, 0.7);
+  --m-edge-stock: inset 0 1px 0 oklch(100% 0.003 85 / 0.9), inset 0 -1px 0 oklch(25% 0.02 55 / 0.06), 0 0 0 1px var(--m-rule);
+  --m-cast-stock: 0 1px 2px oklch(20% 0.01 45 / 0.06), 8px 10px 22px -12px oklch(24% 0.02 50 / 0.18);
+  --m-cast-lift: 0 2px 4px oklch(20% 0.01 45 / 0.08), 12px 14px 28px -12px oklch(24% 0.02 50 / 0.22);
+  --m-press-groove: inset 1px 1.5px 2px oklch(25% 0.02 50 / 0.12), inset -1px -1px 0 oklch(100% 0.003 85 / 0.85), 0 0 0 1px var(--m-rule);
+  --m-btn-primary-shadow: inset 0 1px 0 oklch(100% 0.02 90 / 0.45), 0 1px 2px oklch(20% 0.01 45 / 0.14);
+  --m-btn-primary-hover-shadow: inset 0 1px 0 oklch(100% 0.02 90 / 0.5), 0 4px 10px -2px oklch(20% 0.01 45 / 0.18);
+  --m-btn-secondary-shadow: var(--m-edge-stock), 0 1px 2px oklch(20% 0.01 45 / 0.05);
 
   color-scheme: light;
 }
@@ -99,7 +135,7 @@ body {
 .global-loader-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.25);
+  background: var(--m-loader-backdrop);
   backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
@@ -122,7 +158,7 @@ body {
   height: 44px;
   border-radius: 999px;
   object-fit: contain;
-  filter: drop-shadow(0 0 8px rgba(15, 23, 42, 0.7));
+  filter: drop-shadow(0 0 8px var(--m-loader-shadow));
   animation: global-loader-icon-pulse 1.2s ease-in-out infinite;
 }
 
@@ -155,8 +191,8 @@ body {
   body {
     height: auto !important;
     overflow: visible !important;
-    background: #ffffff !important;
-    color: #000000 !important;
+    background: var(--m-print-bg) !important;
+    color: var(--m-print-ink) !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
@@ -171,5 +207,177 @@ body {
 
   .print-scroll {
     padding: 0 !important;
+  }
+}
+
+/* ── Scoped Landing Page Design System (Coral × Mentora Amber) ── */
+html,
+body {
+  overflow-x: clip;
+}
+
+.mentora-landing {
+  --m-font-display: "General Sans", var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --m-font-body: "General Sans", var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --m-font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --m-radius-sheet: 10px;
+  --m-radius-control: 8px;
+  --m-radius-input: 6px;
+
+  background-color: var(--m-paper);
+  color: var(--m-ink);
+  font-family: var(--m-font-body);
+  caret-color: var(--m-ink);
+  scrollbar-color: var(--m-rule-strong) var(--m-paper);
+}
+
+.mentora-landing ::selection {
+  background-color: var(--m-accent-soft);
+  color: var(--m-ink);
+}
+
+.mentora-landing h1,
+.mentora-landing h2,
+.mentora-landing h3 {
+  font-family: var(--m-font-display);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.mentora-landing .m-tabular {
+  font-family: var(--m-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.mentora-landing .m-sheet {
+  background-color: var(--m-sheet);
+  border-radius: var(--m-radius-sheet);
+  box-shadow: var(--m-edge-stock), var(--m-cast-stock);
+}
+
+.mentora-landing .m-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 46px;
+  padding: 0 1.25rem;
+  border-radius: var(--m-radius-control);
+  background-color: var(--m-accent);
+  color: var(--m-accent-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: var(--m-btn-primary-shadow);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.mentora-landing .m-btn-primary:hover {
+  background-color: var(--m-accent-hover);
+  transform: translateY(-1px);
+  box-shadow: var(--m-btn-primary-hover-shadow);
+}
+
+.mentora-landing .m-btn-primary:active {
+  background-color: var(--m-accent-active);
+  transform: translateY(1px);
+}
+
+.mentora-landing .m-btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.mentora-landing .m-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 46px;
+  padding: 0 1.25rem;
+  border-radius: var(--m-radius-control);
+  background-color: var(--m-sheet);
+  color: var(--m-ink);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: var(--m-btn-secondary-shadow);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.mentora-landing .m-btn-secondary:hover {
+  background-color: var(--m-paper);
+  transform: translateY(-1px);
+  box-shadow: var(--m-edge-stock), var(--m-cast-stock);
+}
+
+.mentora-landing .m-btn-secondary:active {
+  transform: translateY(1px);
+}
+
+.mentora-landing .m-btn-secondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.mentora-landing :is(a, button, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--m-focus);
+  outline-offset: 2px;
+  transition: none;
+}
+
+.mentora-landing .m-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 0.875rem;
+  border-radius: var(--m-radius-input);
+  border: 1px solid var(--m-rule-strong);
+  background-color: var(--m-sheet);
+  color: var(--m-ink);
+  font-size: 0.9375rem;
+  transition: border-color 150ms ease;
+}
+
+.mentora-landing .m-input::placeholder {
+  color: var(--m-muted);
+}
+
+.mentora-landing .m-input:hover {
+  border-color: var(--m-ink-2);
+}
+
+.mentora-landing .m-input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background-color: var(--m-desk);
+}
+
+.mentora-landing .m-groove {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: var(--m-radius-control);
+  background-color: var(--m-desk);
+  box-shadow: var(--m-press-groove);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mentora-landing *,
+  .mentora-landing *::before,
+  .mentora-landing *::after,
+  .animate-fade-in,
+  .animate-pulse-slow,
+  .animate-pulse-slow-delayed,
+  .global-loader-icon,
+  .global-loader-spinner::before {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
