@@ -7,7 +7,7 @@ const pool = new pg.Pool({
 
 async function main() {
   await pool.query(
-    `INSERT INTO "Roles" ("RoleID", "Code") VALUES (1, 'ADMIN'), (2, 'MENTOR'), (3, 'STUDENT') ON CONFLICT DO NOTHING`
+    `INSERT INTO "Roles" ("RoleID", "Code") VALUES (1, 'ADMIN'), (2, 'MENTOR'), (3, 'STUDENT'), (4, 'SUPER_ADMIN') ON CONFLICT DO NOTHING`
   );
   await pool.query(
     `INSERT INTO "AccountStatuses" ("AccountStatusID", "Code") VALUES (1, 'INVITED'), (2, 'ACTIVE'), (3, 'SUSPENDED') ON CONFLICT DO NOTHING`

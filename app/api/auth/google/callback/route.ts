@@ -39,6 +39,7 @@ function redirectWithError(baseUrl: string, path: string, message: string) {
 }
 
 function getDashboardPath(role: string): string {
+  if (role === "SUPER_ADMIN") return "/super-admin/dashboard";
   if (role === "ADMIN") return "/admin/dashboard";
   if (role === "MENTOR") return "/mentor/dashboard";
   if (role === "STUDENT") return "/student/dashboard";
