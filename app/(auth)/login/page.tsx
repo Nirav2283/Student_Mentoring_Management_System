@@ -107,7 +107,8 @@ export default function LoginPage() {
 
       toast.success("Login successful! Redirecting...");
       const userRole = data.user?.Role;
-      if (userRole === "ADMIN") navigate("/admin/dashboard");
+      if (userRole === "SUPER_ADMIN") navigate("/super-admin/dashboard");
+      else if (userRole === "ADMIN") navigate("/admin/dashboard");
       else if (userRole === "STUDENT") navigate("/student/dashboard");
       else if (userRole === "MENTOR") navigate("/mentor/dashboard");
       else navigate(data.redirectTo || "/");
@@ -148,7 +149,8 @@ export default function LoginPage() {
 
       const userRole = data.user.Role;
       toast.success("Login successful! Redirecting...");
-      if (userRole === "ADMIN") navigate("/admin/dashboard");
+      if (userRole === "SUPER_ADMIN") navigate("/super-admin/dashboard");
+      else if (userRole === "ADMIN") navigate("/admin/dashboard");
       else if (userRole === "STUDENT") navigate("/student/dashboard");
       else if (userRole === "MENTOR") navigate("/mentor/dashboard");
       else setError("Unknown role. Please contact support.");

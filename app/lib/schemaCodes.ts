@@ -22,12 +22,14 @@ export const RoleIds = {
   ADMIN: 1,
   MENTOR: 2,
   STUDENT: 3,
+  SUPER_ADMIN: 4,
 } as const;
 
-export const RoleCodeById: Record<number, "ADMIN" | "MENTOR" | "STUDENT"> = {
+export const RoleCodeById: Record<number, "ADMIN" | "MENTOR" | "STUDENT" | "SUPER_ADMIN"> = {
   1: "ADMIN",
   2: "MENTOR",
   3: "STUDENT",
+  4: "SUPER_ADMIN",
 };
 
 export const AccountStatusIds = {

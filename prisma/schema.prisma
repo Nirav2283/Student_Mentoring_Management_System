@@ -65,6 +65,8 @@ model Colleges {
   Phone               String?
   Address             String?
   ActivityStatusID    Int                   @default(1)
+  SubscriptionStatus  String                @default("TRIAL")
+  SubscriptionEndsAt  DateTime?
   CreatedAt           DateTime              @default(now())
   UpdatedAt           DateTime              @updatedAt
   ActivityStatus      ActivityStatuses      @relation(fields: [ActivityStatusID], references: [ActivityStatusID])
