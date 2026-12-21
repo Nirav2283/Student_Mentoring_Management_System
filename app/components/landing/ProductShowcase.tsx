@@ -46,7 +46,7 @@ export function ProductShowcase() {
         <div
           role="tablist"
           aria-label="Product dashboard views"
-          className="m-groove self-start lg:self-auto"
+          className="flex flex-wrap gap-2 self-start lg:self-auto"
         >
           {SHOWCASE_TABS.map((tab) => {
             const selected = tab.id === activeRole;
@@ -59,16 +59,17 @@ export function ProductShowcase() {
                 aria-selected={selected}
                 aria-controls={`panel-${tab.id}`}
                 onClick={() => setActiveRole(tab.id)}
-                className="cursor-pointer whitespace-nowrap rounded-[6px] px-4 py-2 text-sm font-medium transition-colors"
+                className="cursor-pointer whitespace-nowrap rounded-[6px] border px-3.5 py-2 text-sm font-medium transition-colors"
                 style={
                   selected
                     ? {
-                        backgroundColor: "var(--m-sheet)",
-                        color: "var(--m-ink)",
-                        boxShadow: "var(--m-edge-stock)",
+                        backgroundColor: "var(--m-accent)",
+                        borderColor: "var(--m-accent)",
+                        color: "var(--m-accent-ink)",
                       }
                     : {
-                        backgroundColor: "transparent",
+                        backgroundColor: "var(--m-sheet)",
+                        borderColor: "var(--m-rule-strong)",
                         color: "var(--m-ink-2)",
                       }
                 }

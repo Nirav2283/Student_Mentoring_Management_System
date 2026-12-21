@@ -155,7 +155,8 @@ export function CollegesClient({
           <>
             <Table>
               <TableHeader>
-                <TableRow className="bg-muted/50">
+                <TableRow>
+                  <TableHead>Code</TableHead>
                   <TableHead>College</TableHead>
                   <TableHead>Students</TableHead>
                   <TableHead>Mentors</TableHead>
@@ -166,11 +167,13 @@ export function CollegesClient({
                 {paginated.map((college) => (
                   <TableRow key={college.CollegeSID}>
                     <TableCell>
-                      <div className="font-bold text-sm text-foreground">
-                        {college.CollegeName}
-                      </div>
-                      <div className="text-xs text-muted-foreground font-mono">
+                      <Badge variant="outline" className="font-bold">
                         {college.CollegeCode}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="font-bold text-foreground">
+                        {college.CollegeName}
                       </div>
                     </TableCell>
                     <TableCell>

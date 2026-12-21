@@ -225,7 +225,7 @@ export function CoreFeaturesSection() {
               <div
                 role="tablist"
                 aria-label="Parent update language"
-                className="m-groove mt-5"
+                className="mt-5 flex flex-wrap gap-2"
               >
                 {(Object.keys(WA_PREVIEWS) as LangKey[]).map((key) => {
                   const selected = lang === key;
@@ -236,16 +236,17 @@ export function CoreFeaturesSection() {
                       type="button"
                       aria-selected={selected}
                       onClick={() => setLang(key)}
-                      className="cursor-pointer rounded-[6px] px-3.5 py-1.5 text-sm font-medium transition-colors"
+                      className="cursor-pointer whitespace-nowrap rounded-[6px] border px-3.5 py-2 text-sm font-medium transition-colors"
                       style={
                         selected
                           ? {
-                              backgroundColor: "var(--m-sheet)",
-                              color: "var(--m-ink)",
-                              boxShadow: "var(--m-edge-stock)",
+                              backgroundColor: "var(--m-accent)",
+                              borderColor: "var(--m-accent)",
+                              color: "var(--m-accent-ink)",
                             }
                           : {
-                              backgroundColor: "transparent",
+                              backgroundColor: "var(--m-sheet)",
+                              borderColor: "var(--m-rule-strong)",
                               color: "var(--m-ink-2)",
                             }
                       }

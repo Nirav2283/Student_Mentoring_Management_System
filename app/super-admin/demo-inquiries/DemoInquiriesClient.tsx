@@ -23,6 +23,17 @@ import {
   TableHeader,
   TableRow,
 } from "@/app/components/ui/table";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/app/components/ui/alert-dialog";
 import { EmptyState } from "@/app/components/EmptyState";
 import { PaginationBar } from "@/app/components/PaginationBar";
 import { trackedFetch } from "@/app/lib/trackedFetch";
@@ -43,20 +54,11 @@ export interface DemoInquiryRow {
 
 const STATUS_BADGE: Record<
   InquiryStatus,
-  { label: string; className: string }
+  { label: string; variant: "warning" | "secondary" | "success" }
 > = {
-  NEW: {
-    label: "New",
-    className: "bg-amber-100 text-amber-900 border-amber-200",
-  },
-  CONTACTED: {
-    label: "Contacted",
-    className: "bg-sky-100 text-sky-900 border-sky-200",
-  },
-  CLOSED: {
-    label: "Closed",
-    className: "bg-emerald-100 text-emerald-900 border-emerald-200",
-  },
+  NEW: { label: "New", variant: "warning" },
+  CONTACTED: { label: "Contacted", variant: "secondary" },
+  CLOSED: { label: "Closed", variant: "success" },
 };
 
 function formatDate(iso: string) {
@@ -147,7 +149,6 @@ export function DemoInquiriesClient({
   };
 
   const handleDelete = async (sid: string) => {
-    if (!window.confirm("Delete this demo inquiry permanently?")) return;
     setBusySid(sid);
     try {
       const res = await trackedFetch(
@@ -170,82 +171,85 @@ export function DemoInquiriesClient({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-in">
+      {/* Header (matches Admin panel) */}
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+        <h1 className="text-3xl font-black tracking-tight text-foreground">
           Demo Inquiries
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground mt-1">
           View and manage all Book a Demo queries submitted from the public
           landing page.
         </p>
       </div>
 
       {/* Summary Counts */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-xs font-medium text-muted-foreground">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="hover:shadow-md transition-all">
+          <CardContent className="p-5">
+            <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
               Total Queries
-            </div>
-            <div className="mt-1 text-2xl font-bold tabular-nums">
-              {counts.total}
-            </div>
+            </h3>
+            <p className="text-3xl font-bold text-foreground mt-1">
+              {counts.total.toLocaleString()}
+            </p>
           </CardContent>
         </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-xs font-medium text-muted-foreground">New</div>
-            <div className="mt-1 text-2xl font-bold tabular-nums text-amber-700">
-              {counts.NEW}
-            </div>
+        <Card className="hover:shadow-md transition-all">
+          <CardContent className="p-5">
+            <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
+              New
+            </h3>
+            <p className="text-3xl font-bold text-foreground mt-1">
+              {counts.NEW.toLocaleString()}
+            </p>
           </CardContent>
         </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-xs font-medium text-muted-foreground">
+        <Card className="hover:shadow-md transition-all">
+          <CardContent className="p-5">
+            <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
               Contacted
-            </div>
-            <div className="mt-1 text-2xl font-bold tabular-nums text-sky-700">
-              {counts.CONTACTED}
-            </div>
+            </h3>
+            <p className="text-3xl font-bold text-foreground mt-1">
+              {counts.CONTACTED.toLocaleString()}
+            </p>
           </CardContent>
         </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-xs font-medium text-muted-foreground">
+        <Card className="hover:shadow-md transition-all">
+          <CardContent className="p-5">
+            <h3 className="text-muted-foreground text-xs font-semibold uppercase tracking-wider">
               Closed
-            </div>
-            <div className="mt-1 text-2xl font-bold tabular-nums text-emerald-700">
-              {counts.CLOSED}
-            </div>
+            </h3>
+            <p className="text-3xl font-bold text-foreground mt-1">
+              {counts.CLOSED.toLocaleString()}
+            </p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Filters */}
+      {/* Search & Filter Bar (matches Admin InstitutesClient) */}
       <Card>
-        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative w-full sm:max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <Input
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
                 setPage(1);
               }}
-              placeholder="Search name, college, email, phone..."
-              className="pl-9 pr-8"
+              placeholder="Search by name, college, email, or phone..."
+              className="pl-10 pr-9"
             />
             {searchQuery && (
               <button
                 type="button"
+                aria-label="Clear search"
                 onClick={() => {
                   setSearchQuery("");
                   setPage(1);
                 }}
-                aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <X className="size-4" />
               </button>
@@ -271,149 +275,169 @@ export function DemoInquiriesClient({
         </CardContent>
       </Card>
 
-      {/* Table */}
-      <Card>
-        <CardContent className="p-0">
-          {paginated.length === 0 ? (
-            <div className="p-8">
-              <EmptyState
-                icon={<MessageSquareText className="size-6" />}
-                title="No demo inquiries found"
-                description={
-                  searchQuery || statusFilter !== "ALL"
-                    ? "Try clearing your search or status filter."
-                    : "New submissions from the Book a Demo form will appear here."
-                }
-              />
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Contact</TableHead>
-                    <TableHead>Institution &amp; Role</TableHead>
-                    <TableHead>Message</TableHead>
-                    <TableHead>Submitted</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {paginated.map((row) => {
-                    const isBusy = busySid === row.DemoInquirySID;
-                    const badge = STATUS_BADGE[row.Status];
-                    return (
-                      <TableRow key={row.DemoInquirySID}>
-                        <TableCell className="align-top">
-                          <div className="font-semibold text-foreground">
-                            {row.Name}
-                          </div>
-                          <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <Mail className="size-3.5 shrink-0" />
-                            <a
-                              href={`mailto:${row.Email}`}
-                              className="hover:underline"
-                            >
-                              {row.Email}
-                            </a>
-                          </div>
-                          {row.MobileNo && (
-                            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                              <Phone className="size-3.5 shrink-0" />
-                              <a
-                                href={`tel:${row.MobileNo}`}
-                                className="hover:underline"
-                              >
-                                {row.MobileNo}
-                              </a>
-                            </div>
-                          )}
-                        </TableCell>
-                        <TableCell className="align-top">
-                          <div className="font-medium text-foreground">
-                            {row.Institution}
-                          </div>
-                          <div className="mt-0.5 text-xs text-muted-foreground">
-                            {row.Role}
-                          </div>
-                        </TableCell>
-                        <TableCell className="max-w-xs align-top text-sm text-muted-foreground">
-                          {row.Message ? (
-                            <p className="whitespace-pre-wrap break-words leading-relaxed">
-                              {row.Message}
-                            </p>
-                          ) : (
-                            <span className="italic opacity-70">No message</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap align-top text-xs text-muted-foreground">
-                          {formatDate(row.CreatedAt)}
-                        </TableCell>
-                        <TableCell className="align-top">
-                          <div className="flex flex-col gap-1.5">
-                            <Badge
-                              variant="outline"
-                              className={`w-fit ${badge.className}`}
-                            >
-                              {badge.label}
-                            </Badge>
-                            <select
-                              aria-label={`Change status for ${row.Name}`}
-                              disabled={isBusy}
-                              value={row.Status}
-                              onChange={(e) =>
-                                handleStatusChange(
-                                  row.DemoInquirySID,
-                                  e.target.value as InquiryStatus
-                                )
-                              }
-                              className="h-8 rounded-md border border-input bg-background px-2 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
-                            >
-                              <option value="NEW">New</option>
-                              <option value="CONTACTED">Contacted</option>
-                              <option value="CLOSED">Closed</option>
-                            </select>
-                          </div>
-                        </TableCell>
-                        <TableCell className="align-top text-right">
+      {/* Empty State or Table (exact Admin InstitutesClient table pattern) */}
+      {filtered.length === 0 ? (
+        <EmptyState
+          icon={<MessageSquareText className="size-8" />}
+          title={
+            searchQuery || statusFilter !== "ALL"
+              ? "No matching demo inquiries found"
+              : "No demo inquiries yet"
+          }
+          description={
+            searchQuery || statusFilter !== "ALL"
+              ? "Try clearing your search or status filter."
+              : "New submissions from the Book a Demo form on your landing page will appear here automatically."
+          }
+        />
+      ) : (
+        <Card className="overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Contact</TableHead>
+                <TableHead>Institution</TableHead>
+                <TableHead>Role</TableHead>
+                <TableHead>Message</TableHead>
+                <TableHead>Submitted</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {paginated.map((row) => {
+                const isBusy = busySid === row.DemoInquirySID;
+                const badge = STATUS_BADGE[row.Status];
+                return (
+                  <TableRow key={row.DemoInquirySID}>
+                    <TableCell>
+                      <div className="font-bold text-foreground">{row.Name}</div>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <Mail className="size-3.5 shrink-0" />
+                        <a
+                          href={`mailto:${row.Email}`}
+                          className="hover:underline"
+                        >
+                          {row.Email}
+                        </a>
+                      </div>
+                      {row.MobileNo && (
+                        <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Phone className="size-3.5 shrink-0" />
+                          <a
+                            href={`tel:${row.MobileNo}`}
+                            className="hover:underline"
+                          >
+                            {row.MobileNo}
+                          </a>
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <div className="font-bold text-foreground">
+                        {row.Institution}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="secondary">{row.Role}</Badge>
+                    </TableCell>
+                    <TableCell className="max-w-xs">
+                      {row.Message ? (
+                        <p className="text-xs text-muted-foreground whitespace-pre-wrap break-words leading-relaxed">
+                          {row.Message}
+                        </p>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <span className="text-xs text-muted-foreground font-medium">
+                        {formatDate(row.CreatedAt)}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col gap-1.5">
+                        <Badge variant={badge.variant} className="w-fit font-bold">
+                          {badge.label}
+                        </Badge>
+                        <select
+                          aria-label={`Change status for ${row.Name}`}
+                          disabled={isBusy}
+                          value={row.Status}
+                          onChange={(e) =>
+                            handleStatusChange(
+                              row.DemoInquirySID,
+                              e.target.value as InquiryStatus
+                            )
+                          }
+                          className="h-8 rounded-md border border-border bg-background px-2 text-xs font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+                        >
+                          <option value="NEW">New</option>
+                          <option value="CONTACTED">Contacted</option>
+                          <option value="CLOSED">Closed</option>
+                        </select>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
                           <Button
                             type="button"
                             variant="ghost"
                             size="icon"
                             disabled={isBusy}
                             aria-label={`Delete inquiry from ${row.Name}`}
-                            onClick={() => handleDelete(row.DemoInquirySID)}
                             className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                           >
                             <Trash2 className="size-4" />
                           </Button>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          )}
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>
+                              Delete demo inquiry?
+                            </AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This will permanently remove the inquiry from{" "}
+                              <span className="font-semibold text-foreground">
+                                {row.Name}
+                              </span>{" "}
+                              ({row.Institution}). This action cannot be undone.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => handleDelete(row.DemoInquirySID)}
+                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            >
+                              Delete
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
 
-          {filtered.length > 0 && (
-            <div className="border-t border-border p-4">
-              <PaginationBar
-                currentPage={currentPage}
-                pageSize={pageSize}
-                totalItems={filtered.length}
-                itemLabel="inquiries"
-                onPageChange={setPage}
-                onPageSizeChange={(next) => {
-                  setPageSize(next);
-                  setPage(1);
-                }}
-              />
-            </div>
-          )}
-        </CardContent>
-      </Card>
+          <div className="p-4 border-t border-border">
+            <PaginationBar
+              currentPage={currentPage}
+              pageSize={pageSize}
+              totalItems={filtered.length}
+              itemLabel="inquiries"
+              onPageChange={setPage}
+              onPageSizeChange={(next) => {
+                setPageSize(next);
+                setPage(1);
+              }}
+            />
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
