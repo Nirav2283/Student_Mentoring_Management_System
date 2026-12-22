@@ -19,8 +19,14 @@ import {
   Footer,
   VideoModal,
 } from "./components/landing/FaqAndCta";
+import { PricingComparison } from "./components/landing/PricingComparison";
+import type { SubscriptionPlanDTO } from "./lib/planSchema";
 
-export default function LandingPageClient() {
+export default function LandingPageClient({
+  plans = [],
+}: {
+  plans?: SubscriptionPlanDTO[];
+}) {
   const [videoOpen, setVideoOpen] = useState(false);
 
   const handleLinkClick = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -80,6 +86,7 @@ export default function LandingPageClient() {
           <HowItWorksSection />
           <RolesSection />
           <CoreFeaturesSection />
+          <PricingComparison plans={plans} />
           <FaqSection />
           <FinalCtaSection onOpenVideo={() => setVideoOpen(true)} />
         </main>
