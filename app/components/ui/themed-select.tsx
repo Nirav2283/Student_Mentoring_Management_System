@@ -218,6 +218,7 @@ export function ThemedSelect({
               width: coords.width,
               transform: coords.openUpward ? "translateY(-100%)" : undefined,
               zIndex: 9999,
+              pointerEvents: "auto",
             }}
             className={cn(
               "rounded-xl border border-border bg-card text-foreground shadow-xl overflow-hidden",
@@ -264,6 +265,7 @@ export function ThemedSelect({
                       type="button"
                       role="option"
                       aria-selected={isSelected}
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => handleSelect(opt.value)}
                       className={cn(
                         "flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors cursor-pointer",

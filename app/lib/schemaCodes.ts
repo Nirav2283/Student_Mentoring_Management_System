@@ -17,6 +17,7 @@ export const SchemaCodes = {
   LoginOtp: "OTP",
   UserSession: "USS",
   DemoInquiry: "DMI",
+  Plan: "PLN",
 } as const;
 
 export const RoleIds = {
