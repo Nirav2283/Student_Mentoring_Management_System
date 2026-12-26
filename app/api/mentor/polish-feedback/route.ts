@@ -2,6 +2,7 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { generateText } from "ai";
 import { z } from "zod";
 import { getSessionUser } from "@/app/lib/auth";
+import { checkFeatureAccess } from "@/app/lib/planEntitlements";
 import { checkRateLimit } from "@/app/lib/rateLimit";
 import { DESCRIPTION_MAX_LENGTH, formatZodErrorMessage } from "@/app/lib/validation";
 
@@ -32,6 +33,18 @@ export async function POST(req: Request) {
     if (user.Role !== "MENTOR") {
       return Response.json(
         { success: false, message: "Forbidden: Mentor access required" },
+        { status: 403 }
+      );
+    }
+
+    const polishCheck = await checkFeatureAccess(
+      user.CollegeID,
+      "aiFeedbackPolish",
+      "AI Feedback Polish"
+    );
+    if (!polishCheck.allowed) {
+      return Response.json(
+        { success: false, message: polishCheck.message },
         { status: 403 }
       );
     }

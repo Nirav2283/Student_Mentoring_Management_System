@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { checkFeatureAccess, checkResourceLimit } from "@/app/lib/planEntitlements";
 import {
   AccountStatusIds,
   ActivityStatusIds,
@@ -31,8 +32,9 @@ const MentorCsvRowSchema = z.object({
 });
 
 const ImportRequestSchema = z.object({
-  rows: z.array(z.record(z.string(), z.unknown())).min(1).max(250),
+  rows: z.array(z.record(z.string(), z.unknown())).min(1).max(5000),
   autoCreateDepartments: z.boolean().optional().default(true),
+  declaredTotalRows: z.number().int().positive().max(50000).optional(),
 });
 
 export async function POST(req: Request) {
@@ -61,7 +63,33 @@ export async function POST(req: Request) {
     }
 
     const CollegeID = sessionUser.CollegeID;
-    const { rows, autoCreateDepartments } = bodyParsed.data;
+    const { rows, autoCreateDepartments, declaredTotalRows } = bodyParsed.data;
+
+    const featureCheck = await checkFeatureAccess(
+      CollegeID,
+      "featCsvImport",
+      "CSV Bulk Import"
+    );
+    if (!featureCheck.allowed) {
+      return NextResponse.json(
+        { success: false, message: featureCheck.message },
+        { status: 403 }
+      );
+    }
+
+    // All-or-nothing check against plan mentor limit BEFORE inserting any row
+    const intendedCount = Math.max(rows.length, declaredTotalRows ?? 0);
+    const totalLimitCheck = await checkResourceLimit(CollegeID, "mentors", intendedCount);
+    if (!totalLimitCheck.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          limitExceeded: true,
+          message: totalLimitCheck.message,
+        },
+        { status: 403 }
+      );
+    }
 
     const existingDepartments = await prisma.departments.findMany({
       where: { CollegeID },
@@ -185,6 +213,22 @@ export async function POST(req: Request) {
 
     let importedCount = 0;
     if (rowsToInsert.length > 0) {
+      const insertLimitCheck = await checkResourceLimit(
+        CollegeID,
+        "mentors",
+        rowsToInsert.length
+      );
+      if (!insertLimitCheck.allowed) {
+        return NextResponse.json(
+          {
+            success: false,
+            limitExceeded: true,
+            message: insertLimitCheck.message,
+          },
+          { status: 403 }
+        );
+      }
+
       await prisma.$transaction(
         async (tx) => {
           const createdUsers = await tx.users.createManyAndReturn({

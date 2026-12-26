@@ -82,10 +82,25 @@ export function FinalCtaSection({
     mobileNo: "",
     message: "",
     role: "Principal / Dean",
+    requestedPlan: "",
   });
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const custom = event as CustomEvent<{ planName?: string }>;
+      if (custom.detail?.planName) {
+        setForm((prev) => ({
+          ...prev,
+          requestedPlan: custom.detail.planName || "",
+        }));
+      }
+    };
+    window.addEventListener("mentora:select-demo-plan", handler);
+    return () => window.removeEventListener("mentora:select-demo-plan", handler);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -117,6 +132,7 @@ export function FinalCtaSection({
         mobileNo: "",
         message: "",
         role: "Principal / Dean",
+        requestedPlan: "",
       });
     } catch {
       setErrorMsg("Network error. Please check your connection and try again.");
@@ -179,6 +195,27 @@ export function FinalCtaSection({
           onSubmit={handleSubmit}
           className="m-sheet space-y-4 p-6 sm:p-8"
         >
+          {/* {form.requestedPlan ? (
+            <div
+              className="flex items-center justify-between rounded-lg border px-3 py-2 text-xs font-medium"
+              style={{
+                borderColor: "var(--m-rule)",
+                backgroundColor: "var(--m-desk)",
+                color: "var(--m-ink)",
+              }}
+            >
+              <span>
+                Demo requested for: <strong>{form.requestedPlan}</strong> Plan
+              </span>
+              <button
+                type="button"
+                onClick={() => setForm((prev) => ({ ...prev, requestedPlan: "" }))}
+                className="text-xs underline opacity-75 hover:opacity-100"
+              >
+                Clear
+              </button>
+            </div>
+          ) : null} */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label

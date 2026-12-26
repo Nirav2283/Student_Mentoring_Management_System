@@ -6,6 +6,12 @@ import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
 import { useNavProgress } from "@/app/components/NavigationProgress";
 import { ProfilePhotoUploader } from "@/app/components/ProfilePhotoUploader";
+import { usePlanEntitlements } from "@/app/components/PlanEntitlementsProvider";
+import { LimitReachedModal } from "@/app/components/LimitReachedModal";
+import {
+  buildLimitExceededMessage,
+  isLimitReached,
+} from "@/app/lib/entitlementTypes";
 import {
   DESCRIPTION_MAX_LENGTH,
   StudentFormSchema,
@@ -26,6 +32,26 @@ const STUDENT_FIELD_MAP: Record<string, string> = {
 export default function AddStudentPage() {
   const router = useRouter();
   const { navigate } = useNavProgress();
+  const entitlements = usePlanEntitlements();
+  const [limitModal, setLimitModal] = useState<{ open: boolean; message: string }>({
+    open: false,
+    message: "",
+  });
+  const studentLimit = entitlements?.limits.maxStudents ?? -1;
+  const studentCurrent = entitlements?.usage.students ?? 0;
+  const studentLimitBlocked = entitlements
+    ? !entitlements.hasActivePlan || isLimitReached(studentCurrent, studentLimit)
+    : false;
+  const studentLimitMessage = entitlements
+    ? buildLimitExceededMessage({
+        resource: "students",
+        current: studentCurrent,
+        limit: entitlements.hasActivePlan ? studentLimit : 0,
+        addCount: 1,
+        planName: entitlements.planName,
+        hasActivePlan: entitlements.hasActivePlan,
+      })
+    : "";
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [sendInviteEmail, setSendInviteEmail] = useState(false);
@@ -94,6 +120,10 @@ export default function AddStudentPage() {
   ];
 
   const handleSubmit = async (formData: any) => {
+    if (studentLimitBlocked) {
+      setLimitModal({ open: true, message: studentLimitMessage });
+      return;
+    }
     setLoading(true);
     setFieldErrors({});
 
@@ -148,7 +178,9 @@ export default function AddStudentPage() {
         navigate("/admin/students");
       } else {
         const msg = data.message || "Failed to add student.";
-        if (data.field && STUDENT_FIELD_MAP[data.field]) {
+        if (res.status === 403 && data.limitExceeded) {
+          setLimitModal({ open: true, message: msg });
+        } else if (data.field && STUDENT_FIELD_MAP[data.field]) {
           setFieldErrors({ [STUDENT_FIELD_MAP[data.field]]: msg });
         }
         toast.error(msg);
@@ -161,7 +193,23 @@ export default function AddStudentPage() {
     }
   };
 
+  if (studentLimitBlocked) {
+    return (
+      <LimitReachedModal
+        open={true}
+        onClose={() => navigate("/admin/students")}
+        title="Student Limit Reached"
+        message={studentLimitMessage}
+        current={studentCurrent}
+        limit={entitlements?.hasActivePlan ? studentLimit : 0}
+        attemptedAdd={1}
+        planName={entitlements?.planName}
+      />
+    );
+  }
+
   return (
+    <>
     <AddStudentMentor
       title="Add New Student"
       subtitle="Please fill in the personal and academic details below."
@@ -200,5 +248,16 @@ export default function AddStudentPage() {
         </label>
       }
     />
+    <LimitReachedModal
+      open={limitModal.open}
+      onClose={() => setLimitModal({ open: false, message: "" })}
+      title="Student Limit Reached"
+      message={limitModal.message || studentLimitMessage}
+      current={studentCurrent}
+      limit={entitlements?.hasActivePlan ? studentLimit : 0}
+      attemptedAdd={1}
+      planName={entitlements?.planName}
+    />
+    </>
   );
 }

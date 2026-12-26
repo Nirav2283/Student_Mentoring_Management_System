@@ -6,6 +6,12 @@ import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
 import { useNavProgress } from "@/app/components/NavigationProgress";
 import { ProfilePhotoUploader } from "@/app/components/ProfilePhotoUploader";
+import { usePlanEntitlements } from "@/app/components/PlanEntitlementsProvider";
+import { LimitReachedModal } from "@/app/components/LimitReachedModal";
+import {
+  buildLimitExceededMessage,
+  isLimitReached,
+} from "@/app/lib/entitlementTypes";
 import {
   DESCRIPTION_MAX_LENGTH,
   MentorFormSchema,
@@ -23,6 +29,26 @@ const MENTOR_FIELD_MAP: Record<string, string> = {
 
 export default function AddMentorPage() {
   const { navigate } = useNavProgress();
+  const entitlements = usePlanEntitlements();
+  const [limitModal, setLimitModal] = useState<{ open: boolean; message: string }>({
+    open: false,
+    message: "",
+  });
+  const mentorLimit = entitlements?.limits.maxMentors ?? -1;
+  const mentorCurrent = entitlements?.usage.mentors ?? 0;
+  const mentorLimitBlocked = entitlements
+    ? !entitlements.hasActivePlan || isLimitReached(mentorCurrent, mentorLimit)
+    : false;
+  const mentorLimitMessage = entitlements
+    ? buildLimitExceededMessage({
+        resource: "mentors",
+        current: mentorCurrent,
+        limit: entitlements.hasActivePlan ? mentorLimit : 0,
+        addCount: 1,
+        planName: entitlements.planName,
+        hasActivePlan: entitlements.hasActivePlan,
+      })
+    : "";
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [sendInviteEmail, setSendInviteEmail] = useState(false);
@@ -127,6 +153,10 @@ export default function AddMentorPage() {
   ];
 
   const handleSubmit = async (formData: any) => {
+    if (mentorLimitBlocked) {
+      setLimitModal({ open: true, message: mentorLimitMessage });
+      return;
+    }
     try {
       setLoading(true);
       setFieldErrors({});
@@ -165,7 +195,9 @@ export default function AddMentorPage() {
 
       if (!res.ok) {
         const msg = data.message || "Failed to add mentor.";
-        if (data.field && MENTOR_FIELD_MAP[data.field]) {
+        if (res.status === 403 && data.limitExceeded) {
+          setLimitModal({ open: true, message: msg });
+        } else if (data.field && MENTOR_FIELD_MAP[data.field]) {
           setFieldErrors({ [MENTOR_FIELD_MAP[data.field]]: msg });
         }
         toast.error(msg);
@@ -195,7 +227,23 @@ export default function AddMentorPage() {
     }
   };
 
+  if (mentorLimitBlocked) {
+    return (
+      <LimitReachedModal
+        open={true}
+        onClose={() => navigate("/admin/mentors")}
+        title="Mentor Limit Reached"
+        message={mentorLimitMessage}
+        current={mentorCurrent}
+        limit={entitlements?.hasActivePlan ? mentorLimit : 0}
+        attemptedAdd={1}
+        planName={entitlements?.planName}
+      />
+    );
+  }
+
   return (
+    <>
     <AddStudentMentor
       title="Add New Mentor"
       subtitle="Register a new faculty or administrative member."
@@ -234,5 +282,16 @@ export default function AddMentorPage() {
         </label>
       }
     />
+    <LimitReachedModal
+      open={limitModal.open}
+      onClose={() => setLimitModal({ open: false, message: "" })}
+      title="Mentor Limit Reached"
+      message={limitModal.message || mentorLimitMessage}
+      current={mentorCurrent}
+      limit={entitlements?.hasActivePlan ? mentorLimit : 0}
+      attemptedAdd={1}
+      planName={entitlements?.planName}
+    />
+    </>
   );
 }

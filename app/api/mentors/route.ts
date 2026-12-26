@@ -1,5 +1,6 @@
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { checkResourceLimit } from "@/app/lib/planEntitlements";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { MentorFormSchema, formatZodErrorMessage } from "@/app/lib/validation";
@@ -47,6 +48,18 @@ export async function POST(req: Request) {
     } = parsed.data;
 
     const CollegeID = sessionUser.CollegeID;
+
+    const limitCheck = await checkResourceLimit(CollegeID, "mentors", 1);
+    if (!limitCheck.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          limitExceeded: true,
+          message: limitCheck.message,
+        },
+        { status: 403 }
+      );
+    }
 
     const validDepartment = await prisma.departments.findFirst({
       where: {

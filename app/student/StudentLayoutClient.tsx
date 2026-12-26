@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useNavProgress } from "@/app/components/NavigationProgress";
 import { Logout } from "../actions/logout";
+import { PlanEntitlementsProvider } from "@/app/components/PlanEntitlementsProvider";
+import type { CollegeEntitlements } from "@/app/lib/entitlementTypes";
 import { Button } from "@/app/components/ui/button";
 import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 import {
@@ -28,10 +30,19 @@ const NavItem = ({ icon: Icon, label, href, onClick }: { icon: any; label: strin
   );
 };
 
-function StudentLayoutContent({ children, user }: { children: React.ReactNode; user: any }) {
+function StudentLayoutContent({
+  children,
+  user,
+  entitlements,
+}: {
+  children: React.ReactNode;
+  user: any;
+  entitlements: CollegeEntitlements;
+}) {
   const { startNavigation } = useNavProgress();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const closeMobileMenu = () => setMobileMenuOpen(false);
+  const features = entitlements.features;
 
   const sidebarContent = (
     <>
@@ -44,7 +55,9 @@ function StudentLayoutContent({ children, user }: { children: React.ReactNode; u
         {/* Navigation Links */}
         <nav className="flex flex-col gap-1">
           <NavItem icon={LayoutDashboard} label="Dashboard" href="/student/dashboard" onClick={closeMobileMenu} />
-          <NavItem icon={Mic} label="Pre-Mentoring Voice" href="/student/pre-mentoring" onClick={closeMobileMenu} />
+          {features.aiVoiceCheckIn && (
+            <NavItem icon={Mic} label="Pre-Mentoring Voice" href="/student/pre-mentoring" onClick={closeMobileMenu} />
+          )}
           <NavItem icon={History} label="Mentoring History" href="/student/mentoringhistory" onClick={closeMobileMenu} />
           <NavItem icon={User} label="Your Profile" href="/student/profile" onClick={closeMobileMenu} />
         </nav>
@@ -132,9 +145,17 @@ function StudentLayoutContent({ children, user }: { children: React.ReactNode; u
 export default function StudentLayoutClient({
   children,
   user,
+  entitlements,
 }: {
   children: React.ReactNode;
   user: any;
+  entitlements: CollegeEntitlements;
 }) {
-  return <StudentLayoutContent user={user}>{children}</StudentLayoutContent>;
+  return (
+    <PlanEntitlementsProvider entitlements={entitlements}>
+      <StudentLayoutContent user={user} entitlements={entitlements}>
+        {children}
+      </StudentLayoutContent>
+    </PlanEntitlementsProvider>
+  );
 }

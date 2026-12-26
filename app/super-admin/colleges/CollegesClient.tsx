@@ -4,15 +4,22 @@ import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  Ban,
   Building2,
+  CheckCircle2,
   GraduationCap,
-  Users,
+  Loader2,
+  PauseCircle,
   Search,
+  Users,
   X,
 } from "lucide-react";
 import { Card, CardContent } from "@/app/components/ui/card";
 import { Input } from "@/app/components/ui/input";
+import { Label } from "@/app/components/ui/label";
 import { Badge } from "@/app/components/ui/badge";
+import { Button } from "@/app/components/ui/button";
+import { Textarea } from "@/app/components/ui/textarea";
 import {
   Table,
   TableHeader,
@@ -23,6 +30,7 @@ import {
 } from "@/app/components/ui/table";
 import { EmptyState } from "@/app/components/EmptyState";
 import { PaginationBar } from "@/app/components/PaginationBar";
+import { SuperAdminModal } from "@/app/super-admin/components/SuperAdminModal";
 import { trackedFetch } from "@/app/lib/trackedFetch";
 
 export interface CollegeRow {
@@ -35,6 +43,21 @@ export interface CollegeRow {
   mentorCount: number;
 }
 
+type StatusAction = "SUSPEND" | "CANCEL" | "REACTIVATE";
+
+function getBadgeProps(college: CollegeRow): {
+  label: string;
+  variant: "success" | "warning" | "destructive" | "secondary";
+} {
+  const st = (college.SubscriptionStatus || "").toUpperCase();
+  if (st === "CANCELLED") return { label: "Cancelled", variant: "destructive" };
+  if (st === "SUSPENDED") return { label: "Suspended", variant: "destructive" };
+  if (st === "EXPIRED") return { label: "Expired", variant: "warning" };
+  if (!college.IsActive) return { label: "Inactive", variant: "warning" };
+  if (st === "TRIAL") return { label: "Trial", variant: "secondary" };
+  return { label: "Active", variant: "success" };
+}
+
 export function CollegesClient({
   initialColleges,
 }: {
@@ -45,7 +68,14 @@ export function CollegesClient({
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [updatingSid, setUpdatingSid] = useState<string | null>(null);
+
+  const [pendingAction, setPendingAction] = useState<{
+    college: CollegeRow;
+    action: StatusAction;
+  } | null>(null);
+  const [reason, setReason] = useState("");
+  const [sendEmail, setSendEmail] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -65,15 +95,33 @@ export function CollegesClient({
     return filtered.slice(start, start + pageSize);
   }, [filtered, currentPage, pageSize]);
 
-  const toggleStatus = async (college: CollegeRow) => {
-    setUpdatingSid(college.CollegeSID);
+  const openActionModal = (college: CollegeRow, action: StatusAction) => {
+    setPendingAction({ college, action });
+    setReason(
+      action === "SUSPEND"
+        ? "Pending subscription payment."
+        : action === "CANCEL"
+          ? "Subscription cancelled upon university request."
+          : "Payment received / reactivated by Super Admin."
+    );
+    setSendEmail(true);
+  };
+
+  const handleConfirmAction = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingAction) return;
+    setSubmitting(true);
     try {
       const res = await trackedFetch(
-        `/api/super-admin/colleges/${college.CollegeSID}`,
+        `/api/super-admin/colleges/${pendingAction.college.CollegeSID}`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ IsActive: !college.IsActive }),
+          body: JSON.stringify({
+            action: pendingAction.action,
+            reason: reason.trim() || undefined,
+            sendEmail,
+          }),
         }
       );
       const data = await res.json();
@@ -83,15 +131,16 @@ export function CollegesClient({
       }
       setColleges((prev) =>
         prev.map((c) =>
-          c.CollegeSID === college.CollegeSID ? data.college : c
+          c.CollegeSID === pendingAction.college.CollegeSID ? data.college : c
         )
       );
       toast.success(data.message || "College status updated");
+      setPendingAction(null);
       router.refresh();
     } catch {
       toast.error("Failed to update college status. Please try again.");
     } finally {
-      setUpdatingSid(null);
+      setSubmitting(false);
     }
   };
 
@@ -102,7 +151,7 @@ export function CollegesClient({
           College Management
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          View all registered colleges, student &amp; mentor counts, and manage active status.
+          View all registered colleges, suspend for non-payment, cancel subscriptions, or reactivate access.
         </p>
       </div>
 
@@ -155,54 +204,96 @@ export function CollegesClient({
           <>
             <Table>
               <TableHeader>
-                <TableRow>
+                <TableRow className="bg-muted/50">
                   <TableHead>Code</TableHead>
                   <TableHead>College</TableHead>
                   <TableHead>Students</TableHead>
                   <TableHead>Mentors</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {paginated.map((college) => (
-                  <TableRow key={college.CollegeSID}>
-                    <TableCell>
-                      <Badge variant="outline" className="font-bold">
-                        {college.CollegeCode}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="font-bold text-foreground">
-                        {college.CollegeName}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="inline-flex items-center gap-1.5 text-sm font-semibold">
-                        <GraduationCap className="size-4 text-muted-foreground" />
-                        {college.studentCount.toLocaleString()}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="inline-flex items-center gap-1.5 text-sm font-semibold">
-                        <Users className="size-4 text-muted-foreground" />
-                        {college.mentorCount.toLocaleString()}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <button
-                        type="button"
-                        disabled={updatingSid === college.CollegeSID}
-                        onClick={() => toggleStatus(college)}
-                        title="Click to toggle college status"
-                        className="cursor-pointer disabled:opacity-50"
-                      >
-                        <Badge variant={college.IsActive ? "success" : "warning"}>
-                          {college.IsActive ? "Active" : "Inactive"}
+                {paginated.map((college) => {
+                  const badge = getBadgeProps(college);
+                  const isBlocked =
+                    !college.IsActive ||
+                    ["SUSPENDED", "CANCELLED", "EXPIRED"].includes(
+                      (college.SubscriptionStatus || "").toUpperCase()
+                    );
+
+                  return (
+                    <TableRow key={college.CollegeSID} className="group">
+                      <TableCell>
+                        <Badge variant="outline" className="font-bold">
+                          {college.CollegeCode}
                         </Badge>
-                      </button>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                      </TableCell>
+                      <TableCell>
+                        <div className="font-bold text-foreground">
+                          {college.CollegeName}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="inline-flex items-center gap-1.5 text-sm font-semibold">
+                          <GraduationCap className="size-4 text-muted-foreground" />
+                          {college.studentCount.toLocaleString()}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="inline-flex items-center gap-1.5 text-sm font-semibold">
+                          <Users className="size-4 text-muted-foreground" />
+                          {college.mentorCount.toLocaleString()}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={badge.variant}>{badge.label}</Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          {isBlocked ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => openActionModal(college, "REACTIVATE")}
+                              title="Reactivate College"
+                              aria-label={`Reactivate ${college.CollegeName}`}
+                              className="size-8 text-emerald-700 hover:text-emerald-800"
+                            >
+                              <CheckCircle2 className="size-4" />
+                            </Button>
+                          ) : (
+                            <>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => openActionModal(college, "SUSPEND")}
+                                title="Suspend (Non-Payment)"
+                                aria-label={`Suspend ${college.CollegeName}`}
+                                className="size-8 text-amber-600 hover:text-amber-700"
+                              >
+                                <PauseCircle className="size-4" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => openActionModal(college, "CANCEL")}
+                                title="Cancel Subscription"
+                                aria-label={`Cancel subscription for ${college.CollegeName}`}
+                                className="size-8 text-muted-foreground hover:text-destructive"
+                              >
+                                <Ban className="size-4" />
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
 
@@ -222,6 +313,86 @@ export function CollegesClient({
           </>
         )}
       </Card>
+
+      {/* Suspend / Cancel / Reactivate Modal */}
+      <SuperAdminModal
+        open={Boolean(pendingAction)}
+        onClose={() => setPendingAction(null)}
+        busy={submitting}
+        maxWidthClass="max-w-lg"
+        title={
+          pendingAction?.action === "SUSPEND"
+            ? "Suspend College Workspace"
+            : pendingAction?.action === "CANCEL"
+              ? "Cancel College Subscription"
+              : "Reactivate College Workspace"
+        }
+        description={pendingAction?.college.CollegeName}
+        onSubmit={handleConfirmAction}
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={submitting}
+              onClick={() => setPendingAction(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={submitting}
+              variant={
+                pendingAction?.action === "REACTIVATE" ? "default" : "destructive"
+              }
+              className="gap-2"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  Updating...
+                </>
+              ) : pendingAction?.action === "SUSPEND" ? (
+                "Suspend College"
+              ) : pendingAction?.action === "CANCEL" ? (
+                "Cancel Plan"
+              ) : (
+                "Reactivate College"
+              )}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4 text-sm">
+          <p className="text-muted-foreground leading-relaxed">
+            {pendingAction?.action === "SUSPEND"
+              ? "Mentors and students will be blocked from accessing the portal until reactivated. The College Admin can still view Plan & Billing. All data stays intact."
+              : pendingAction?.action === "CANCEL"
+                ? "The active subscription term will be closed immediately and mentor/student access paused. Data is retained safely for 90 days before cleanup eligibility."
+                : "Mentors, students, and admins will immediately regain normal access to their workspace."}
+          </p>
+
+          <div className="space-y-1.5">
+            <Label>Reason (logged in audit history)</Label>
+            <Textarea
+              rows={3}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Enter reason..."
+            />
+          </div>
+
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border/70 bg-muted/20 p-3 text-xs font-medium">
+            <input
+              type="checkbox"
+              checked={sendEmail}
+              onChange={(e) => setSendEmail(e.target.checked)}
+              className="size-4 accent-primary"
+            />
+            <span>Send email notification to the college&apos;s official email</span>
+          </label>
+        </div>
+      </SuperAdminModal>
     </div>
   );
 }

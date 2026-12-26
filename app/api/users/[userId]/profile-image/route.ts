@@ -138,7 +138,10 @@ export async function POST(
       console.warn("Sharp unavailable in runtime; using client-cropped image:", sharpErr);
     }
 
-    const newPath = buildProfileImagePath(targetUser.College.CollegeSID, targetUser.UserSID);
+    const newPath = buildProfileImagePath(
+      targetUser.College?.CollegeSID || "platform",
+      targetUser.UserSID
+    );
     const supabase = getSupabaseAdminClient();
 
     // Always upload the new image before deleting the previous one

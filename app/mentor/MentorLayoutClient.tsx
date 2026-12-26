@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useNavProgress } from "@/app/components/NavigationProgress";
 import { Logout } from "../actions/logout";
+import { PlanEntitlementsProvider } from "@/app/components/PlanEntitlementsProvider";
+import type { CollegeEntitlements } from "@/app/lib/entitlementTypes";
 import { Button } from "@/app/components/ui/button";
 import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 import {
@@ -127,6 +129,18 @@ function MentorLayoutContent({ children, user }: { children: React.ReactNode; us
   );
 }
 
-export default function MentorLayoutClient({ children, user }: { children: React.ReactNode; user: any }) {
-  return <MentorLayoutContent user={user}>{children}</MentorLayoutContent>;
+export default function MentorLayoutClient({
+  children,
+  user,
+  entitlements,
+}: {
+  children: React.ReactNode;
+  user: any;
+  entitlements: CollegeEntitlements;
+}) {
+  return (
+    <PlanEntitlementsProvider entitlements={entitlements}>
+      <MentorLayoutContent user={user}>{children}</MentorLayoutContent>
+    </PlanEntitlementsProvider>
+  );
 }

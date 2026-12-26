@@ -37,6 +37,12 @@ import {
 import { EmptyState } from "@/app/components/EmptyState";
 import { PaginationBar } from "@/app/components/PaginationBar";
 import { ThemedSelect } from "@/app/components/ui/themed-select";
+import { usePlanEntitlements } from "@/app/components/PlanEntitlementsProvider";
+import { LimitReachedModal } from "@/app/components/LimitReachedModal";
+import {
+  buildLimitExceededMessage,
+  isLimitReached,
+} from "@/app/lib/entitlementTypes";
 import {
   Building2,
   Plus,
@@ -47,6 +53,7 @@ import {
   Loader2,
   Users,
   GraduationCap,
+  Lock,
 } from "lucide-react";
 
 export interface InstituteOption {
@@ -77,7 +84,26 @@ export default function DepartmentsClient({
   institutes: InstituteOption[];
 }) {
   const router = useRouter();
+  const entitlements = usePlanEntitlements();
   const [departments, setDepartments] = useState<DepartmentRow[]>(initialDepartments);
+  const [limitModal, setLimitModal] = useState<{ open: boolean; message: string }>({
+    open: false,
+    message: "",
+  });
+  const deptLimit = entitlements?.limits.maxDepartments ?? -1;
+  const deptLimitBlocked = entitlements
+    ? !entitlements.hasActivePlan || isLimitReached(departments.length, deptLimit)
+    : false;
+  const deptLimitMessage = entitlements
+    ? buildLimitExceededMessage({
+        resource: "departments",
+        current: departments.length,
+        limit: entitlements.hasActivePlan ? deptLimit : 0,
+        addCount: 1,
+        planName: entitlements.planName,
+        hasActivePlan: entitlements.hasActivePlan,
+      })
+    : "";
   const [activeTab, setActiveTab] = useState<"list" | "form">("list");
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -109,6 +135,10 @@ export default function DepartmentsClient({
   }, [departments, searchQuery]);
 
   const openCreateTab = () => {
+    if (deptLimitBlocked) {
+      setLimitModal({ open: true, message: deptLimitMessage });
+      return;
+    }
     setEditingSid(null);
     setFieldErrors({});
     setForm({
@@ -168,7 +198,9 @@ export default function DepartmentsClient({
       const data = await res.json();
       if (!res.ok || !data.success) {
         const msg = data.message || "Failed to save department.";
-        if (data.field) {
+        if (res.status === 403 && data.limitExceeded) {
+          setLimitModal({ open: true, message: msg });
+        } else if (data.field) {
           setFieldErrors({ [data.field]: msg });
         }
         toast.error(msg);
@@ -251,12 +283,16 @@ export default function DepartmentsClient({
         <button
           type="button"
           onClick={openCreateTab}
-          className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${
-            activeTab === "form"
-              ? "bg-card text-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground"
+          className={`inline-flex items-center gap-1.5 px-6 py-2 rounded-lg text-sm font-bold transition-all ${
+            deptLimitBlocked && !editingSid
+              ? "text-destructive/80 hover:bg-destructive/5 cursor-not-allowed"
+              : activeTab === "form"
+                ? "bg-card text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
           }`}
+          title={deptLimitBlocked && !editingSid ? deptLimitMessage : undefined}
         >
+          {deptLimitBlocked && !editingSid && <Lock className="size-3.5" />}
           {editingSid ? "Edit Department" : "Add Department"}
         </button>
       </div>
@@ -617,6 +653,16 @@ export default function DepartmentsClient({
           </Card>
         </>
       )}
+      <LimitReachedModal
+        open={limitModal.open}
+        onClose={() => setLimitModal({ open: false, message: "" })}
+        title="Department Limit Reached"
+        message={limitModal.message || deptLimitMessage}
+        current={departments.length}
+        limit={entitlements?.hasActivePlan ? deptLimit : 0}
+        attemptedAdd={1}
+        planName={entitlements?.planName}
+      />
     </div>
   );
 }

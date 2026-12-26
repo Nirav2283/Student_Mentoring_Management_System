@@ -1,14 +1,20 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  Building2,
+  Calendar,
+  CreditCard,
+  Eye,
   Mail,
   MessageSquareText,
   Phone,
   Search,
   Trash2,
+  User,
   X,
 } from "lucide-react";
 import { Card, CardContent } from "@/app/components/ui/card";
@@ -35,7 +41,9 @@ import {
   AlertDialogTrigger,
 } from "@/app/components/ui/alert-dialog";
 import { EmptyState } from "@/app/components/EmptyState";
+import { SuperAdminModal } from "@/app/super-admin/components/SuperAdminModal";
 import { PaginationBar } from "@/app/components/PaginationBar";
+import { ThemedSelect } from "@/app/components/ui/themed-select";
 import { trackedFetch } from "@/app/lib/trackedFetch";
 
 export type InquiryStatus = "NEW" | "CONTACTED" | "CLOSED";
@@ -48,6 +56,7 @@ export interface DemoInquiryRow {
   Email: string;
   MobileNo: string | null;
   Message: string | null;
+  RequestedPlan?: string | null;
   Status: InquiryStatus;
   CreatedAt: string;
 }
@@ -60,6 +69,12 @@ const STATUS_BADGE: Record<
   CONTACTED: { label: "Contacted", variant: "secondary" },
   CLOSED: { label: "Closed", variant: "success" },
 };
+
+const STATUS_OPTIONS = [
+  { value: "NEW", label: "New" },
+  { value: "CONTACTED", label: "Contacted" },
+  { value: "CLOSED", label: "Closed" },
+];
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleString("en-IN", {
@@ -83,6 +98,9 @@ export function DemoInquiriesClient({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [busySid, setBusySid] = useState<string | null>(null);
+  const [viewingInquiry, setViewingInquiry] = useState<DemoInquiryRow | null>(
+    null
+  );
 
   const counts = useMemo(() => {
     const c = { total: inquiries.length, NEW: 0, CONTACTED: 0, CLOSED: 0 };
@@ -291,14 +309,14 @@ export function DemoInquiriesClient({
           }
         />
       ) : (
-        <Card className="overflow-hidden">
+        <Card>
           <Table>
             <TableHeader>
-              <TableRow>
-                <TableHead>Contact</TableHead>
+              <TableRow className="bg-muted/50">
+                <TableHead>Name</TableHead>
                 <TableHead>Institution</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Message</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Phone</TableHead>
                 <TableHead>Submitted</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -309,43 +327,40 @@ export function DemoInquiriesClient({
                 const isBusy = busySid === row.DemoInquirySID;
                 const badge = STATUS_BADGE[row.Status];
                 return (
-                  <TableRow key={row.DemoInquirySID}>
+                  <TableRow key={row.DemoInquirySID} className="group">
                     <TableCell>
-                      <div className="font-bold text-foreground">{row.Name}</div>
-                      <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <Mail className="size-3.5 shrink-0" />
-                        <a
-                          href={`mailto:${row.Email}`}
-                          className="hover:underline"
-                        >
-                          {row.Email}
-                        </a>
+                      <div className="font-bold text-sm text-foreground">
+                        {row.Name}
                       </div>
-                      {row.MobileNo && (
-                        <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                          <Phone className="size-3.5 shrink-0" />
-                          <a
-                            href={`tel:${row.MobileNo}`}
-                            className="hover:underline"
-                          >
-                            {row.MobileNo}
-                          </a>
-                        </div>
-                      )}
                     </TableCell>
                     <TableCell>
-                      <div className="font-bold text-foreground">
+                      <div className="font-semibold text-sm text-foreground">
                         {row.Institution}
                       </div>
+                      {row.RequestedPlan ? (
+                        <Badge variant="outline" className="mt-1 text-[10px]">
+                          Plan: {row.RequestedPlan}
+                        </Badge>
+                      ) : null}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="secondary">{row.Role}</Badge>
+                      <a
+                        href={`mailto:${row.Email}`}
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
+                      >
+                        <Mail className="size-3.5 shrink-0" />
+                        <span>{row.Email}</span>
+                      </a>
                     </TableCell>
-                    <TableCell className="max-w-xs">
-                      {row.Message ? (
-                        <p className="text-xs text-muted-foreground whitespace-pre-wrap break-words leading-relaxed">
-                          {row.Message}
-                        </p>
+                    <TableCell className="whitespace-nowrap">
+                      {row.MobileNo ? (
+                        <a
+                          href={`tel:${row.MobileNo}`}
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
+                        >
+                          <Phone className="size-3.5 shrink-0" />
+                          <span>{row.MobileNo}</span>
+                        </a>
                       ) : (
                         <span className="text-xs text-muted-foreground">—</span>
                       )}
@@ -356,66 +371,92 @@ export function DemoInquiriesClient({
                       </span>
                     </TableCell>
                     <TableCell>
-                      <div className="flex flex-col gap-1.5">
-                        <Badge variant={badge.variant} className="w-fit font-bold">
+                      <div className="flex items-center gap-2 min-w-[190px]">
+                        <Badge variant={badge.variant} className="shrink-0 font-bold">
                           {badge.label}
                         </Badge>
-                        <select
-                          aria-label={`Change status for ${row.Name}`}
+                        <ThemedSelect
+                          ariaLabel={`Change status for ${row.Name}`}
                           disabled={isBusy}
                           value={row.Status}
-                          onChange={(e) =>
+                          onChange={(val) =>
                             handleStatusChange(
                               row.DemoInquirySID,
-                              e.target.value as InquiryStatus
+                              val as InquiryStatus
                             )
                           }
-                          className="h-8 rounded-md border border-border bg-background px-2 text-xs font-semibold text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
-                        >
-                          <option value="NEW">New</option>
-                          <option value="CONTACTED">Contacted</option>
-                          <option value="CLOSED">Closed</option>
-                        </select>
+                          options={STATUS_OPTIONS}
+                          triggerClassName="h-8 py-1 text-xs"
+                          className="w-[120px]"
+                        />
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
+                      <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <Link
+                          href={`/super-admin/orders/create?inquiry=${row.DemoInquirySID}`}
+                          title="Create Order"
+                        >
                           <Button
                             type="button"
                             variant="ghost"
                             size="icon"
-                            disabled={isBusy}
-                            aria-label={`Delete inquiry from ${row.Name}`}
-                            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            aria-label={`Create order for ${row.Institution}`}
+                            className="size-8 text-primary hover:text-primary"
                           >
-                            <Trash2 className="size-4" />
+                            <CreditCard className="size-4" />
                           </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>
-                              Delete demo inquiry?
-                            </AlertDialogTitle>
-                            <AlertDialogDescription>
-                              This will permanently remove the inquiry from{" "}
-                              <span className="font-semibold text-foreground">
-                                {row.Name}
-                              </span>{" "}
-                              ({row.Institution}). This action cannot be undone.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction
-                              onClick={() => handleDelete(row.DemoInquirySID)}
-                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                        </Link>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setViewingInquiry(row)}
+                          title="View Inquiry Details"
+                          aria-label={`View details for ${row.Name}`}
+                          className="size-8 text-muted-foreground hover:text-foreground"
+                        >
+                          <Eye className="size-4" />
+                        </Button>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              disabled={isBusy}
+                              title="Delete Inquiry"
+                              aria-label={`Delete inquiry from ${row.Name}`}
+                              className="size-8 text-muted-foreground hover:text-destructive"
                             >
-                              Delete
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
+                              <Trash2 className="size-4" />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>
+                                Delete demo inquiry?
+                              </AlertDialogTitle>
+                              <AlertDialogDescription>
+                                This will permanently remove the inquiry from{" "}
+                                <span className="font-semibold text-foreground">
+                                  {row.Name}
+                                </span>{" "}
+                                ({row.Institution}). This action cannot be undone.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => handleDelete(row.DemoInquirySID)}
+                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                              >
+                                Delete
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
@@ -438,6 +479,106 @@ export function DemoInquiriesClient({
           </div>
         </Card>
       )}
+
+      {/* View Full Inquiry Details Modal */}
+      <SuperAdminModal
+        open={Boolean(viewingInquiry)}
+        onClose={() => setViewingInquiry(null)}
+        maxWidthClass="max-w-xl"
+        title={viewingInquiry?.Name}
+        badge={
+          viewingInquiry ? (
+            <Badge variant={STATUS_BADGE[viewingInquiry.Status].variant}>
+              {STATUS_BADGE[viewingInquiry.Status].label}
+            </Badge>
+          ) : null
+        }
+        description={viewingInquiry?.Institution}
+        footer={
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setViewingInquiry(null)}
+          >
+            Close
+          </Button>
+        }
+      >
+            {viewingInquiry && (
+              <div className="space-y-4 text-sm">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl border border-border/60 bg-muted/20 p-3">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      <User className="size-3.5" />
+                      Role
+                    </div>
+                    <div className="mt-1 font-semibold text-foreground">
+                      {viewingInquiry.Role}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-border/60 bg-muted/20 p-3">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      <Building2 className="size-3.5" />
+                      Institution
+                    </div>
+                    <div className="mt-1 font-semibold text-foreground">
+                      {viewingInquiry.Institution}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-border/60 bg-muted/20 p-3">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      <Mail className="size-3.5" />
+                      Email
+                    </div>
+                    <a
+                      href={`mailto:${viewingInquiry.Email}`}
+                      className="mt-1 block break-all font-medium text-foreground hover:underline"
+                    >
+                      {viewingInquiry.Email}
+                    </a>
+                  </div>
+                  <div className="rounded-xl border border-border/60 bg-muted/20 p-3">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      <Phone className="size-3.5" />
+                      Phone
+                    </div>
+                    <div className="mt-1 font-medium text-foreground">
+                      {viewingInquiry.MobileNo ? (
+                        <a
+                          href={`tel:${viewingInquiry.MobileNo}`}
+                          className="hover:underline"
+                        >
+                          {viewingInquiry.MobileNo}
+                        </a>
+                      ) : (
+                        "—"
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-border/60 bg-muted/20 p-3">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <Calendar className="size-3.5" />
+                    Submitted On
+                  </div>
+                  <div className="mt-1 font-medium text-foreground">
+                    {formatDate(viewingInquiry.CreatedAt)}
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-border/60 bg-muted/20 p-3.5">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <MessageSquareText className="size-3.5" />
+                    Message
+                  </div>
+                  <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
+                    {viewingInquiry.Message?.trim() || "No message provided."}
+                  </p>
+                </div>
+              </div>
+            )}
+      </SuperAdminModal>
     </div>
   );
 }

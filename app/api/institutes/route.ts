@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { checkResourceLimit } from "@/app/lib/planEntitlements";
 import { InstituteFormSchema, formatZodErrorMessage } from "@/app/lib/validation";
 import { getSafePrismaConflict } from "@/app/lib/prismaError";
 import { ActivityStatusIds, SchemaCodes, generateUniqueSID } from "@/app/lib/schemaCodes";
@@ -9,7 +10,7 @@ import { ActivityStatusIds, SchemaCodes, generateUniqueSID } from "@/app/lib/sch
 export async function GET(req: Request) {
   try {
     const sessionUser = await getSessionUser();
-    if (!sessionUser) {
+    if (!sessionUser || sessionUser.CollegeID === null) {
       return NextResponse.json(
         { success: false, message: "Unauthorized" },
         { status: 401 }
@@ -86,6 +87,18 @@ export async function POST(req: Request) {
     }
 
     const { InstituteName, InstituteCode, DegreeName, Description, IsActive } = parsed.data;
+
+    const limitCheck = await checkResourceLimit(sessionUser.CollegeID, "institutes", 1);
+    if (!limitCheck.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          limitExceeded: true,
+          message: limitCheck.message,
+        },
+        { status: 403 }
+      );
+    }
 
     const created = await prisma.institutes.create({
       data: {

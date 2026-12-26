@@ -8,6 +8,11 @@ import {
   Building2,
   CreditCard,
   MessageSquareText,
+  ShoppingBag,
+  IndianRupee,
+  FileText,
+  History,
+  Mail,
   LogOut,
   Menu,
   X,
@@ -105,6 +110,40 @@ export function SuperAdminLayoutClient({
             icon={CreditCard}
             label="Subscriptions & Plans"
             href="/super-admin/subscriptions"
+            onClick={closeMobileMenu}
+          />
+          <NavItem
+            icon={ShoppingBag}
+            label="Orders"
+            href="/super-admin/orders"
+            onClick={closeMobileMenu}
+          />
+          <NavItem
+            icon={IndianRupee}
+            label="Payments"
+            href="/super-admin/payments"
+            onClick={closeMobileMenu}
+          />
+          <NavItem
+            icon={FileText}
+            label="Invoices"
+            href="/super-admin/invoices"
+            onClick={closeMobileMenu}
+          />
+
+          <p className="px-3 mt-6 mb-2 text-xs font-bold text-muted-foreground uppercase tracking-wider">
+            Communication
+          </p>
+          <NavItem
+            icon={Mail}
+            label="Email Center"
+            href="/super-admin/emails"
+            onClick={closeMobileMenu}
+          />
+          <NavItem
+            icon={History}
+            label="Email History"
+            href="/super-admin/email-history"
             onClick={closeMobileMenu}
           />
         </nav>

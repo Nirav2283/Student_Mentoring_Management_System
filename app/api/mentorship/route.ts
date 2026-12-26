@@ -1,5 +1,6 @@
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { checkFeatureAccess } from "@/app/lib/planEntitlements";
 import { createSignedProfileImageUrls } from "@/app/lib/supabaseStorage";
 import { NextResponse } from "next/server";
 import {
@@ -149,6 +150,18 @@ export async function POST(req: Request) {
     }
     if (user.Role !== "ADMIN") {
       return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
+    }
+
+    const mappingCheck = await checkFeatureAccess(
+      user.CollegeID,
+      "featMentorMapping",
+      "Mentor Assignment & Mapping"
+    );
+    if (!mappingCheck.allowed) {
+      return NextResponse.json(
+        { success: false, message: mappingCheck.message },
+        { status: 403 }
+      );
     }
 
     const body = await req.json();
@@ -334,6 +347,18 @@ export async function PATCH(req: Request) {
     }
     if (user.Role !== "ADMIN") {
       return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
+    }
+
+    const mappingCheck = await checkFeatureAccess(
+      user.CollegeID,
+      "featMentorMapping",
+      "Mentor Assignment & Mapping"
+    );
+    if (!mappingCheck.allowed) {
+      return NextResponse.json(
+        { success: false, message: mappingCheck.message },
+        { status: 403 }
+      );
     }
 
     const body = await req.json();

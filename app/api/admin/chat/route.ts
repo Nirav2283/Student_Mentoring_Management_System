@@ -1,6 +1,7 @@
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { convertToModelMessages, stepCountIs, streamText, type UIMessage } from "ai";
 import { getSessionUser } from "@/app/lib/auth";
+import { checkFeatureAccess } from "@/app/lib/planEntitlements";
 import { createAdminAiTools } from "@/app/lib/adminAiTools";
 import { checkRateLimit } from "@/app/lib/rateLimit";
 
@@ -16,6 +17,15 @@ export async function POST(req: Request) {
 
     if (user.Role !== "ADMIN") {
       return Response.json({ error: "Forbidden: Admin access required" }, { status: 403 });
+    }
+
+    const aiCheck = await checkFeatureAccess(
+      user.CollegeID,
+      "aiAdminChat",
+      "Admin AI Assistant"
+    );
+    if (!aiCheck.allowed) {
+      return Response.json({ error: aiCheck.message }, { status: 403 });
     }
 
     const rl = checkRateLimit(`admin-chat:${user.UserID}`, 60, 15 * 60 * 1000);

@@ -1,5 +1,6 @@
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { getCollegeEntitlements } from "@/app/lib/planEntitlements";
 import { createSignedProfileImageUrl } from "@/app/lib/supabaseStorage";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
@@ -29,29 +30,32 @@ export default async function StudentProfile({
   const studentSid = rawSid?.trim();
   if (!isValidSID(studentSid, SchemaCodes.Student)) notFound();
 
-  const student = await prisma.students.findFirst({
-    where: {
-      StudentSID: studentSid,
-      CollegeID: user.CollegeID,
-      StudentMentors: {
-        some: { Mentor: { UserID: user.UserID } },
+  const [entitlements, student] = await Promise.all([
+    getCollegeEntitlements(user.CollegeID),
+    prisma.students.findFirst({
+      where: {
+        StudentSID: studentSid,
+        CollegeID: user.CollegeID,
+        StudentMentors: {
+          some: { Mentor: { UserID: user.UserID } },
+        },
       },
-    },
-    include: {
-      College: { select: { CollegeName: true } },
-      Department: { select: { DepartmentName: true } },
-      User: { select: { Name: true, Email: true, MobileNo: true, ProfileImagePath: true } },
-      StudentMentors: {
-        where: { CollegeID: user.CollegeID },
-        orderBy: { CreatedAt: "desc" },
-        include: {
-          MentoringSessions: {
-            orderBy: { DateOfMentoring: "desc" },
+      include: {
+        College: { select: { CollegeName: true } },
+        Department: { select: { DepartmentName: true } },
+        User: { select: { Name: true, Email: true, MobileNo: true, ProfileImagePath: true } },
+        StudentMentors: {
+          where: { CollegeID: user.CollegeID },
+          orderBy: { CreatedAt: "desc" },
+          include: {
+            MentoringSessions: {
+              orderBy: { DateOfMentoring: "desc" },
+            },
           },
         },
       },
-    },
-  });
+    }),
+  ]);
 
   if (!student) notFound();
 
@@ -149,22 +153,24 @@ export default async function StudentProfile({
   return (
     <div className="min-h-screen p-4 md:p-8 text-foreground">
       <div className="max-w-7xl mx-auto space-y-6">
-        <div className="flex justify-end">
-          <PrintStudentDossierControls
-            collegeName={student.College?.CollegeName || "College"}
-            student={{
-              StudentName: student.User.Name,
-              EnrollmentNo: student.EnrollmentNo,
-              DepartmentName: student.Department?.DepartmentName || "Unassigned",
-              CurrentSem: student.CurrentSem,
-              MobileNo: student.User.MobileNo,
-              EmailAddress: student.User.Email,
-              MentorName: mentor?.User?.Name ?? null,
-            }}
-            attendancePercentage={attendancePercentage}
-            sessions={printableSessions}
-          />
-        </div>
+        {entitlements.features.featPrintRecords && (
+          <div className="flex justify-end">
+            <PrintStudentDossierControls
+              collegeName={student.College?.CollegeName || "College"}
+              student={{
+                StudentName: student.User.Name,
+                EnrollmentNo: student.EnrollmentNo,
+                DepartmentName: student.Department?.DepartmentName || "Unassigned",
+                CurrentSem: student.CurrentSem,
+                MobileNo: student.User.MobileNo,
+                EmailAddress: student.User.Email,
+                MentorName: mentor?.User?.Name ?? null,
+              }}
+              attendancePercentage={attendancePercentage}
+              sessions={printableSessions}
+            />
+          </div>
+        )}
 
         {/* Profile Section */}
         <div className="print:hidden space-y-6">
@@ -394,7 +400,9 @@ export default async function StudentProfile({
                         <th className="px-6 py-4">Issues Discussed</th>
                         <th className="px-6 py-4">Parent Status</th>
                         <th className="px-6 py-4">Attendance</th>
-                        <th className="px-6 py-4 text-right">Parent Update</th>
+                        {entitlements.features.aiWhatsappUpdates && (
+                          <th className="px-6 py-4 text-right">Parent Update</th>
+                        )}
                       </tr>
                     </thead>
 
@@ -445,23 +453,25 @@ export default async function StudentProfile({
                           </td>
 
                           {/* Parent WhatsApp */}
-                          <td className="px-6 py-4 text-right whitespace-nowrap">
-                            <NotifyParentWhatsAppButton
-                              compact
-                              parentMobileNo={student.ParentMobileNo}
-                              studentName={student.User.Name}
-                              mentorName={mentor?.User?.Name ?? undefined}
-                              collegeName={student.College?.CollegeName ?? undefined}
-                              dateOfMentoring={session.DateOfMentoring ? new Date(session.DateOfMentoring).toISOString() : null}
-                              nextMentoringDate={session.NextMentoringDate ? new Date(session.NextMentoringDate).toISOString() : null}
-                              attendanceStatus={session.AttendanceStatus}
-                              stressLevel={session.StressLevel}
-                              agenda={session.MentoringMeetingAgenda}
-                              issuesDiscussed={session.IssuesDiscussed}
-                              description={session.Description}
-                              absentRemarks={session.AbsentRemarks}
-                            />
-                          </td>
+                          {entitlements.features.aiWhatsappUpdates && (
+                            <td className="px-6 py-4 text-right whitespace-nowrap">
+                              <NotifyParentWhatsAppButton
+                                compact
+                                parentMobileNo={student.ParentMobileNo}
+                                studentName={student.User.Name}
+                                mentorName={mentor?.User?.Name ?? undefined}
+                                collegeName={student.College?.CollegeName ?? undefined}
+                                dateOfMentoring={session.DateOfMentoring ? new Date(session.DateOfMentoring).toISOString() : null}
+                                nextMentoringDate={session.NextMentoringDate ? new Date(session.NextMentoringDate).toISOString() : null}
+                                attendanceStatus={session.AttendanceStatus}
+                                stressLevel={session.StressLevel}
+                                agenda={session.MentoringMeetingAgenda}
+                                issuesDiscussed={session.IssuesDiscussed}
+                                description={session.Description}
+                                absentRemarks={session.AbsentRemarks}
+                              />
+                            </td>
+                          )}
                         </tr>
                       ))}
                     </tbody>

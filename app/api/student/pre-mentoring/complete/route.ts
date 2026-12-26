@@ -3,6 +3,7 @@ import { generateObject } from "ai";
 import { z } from "zod";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { checkFeatureAccess } from "@/app/lib/planEntitlements";
 import {
   LearnerTypeCodeById,
   LearnerTypeIds,
@@ -80,6 +81,15 @@ export async function GET() {
       return Response.json({ success: false, message: "Unauthorized" }, { status: 401 });
     }
 
+    const voiceCheck = await checkFeatureAccess(
+      user.CollegeID,
+      "aiVoiceCheckIn",
+      "AI Voice Pre-Mentoring"
+    );
+    if (!voiceCheck.allowed) {
+      return Response.json({ success: false, message: voiceCheck.message }, { status: 403 });
+    }
+
     const student = await prisma.students.findFirst({
       where: { UserID: user.UserID, CollegeID: user.CollegeID },
       select: { StudentID: true },
@@ -132,6 +142,18 @@ export async function POST(req: Request) {
     if (user.Role !== "STUDENT") {
       return Response.json(
         { success: false, message: "Forbidden: Student access required" },
+        { status: 403 }
+      );
+    }
+
+    const voiceCheck = await checkFeatureAccess(
+      user.CollegeID,
+      "aiVoiceCheckIn",
+      "AI Voice Pre-Mentoring"
+    );
+    if (!voiceCheck.allowed) {
+      return Response.json(
+        { success: false, message: voiceCheck.message },
         { status: 403 }
       );
     }

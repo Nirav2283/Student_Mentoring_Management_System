@@ -36,6 +36,12 @@ import {
 } from "@/app/components/ui/alert-dialog";
 import { EmptyState } from "@/app/components/EmptyState";
 import { PaginationBar } from "@/app/components/PaginationBar";
+import { usePlanEntitlements } from "@/app/components/PlanEntitlementsProvider";
+import { LimitReachedModal } from "@/app/components/LimitReachedModal";
+import {
+  buildLimitExceededMessage,
+  isLimitReached,
+} from "@/app/lib/entitlementTypes";
 import {
   Landmark,
   Plus,
@@ -45,6 +51,7 @@ import {
   X,
   Loader2,
   Building2,
+  Lock,
 } from "lucide-react";
 
 export interface InstituteRow {
@@ -63,7 +70,26 @@ export default function InstitutesClient({
   initialInstitutes: InstituteRow[];
 }) {
   const router = useRouter();
+  const entitlements = usePlanEntitlements();
   const [institutes, setInstitutes] = useState<InstituteRow[]>(initialInstitutes);
+  const [limitModal, setLimitModal] = useState<{ open: boolean; message: string }>({
+    open: false,
+    message: "",
+  });
+  const instituteLimit = entitlements?.limits.maxInstitutes ?? -1;
+  const instituteLimitBlocked = entitlements
+    ? !entitlements.hasActivePlan || isLimitReached(institutes.length, instituteLimit)
+    : false;
+  const instituteLimitMessage = entitlements
+    ? buildLimitExceededMessage({
+        resource: "institutes",
+        current: institutes.length,
+        limit: entitlements.hasActivePlan ? instituteLimit : 0,
+        addCount: 1,
+        planName: entitlements.planName,
+        hasActivePlan: entitlements.hasActivePlan,
+      })
+    : "";
   const [activeTab, setActiveTab] = useState<"list" | "form">("list");
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -100,6 +126,10 @@ export default function InstitutesClient({
   }, [filteredInstitutes, currentPage, pageSize]);
 
   const openCreateTab = () => {
+    if (instituteLimitBlocked) {
+      setLimitModal({ open: true, message: instituteLimitMessage });
+      return;
+    }
     setEditingSid(null);
     setFieldErrors({});
     setForm({
@@ -158,7 +188,9 @@ export default function InstitutesClient({
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        if (data.field) {
+        if (res.status === 403 && data.limitExceeded) {
+          setLimitModal({ open: true, message: data.message });
+        } else if (data.field) {
           setFieldErrors({ [data.field]: data.message });
         }
         toast.error(data.message || "Failed to save institute / programme");
@@ -270,11 +302,16 @@ export default function InstitutesClient({
         <button
           type="button"
           onClick={openCreateTab}
-          className={`px-6 py-2 rounded-lg text-sm font-bold transition-all cursor-pointer ${activeTab === "form"
-            ? "bg-card text-foreground shadow-sm"
-            : "text-muted-foreground hover:text-foreground"
-            }`}
+          className={`inline-flex items-center gap-1.5 px-6 py-2 rounded-lg text-sm font-bold transition-all ${
+            instituteLimitBlocked && !editingSid
+              ? "text-destructive/80 hover:bg-destructive/5 cursor-not-allowed"
+              : activeTab === "form"
+                ? "bg-card text-foreground shadow-sm cursor-pointer"
+                : "text-muted-foreground hover:text-foreground cursor-pointer"
+          }`}
+          title={instituteLimitBlocked && !editingSid ? instituteLimitMessage : undefined}
         >
+          {instituteLimitBlocked && !editingSid && <Lock className="size-3.5" />}
           {editingSid ? "Edit Institute" : "Add Institute"}
         </button>
       </div>
@@ -589,6 +626,16 @@ export default function InstitutesClient({
           )}
         </>
       )}
+      <LimitReachedModal
+        open={limitModal.open}
+        onClose={() => setLimitModal({ open: false, message: "" })}
+        title="Institute Limit Reached"
+        message={limitModal.message || instituteLimitMessage}
+        current={institutes.length}
+        limit={entitlements?.hasActivePlan ? instituteLimit : 0}
+        attemptedAdd={1}
+        planName={entitlements?.planName}
+      />
     </div>
   );
 }

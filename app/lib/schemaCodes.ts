@@ -18,6 +18,13 @@ export const SchemaCodes = {
   UserSession: "USS",
   DemoInquiry: "DMI",
   Plan: "PLN",
+  BillingOrder: "ORD",
+  ManualPayment: "PAY",
+  OwnerActivationInvite: "INV",
+  PlanVersion: "PLV",
+  SubscriptionTerm: "TRM",
+  SubscriptionAuditLog: "AUD",
+  NotificationOutbox: "NTF",
 } as const;
 
 export const RoleIds = {

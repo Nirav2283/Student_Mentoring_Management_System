@@ -3,6 +3,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { getCollegeEntitlements } from "@/app/lib/planEntitlements";
+import {
+  buildLimitExceededMessage,
+  isLimitReached,
+  formatLimitLabel,
+} from "@/app/lib/entitlementTypes";
+import { GuardedAddButton } from "@/app/components/LimitReachedModal";
 import DeleteButton from "@/app/ui/DeleteButton";
 import { revalidatePath } from "next/cache";
 import Search from "@/app/ui/Search";
@@ -66,6 +73,20 @@ export default async function StudentListPage(props: {
   if (!user || user.Role !== "ADMIN") redirect("/login");
 
   const CollegeID = user.CollegeID;
+  const entitlements = await getCollegeEntitlements(CollegeID);
+  const studentLimit = entitlements.limits.maxStudents;
+  const studentCountTotal = entitlements.usage.students;
+  const studentLimitReached =
+    !entitlements.hasActivePlan ||
+    isLimitReached(studentCountTotal, studentLimit);
+  const studentLimitMsg = buildLimitExceededMessage({
+    resource: "students",
+    current: studentCountTotal,
+    limit: studentLimit,
+    addCount: 1,
+    planName: entitlements.planName,
+    hasActivePlan: entitlements.hasActivePlan,
+  });
 
   const whereClause = {
     CollegeID,
@@ -128,24 +149,36 @@ export default async function StudentListPage(props: {
             <Search placeholder="Search by name, email, or ID..." />
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Badge
+              variant={studentLimitReached ? "destructive" : "secondary"}
+              className="text-xs px-2.5 py-1 font-semibold"
+            >
+              {studentCountTotal.toLocaleString("en-IN")} / {formatLimitLabel(studentLimit)} students
+            </Badge>
             <Link href="/admin/students/promote">
               <Button variant="outline" className="gap-2">
                 <GraduationCap className="size-4" />
                 Batch Promotion
               </Button>
             </Link>
-            <Link href="/admin/students/import">
-              <Button variant="outline" className="gap-2">
-                <Upload className="size-4" />
-                Import CSV
-              </Button>
-            </Link>
-            <Link href="/admin/students/add">
-              <Button className="gap-2">
-                <UserPlus className="size-4" />
-                Add Student
-              </Button>
-            </Link>
+            {entitlements.features.featCsvImport && (
+              <Link href="/admin/students/import">
+                <Button variant="outline" className="gap-2">
+                  <Upload className="size-4" />
+                  Import CSV
+                </Button>
+              </Link>
+            )}
+            <GuardedAddButton
+              href="/admin/students/add"
+              label="Add Student"
+              blocked={studentLimitReached}
+              modalTitle="Student Limit Reached"
+              modalMessage={studentLimitMsg}
+              current={studentCountTotal}
+              limit={studentLimit}
+              planName={entitlements.planName}
+            />
           </div>
         </CardContent>
       </Card>
@@ -163,12 +196,16 @@ export default async function StudentListPage(props: {
             }
             action={
               !query ? (
-                <Link href="/admin/students/add">
-                  <Button className="gap-2">
-                    <UserPlus className="size-4" />
-                    Add Student
-                  </Button>
-                </Link>
+                <GuardedAddButton
+                  href="/admin/students/add"
+                  label="Add Student"
+                  blocked={studentLimitReached}
+                  modalTitle="Student Limit Reached"
+                  modalMessage={studentLimitMsg}
+                  current={studentCountTotal}
+                  limit={studentLimit}
+                  planName={entitlements.planName}
+                />
               ) : undefined
             }
           />

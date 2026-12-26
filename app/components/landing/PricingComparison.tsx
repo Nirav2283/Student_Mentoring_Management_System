@@ -89,7 +89,17 @@ function PlanCtaButton({ plan }: { plan: SubscriptionPlanDTO }) {
     );
   }
   return (
-    <a href="#book-demo" className={className}>
+    <a
+      href="#book-demo"
+      onClick={() => {
+        window.dispatchEvent(
+          new CustomEvent("mentora:select-demo-plan", {
+            detail: { planName: plan.Name },
+          })
+        );
+      }}
+      className={className}
+    >
       Book a Demo
     </a>
   );

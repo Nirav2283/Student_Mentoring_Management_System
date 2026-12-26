@@ -10,6 +10,8 @@ import { ThemedSelect } from "@/app/components/ui/themed-select";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
 import { ProfileAvatar } from "@/app/components/ProfileAvatar";
+import { usePlanEntitlements } from "@/app/components/PlanEntitlementsProvider";
+import { FeatureLockedNotice } from "@/app/components/LimitReachedModal";
 import {
   Table,
   TableHeader,
@@ -38,7 +40,21 @@ import {
   AlertDialogTrigger,
 } from "@/app/components/ui/alert-dialog";
 
-const MentorshipManager = () => {
+export default function MentorshipManager() {
+  const entitlements = usePlanEntitlements();
+  if (entitlements && !entitlements.features.featMentorMapping) {
+    return (
+      <FeatureLockedNotice
+        featureName="Mentor Assignment & Mapping"
+        planName={entitlements.planName}
+        hasActivePlan={entitlements.hasActivePlan}
+      />
+    );
+  }
+  return <MentorshipManagerInner />;
+}
+
+const MentorshipManagerInner = () => {
   const [activeTab, setActiveTab] = useState("active");
   const [activeMappings, setActiveMappings] = useState<any[]>([]);
   const [unassignedStudents, setUnassignedStudents] = useState<any[]>([]);
@@ -1174,5 +1190,3 @@ const MentorshipManager = () => {
     </div>
   );
 };
-
-export default MentorshipManager;

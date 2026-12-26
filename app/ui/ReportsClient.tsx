@@ -53,6 +53,7 @@ interface ReportsClientProps {
     departmentStats: DepartmentAuditRow[];
     availableYears: number[];
     yearlyMonthlyStats: Record<number, MonthlyStatPoint[]>;
+    canPrintRecords?: boolean;
 }
 
 const FULL_MONTH_NAMES = [
@@ -214,6 +215,7 @@ const ReportsClient: React.FC<ReportsClientProps> = ({
     departmentStats,
     availableYears,
     yearlyMonthlyStats,
+    canPrintRecords = true,
 }) => {
     const defaultYear = availableYears[0] ?? new Date().getFullYear();
 
@@ -321,17 +323,19 @@ const ReportsClient: React.FC<ReportsClientProps> = ({
                             Real-time performance metrics, year-over-year trends, and monthly breakdowns.
                         </p>
                     </div>
-                    <PrintDepartmentAuditButton
-                        collegeName={collegeName}
-                        overall={{
-                            totalStudents,
-                            totalMentors,
-                            totalSessions,
-                            attendanceRate: attendanceStats,
-                            highStressCases,
-                        }}
-                        departments={departmentStats}
-                    />
+                    {canPrintRecords && (
+                        <PrintDepartmentAuditButton
+                            collegeName={collegeName}
+                            overall={{
+                                totalStudents,
+                                totalMentors,
+                                totalSessions,
+                                attendanceRate: attendanceStats,
+                                highStressCases,
+                            }}
+                            departments={departmentStats}
+                        />
+                    )}
                 </div>
 
                 {/* Primary Stats Grid */}

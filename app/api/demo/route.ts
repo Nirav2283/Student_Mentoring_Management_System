@@ -39,6 +39,11 @@ const demoInquirySchema = z.object({
     .trim()
     .max(1500, "Message must be 1500 characters or fewer")
     .optional(),
+  requestedPlan: z
+    .string()
+    .trim()
+    .max(80, "Requested plan name is too long")
+    .optional(),
 });
 
 export async function POST(req: Request) {
@@ -69,7 +74,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const { name, role, institution, email, mobileNo, message } = parsed.data;
+    const { name, role, institution, email, mobileNo, message, requestedPlan } = parsed.data;
 
     const created = await prisma.demoInquiries.create({
       data: {
@@ -80,6 +85,9 @@ export async function POST(req: Request) {
         Email: email.toLowerCase(),
         MobileNo: mobileNo && mobileNo.length > 0 ? mobileNo : null,
         Message: message && message.length > 0 ? message : null,
+        RequestedPlan:
+          requestedPlan && requestedPlan.length > 0 ? requestedPlan : null,
+        InquiryType: "DEMO",
         Status: "NEW",
       },
       select: {

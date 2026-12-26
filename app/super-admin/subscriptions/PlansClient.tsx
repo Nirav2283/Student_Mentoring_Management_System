@@ -37,6 +37,7 @@ import {
   AlertDialogTitle,
 } from "@/app/components/ui/alert-dialog";
 import { EmptyState } from "@/app/components/EmptyState";
+import { SuperAdminModal } from "@/app/super-admin/components/SuperAdminModal";
 import {
   AI_FEATURE_OPTIONS,
   MENTORA_FEATURE_OPTIONS,
@@ -420,31 +421,52 @@ export function PlansClient({
       </Card>
 
       {/* View Plan Details Modal */}
-      <AlertDialog
+      <SuperAdminModal
         open={Boolean(viewingPlan)}
-        onOpenChange={(open) => {
-          if (!open) setViewingPlan(null);
-        }}
-      >
-        <AlertDialogContent className="w-[calc(100%-1.5rem)] max-w-2xl rounded-2xl overflow-hidden p-0 sm:w-full">
-          <div className="max-h-[88vh] overflow-y-auto p-5 sm:p-8 space-y-4">
-          <AlertDialogHeader>
+        onClose={() => setViewingPlan(null)}
+        maxWidthClass="max-w-2xl"
+        title={viewingPlan?.Name}
+        badge={
+          viewingPlan ? (
             <div className="flex flex-wrap items-center gap-2">
-              <AlertDialogTitle>{viewingPlan?.Name}</AlertDialogTitle>
-              {viewingPlan?.IsPopular && (
+              {viewingPlan.IsPopular ? (
                 <Badge variant="warning">Most Popular</Badge>
-              )}
-              {viewingPlan && (
-                <Badge variant={viewingPlan.IsPublished ? "success" : "secondary"}>
-                  {viewingPlan.IsPublished ? "Published" : "Draft"}
-                </Badge>
-              )}
+              ) : null}
+              <Badge variant={viewingPlan.IsPublished ? "success" : "secondary"}>
+                {viewingPlan.IsPublished ? "Published" : "Draft"}
+              </Badge>
             </div>
-            <AlertDialogDescription>{viewingPlan?.BestFor}</AlertDialogDescription>
-          </AlertDialogHeader>
-
+          ) : null
+        }
+        description={viewingPlan?.BestFor}
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setViewingPlan(null)}
+            >
+              Close
+            </Button>
+            {viewingPlan ? (
+              <Button
+                type="button"
+                onClick={() => {
+                  const planToEdit = viewingPlan;
+                  setViewingPlan(null);
+                  openEditDialog(planToEdit);
+                }}
+                className="gap-1.5"
+              >
+                <Pencil className="size-3.5" />
+                Edit Plan
+              </Button>
+            ) : null}
+          </>
+        }
+      >
           {viewingPlan && (
-            <div className="space-y-5 py-2 text-sm">
+            <div className="space-y-5 text-sm">
               {(() => {
                 const yp = getYearlyPricing(
                   viewingPlan.PriceLabel,
@@ -615,59 +637,34 @@ export function PlansClient({
               )}
             </div>
           )}
-
-          <AlertDialogFooter>
-            <AlertDialogCancel>Close</AlertDialogCancel>
-            {viewingPlan && (
-              <Button
-                type="button"
-                onClick={() => {
-                  const planToEdit = viewingPlan;
-                  setViewingPlan(null);
-                  openEditDialog(planToEdit);
-                }}
-                className="gap-1.5"
-              >
-                <Pencil className="size-3.5" />
-                Edit Plan
-              </Button>
-            )}
-          </AlertDialogFooter>
-          </div>
-        </AlertDialogContent>
-      </AlertDialog>
+      </SuperAdminModal>
 
       {/* Edit Plan Modal */}
-      <AlertDialog
+      <SuperAdminModal
         open={Boolean(editingPlan)}
-        onOpenChange={(open) => {
-          if (!open && !savingEdit) {
+        onClose={() => {
+          if (!savingEdit) {
             setEditingPlan(null);
             setEditForm(null);
           }
         }}
-      >
-        <AlertDialogContent className="w-[calc(100%-1.5rem)] max-w-3xl rounded-2xl overflow-hidden p-0 sm:w-full">
-          <div className="max-h-[88vh] overflow-y-auto p-5 sm:p-8 space-y-4">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Edit Plan: {editingPlan?.Name}</AlertDialogTitle>
-            <AlertDialogDescription>
-              Update pricing, limits, AI capabilities, and landing page visibility.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-
-          {editForm && (
-            <div className="py-2">
-              <PlanFormFields
-                value={editForm}
-                onChange={setEditForm}
-                idPrefix="edit-plan"
-              />
-            </div>
-          )}
-
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={savingEdit}>Cancel</AlertDialogCancel>
+        busy={savingEdit}
+        maxWidthClass="max-w-3xl"
+        title={`Edit Plan: ${editingPlan?.Name ?? ""}`}
+        description="Update pricing, limits, AI capabilities, and landing page visibility."
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={savingEdit}
+              onClick={() => {
+                setEditingPlan(null);
+                setEditForm(null);
+              }}
+            >
+              Cancel
+            </Button>
             <Button
               type="button"
               onClick={handleSaveEdit}
@@ -683,10 +680,17 @@ export function PlansClient({
                 "Save Changes"
               )}
             </Button>
-          </AlertDialogFooter>
-          </div>
-        </AlertDialogContent>
-      </AlertDialog>
+          </>
+        }
+      >
+          {editForm && (
+            <PlanFormFields
+              value={editForm}
+              onChange={setEditForm}
+              idPrefix="edit-plan"
+            />
+          )}
+      </SuperAdminModal>
 
       {/* Delete Confirmation Modal */}
       <AlertDialog
