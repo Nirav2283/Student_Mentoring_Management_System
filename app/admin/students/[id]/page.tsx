@@ -1,5 +1,6 @@
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { getCollegeEntitlements } from "@/app/lib/planEntitlements";
 import { createSignedProfileImageUrl } from "@/app/lib/supabaseStorage";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
@@ -32,19 +33,22 @@ export default async function StudentProfile({
   const studentSid = rawSid?.trim();
   if (!isValidSID(studentSid, SchemaCodes.Student)) notFound();
 
-  const student = await prisma.students.findFirst({
-    where: { StudentSID: studentSid, CollegeID: user.CollegeID },
-    include: {
-      College: { select: { CollegeName: true } },
-      Department: { select: { DepartmentName: true } },
-      User: { select: { Name: true, Email: true, MobileNo: true, ProfileImagePath: true } },
-      StudentMentors: {
-        where: { CollegeID: user.CollegeID },
-        orderBy: { CreatedAt: "desc" },
-        include: { MentoringSessions: { orderBy: { DateOfMentoring: "desc" } } },
+  const [entitlements, student] = await Promise.all([
+    getCollegeEntitlements(user.CollegeID),
+    prisma.students.findFirst({
+      where: { StudentSID: studentSid, CollegeID: user.CollegeID },
+      include: {
+        College: { select: { CollegeName: true } },
+        Department: { select: { DepartmentName: true } },
+        User: { select: { Name: true, Email: true, MobileNo: true, ProfileImagePath: true } },
+        StudentMentors: {
+          where: { CollegeID: user.CollegeID },
+          orderBy: { CreatedAt: "desc" },
+          include: { MentoringSessions: { orderBy: { DateOfMentoring: "desc" } } },
+        },
       },
-    },
-  });
+    }),
+  ]);
 
   if (!student) notFound();
 
@@ -117,22 +121,24 @@ export default async function StudentProfile({
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="flex justify-end">
-        <PrintStudentDossierControls
-          collegeName={student.College?.CollegeName || "College"}
-          student={{
-            StudentName: student.User.Name,
-            EnrollmentNo: student.EnrollmentNo,
-            DepartmentName: student.Department?.DepartmentName || "Unassigned",
-            CurrentSem: student.CurrentSem,
-            MobileNo: student.User.MobileNo,
-            EmailAddress: student.User.Email,
-            MentorName: mentor?.User?.Name ?? null,
-          }}
-          attendancePercentage={attendancePercentage}
-          sessions={printableSessions}
-        />
-      </div>
+      {entitlements.features.featPrintRecords && (
+        <div className="flex justify-end">
+          <PrintStudentDossierControls
+            collegeName={student.College?.CollegeName || "College"}
+            student={{
+              StudentName: student.User.Name,
+              EnrollmentNo: student.EnrollmentNo,
+              DepartmentName: student.Department?.DepartmentName || "Unassigned",
+              CurrentSem: student.CurrentSem,
+              MobileNo: student.User.MobileNo,
+              EmailAddress: student.User.Email,
+              MentorName: mentor?.User?.Name ?? null,
+            }}
+            attendancePercentage={attendancePercentage}
+            sessions={printableSessions}
+          />
+        </div>
+      )}
 
       {/* Profile Section */}
       <div className="print:hidden space-y-6">

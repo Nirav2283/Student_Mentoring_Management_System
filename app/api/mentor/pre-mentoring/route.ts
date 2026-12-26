@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { checkFeatureAccess } from "@/app/lib/planEntitlements";
 import {
   LearnerTypeCodeById,
   SchemaCodes,
@@ -15,6 +16,18 @@ export async function GET(req: Request) {
       return NextResponse.json(
         { success: false, message: "Unauthorized" },
         { status: 401 }
+      );
+    }
+
+    const voiceCheck = await checkFeatureAccess(
+      user.CollegeID,
+      "aiVoiceCheckIn",
+      "AI Voice Pre-Mentoring"
+    );
+    if (!voiceCheck.allowed) {
+      return NextResponse.json(
+        { success: false, message: voiceCheck.message },
+        { status: 403 }
       );
     }
 

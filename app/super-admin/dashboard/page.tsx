@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { getSessionUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
+import { syncExpiredSubscriptions } from "@/app/lib/billingServer";
 import { ActivityStatusIds } from "@/app/lib/schemaCodes";
 import { Card, CardContent } from "@/app/components/ui/card";
 import { Badge } from "@/app/components/ui/badge";
@@ -63,6 +64,7 @@ export default async function SuperAdminDashboardPage() {
   }
 
   const now = new Date();
+  await syncExpiredSubscriptions();
 
   const [
     totalColleges,
@@ -86,8 +88,22 @@ export default async function SuperAdminDashboardPage() {
     prisma.colleges.count({
       where: {
         OR: [
-          { SubscriptionStatus: "EXPIRED" },
+          { SubscriptionStatus: { in: ["EXPIRED", "CANCELLED", "SUSPENDED"] } },
+          { ActivityStatusID: ActivityStatusIds.INACTIVE },
           { SubscriptionEndsAt: { lte: now } },
+          {
+            AND: [
+              { SubscriptionStatus: { not: "TRIAL" } },
+              {
+                SubscriptionTerms: {
+                  none: {
+                    Status: "ACTIVE",
+                    EndsAt: { gt: now },
+                  },
+                },
+              },
+            ],
+          },
         ],
       },
     }),

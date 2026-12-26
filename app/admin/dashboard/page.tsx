@@ -1,4 +1,5 @@
 import { getSessionUser } from "@/app/lib/auth";
+import { getCollegeEntitlements } from "@/app/lib/planEntitlements";
 import { prisma } from "@/app/lib/prisma";
 import { redirect } from "next/navigation";
 import React from "react";
@@ -52,6 +53,7 @@ export default async function DashboardPage() {
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
 
   const [
+    entitlements,
     studentCount,
     mentors,
     sessionsByDeptRaw,
@@ -59,6 +61,7 @@ export default async function DashboardPage() {
     upcomingCountTwoDays,
     upcomingCountSevenDays,
   ] = await Promise.all([
+    getCollegeEntitlements(CollegeID),
     prisma.students.count({
       where: { CollegeID, ActivityStatusID: ActivityStatusIds.ACTIVE },
     }),
@@ -222,10 +225,12 @@ export default async function DashboardPage() {
       </section>
 
       {/* Automated Reminders Card */}
-      <SendRemindersCard
-        upcomingCountTwoDays={upcomingCountTwoDays}
-        upcomingCountSevenDays={upcomingCountSevenDays}
-      />
+      {entitlements.features.featEmailReminders && (
+        <SendRemindersCard
+          upcomingCountTwoDays={upcomingCountTwoDays}
+          upcomingCountSevenDays={upcomingCountSevenDays}
+        />
+      )}
 
       {/* Weekly Mentoring Graph */}
       <WeeklyMentoringChart data={weeklyData} />

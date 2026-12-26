@@ -6,6 +6,7 @@ import {
   BarChart3, CheckCircle2, Brain, Mic,
 } from "lucide-react";
 import { getSessionUser } from "@/app/lib/auth";
+import { getCollegeEntitlements } from "@/app/lib/planEntitlements";
 import { prisma } from "@/app/lib/prisma";
 import { createSignedProfileImageUrl } from "@/app/lib/supabaseStorage";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/components/ui/card";
@@ -20,7 +21,8 @@ const StudentDashboard = async () => {
 
   const now = new Date();
 
-  const [activeAssignment, allAssignments, studentData] = await Promise.all([
+  const [entitlements, activeAssignment, allAssignments, studentData] = await Promise.all([
+    getCollegeEntitlements(sessionUser.CollegeID),
     prisma.studentMentors.findFirst({
       where: {
         CollegeID: sessionUser.CollegeID,
@@ -68,7 +70,7 @@ const StudentDashboard = async () => {
           take: 3,
         })
       : Promise.resolve([]),
-    studentData
+    studentData && entitlements.features.aiVoiceCheckIn
       ? prisma.preMentoringIntakes.findFirst({
           where: {
             StudentID: studentData.StudentID,
@@ -110,33 +112,35 @@ const StudentDashboard = async () => {
       </header>
 
       {/* Pre-Mentoring Voice Check-In Banner */}
-      <Card className="border-primary/30 bg-primary/5">
-        <CardContent className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="size-11 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0">
-              <Mic className="size-5" />
+      {entitlements.features.aiVoiceCheckIn && (
+        <Card className="border-primary/30 bg-primary/5">
+          <CardContent className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className="size-11 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0">
+                <Mic className="size-5" />
+              </div>
+              <div>
+                <h3 className="font-bold text-foreground text-sm sm:text-base">
+                  {pendingIntake
+                    ? "Pre-Mentoring Voice Brief Submitted"
+                    : "Optional: Pre-Mentoring AI Voice Check-In"}
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {pendingIntake
+                    ? "Your voice summary is ready for your mentor to review during your physical session."
+                    : "Share your goals, stress level, and challenges in a 2-minute voice chat before meeting your mentor."}
+                </p>
+              </div>
             </div>
-            <div>
-              <h3 className="font-bold text-foreground text-sm sm:text-base">
-                {pendingIntake
-                  ? "Pre-Mentoring Voice Brief Submitted"
-                  : "Optional: Pre-Mentoring AI Voice Check-In"}
-              </h3>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {pendingIntake
-                  ? "Your voice summary is ready for your mentor to review during your physical session."
-                  : "Share your goals, stress level, and challenges in a 2-minute voice chat before meeting your mentor."}
-              </p>
-            </div>
-          </div>
-          <Link href="/student/pre-mentoring">
-            <Button size="sm" variant={pendingIntake ? "outline" : "default"} className="gap-2 shrink-0">
-              <Mic className="size-4" />
-              {pendingIntake ? "View / Retake Brief" : "Start Voice Check-In"}
-            </Button>
-          </Link>
-        </CardContent>
-      </Card>
+            <Link href="/student/pre-mentoring">
+              <Button size="sm" variant={pendingIntake ? "outline" : "default"} className="gap-2 shrink-0">
+                <Mic className="size-4" />
+                {pendingIntake ? "View / Retake Brief" : "Start Voice Check-In"}
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid grid-cols-12 gap-6">
         {/* Mentor Profile Card */}

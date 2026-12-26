@@ -2,6 +2,13 @@ import React from "react";
 import Link from "next/link";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { getCollegeEntitlements } from "@/app/lib/planEntitlements";
+import {
+  buildLimitExceededMessage,
+  isLimitReached,
+  formatLimitLabel,
+} from "@/app/lib/entitlementTypes";
+import { GuardedAddButton } from "@/app/components/LimitReachedModal";
 import { redirect } from "next/navigation";
 import Search from "@/app/ui/Search";
 import DeleteMentorButton from "./DeleteMentorButton";
@@ -31,9 +38,23 @@ export default async function MentorListPage(props: {
   const requestedPage = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
   const user = await getSessionUser();
 
-  if (!user) redirect("/login");
+  if (!user || user.CollegeID === null) redirect("/login");
 
   const CollegeID = user.CollegeID;
+  const entitlements = await getCollegeEntitlements(CollegeID);
+  const mentorLimit = entitlements.limits.maxMentors;
+  const mentorCountTotal = entitlements.usage.mentors;
+  const mentorLimitReached =
+    !entitlements.hasActivePlan ||
+    isLimitReached(mentorCountTotal, mentorLimit);
+  const mentorLimitMsg = buildLimitExceededMessage({
+    resource: "mentors",
+    current: mentorCountTotal,
+    limit: mentorLimit,
+    addCount: 1,
+    planName: entitlements.planName,
+    hasActivePlan: entitlements.hasActivePlan,
+  });
 
   const whereClause = {
     CollegeID,
@@ -95,18 +116,30 @@ export default async function MentorListPage(props: {
             <Search placeholder="Search by Mentor Name, ID, or Email..." />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Link href="/admin/mentors/import">
-              <Button variant="outline" className="gap-2">
-                <Upload className="size-4" />
-                Import CSV
-              </Button>
-            </Link>
-            <Link href="/admin/mentors/add">
-              <Button className="gap-2">
-                <UserPlus className="size-4" />
-                Add Mentor
-              </Button>
-            </Link>
+            <Badge
+              variant={mentorLimitReached ? "destructive" : "secondary"}
+              className="text-xs px-2.5 py-1 font-semibold"
+            >
+              {mentorCountTotal.toLocaleString("en-IN")} / {formatLimitLabel(mentorLimit)} mentors
+            </Badge>
+            {entitlements.features.featCsvImport && (
+              <Link href="/admin/mentors/import">
+                <Button variant="outline" className="gap-2">
+                  <Upload className="size-4" />
+                  Import CSV
+                </Button>
+              </Link>
+            )}
+            <GuardedAddButton
+              href="/admin/mentors/add"
+              label="Add Mentor"
+              blocked={mentorLimitReached}
+              modalTitle="Mentor Limit Reached"
+              modalMessage={mentorLimitMsg}
+              current={mentorCountTotal}
+              limit={mentorLimit}
+              planName={entitlements.planName}
+            />
           </div>
         </CardContent>
       </Card>
@@ -124,12 +157,16 @@ export default async function MentorListPage(props: {
             }
             action={
               !query ? (
-                <Link href="/admin/mentors/add">
-                  <Button className="gap-2">
-                    <UserPlus className="size-4" />
-                    Add Mentor
-                  </Button>
-                </Link>
+                <GuardedAddButton
+                  href="/admin/mentors/add"
+                  label="Add Mentor"
+                  blocked={mentorLimitReached}
+                  modalTitle="Mentor Limit Reached"
+                  modalMessage={mentorLimitMsg}
+                  current={mentorCountTotal}
+                  limit={mentorLimit}
+                  planName={entitlements.planName}
+                />
               ) : undefined
             }
           />

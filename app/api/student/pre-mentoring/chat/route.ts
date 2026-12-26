@@ -3,6 +3,7 @@ import { generateObject, generateText } from "ai";
 import { z } from "zod";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { checkFeatureAccess } from "@/app/lib/planEntitlements";
 import { checkRateLimit } from "@/app/lib/rateLimit";
 
 export const maxDuration = 30;
@@ -41,6 +42,18 @@ export async function POST(req: Request) {
     if (user.Role !== "STUDENT") {
       return Response.json(
         { success: false, message: "Forbidden: Student access required" },
+        { status: 403 }
+      );
+    }
+
+    const voiceCheck = await checkFeatureAccess(
+      user.CollegeID,
+      "aiVoiceCheckIn",
+      "AI Voice Pre-Mentoring"
+    );
+    if (!voiceCheck.allowed) {
+      return Response.json(
+        { success: false, message: voiceCheck.message },
         { status: 403 }
       );
     }

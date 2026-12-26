@@ -22,6 +22,7 @@ export default async function SuperAdminDemoInquiriesPage() {
       Email: true,
       MobileNo: true,
       Message: true,
+      RequestedPlan: true,
       Status: true,
       CreatedAt: true,
     },

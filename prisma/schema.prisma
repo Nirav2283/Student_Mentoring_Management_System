@@ -131,7 +131,7 @@ model Departments {
 model Users {
   UserID                  Int                       @id @default(autoincrement())
   UserSID                 String                    @unique
-  CollegeID               Int
+  CollegeID               Int?
   RoleID                  Int
   AccountStatusID         Int                       @default(1)
   Name                    String
@@ -151,7 +151,7 @@ model Users {
   UserPassword            UserPasswords?
   UserSessions            UserSessions[]
   AccountStatus           AccountStatuses           @relation(fields: [AccountStatusID], references: [AccountStatusID])
-  College                 Colleges                  @relation(fields: [CollegeID], references: [CollegeID], onDelete: Cascade)
+  College                 Colleges?                 @relation(fields: [CollegeID], references: [CollegeID], onDelete: Cascade)
   Role                    Roles                     @relation(fields: [RoleID], references: [RoleID])
 
   @@index([CollegeID])

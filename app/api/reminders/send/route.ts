@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/app/lib/prisma";
 import { getSessionUser } from "@/app/lib/auth";
+import { checkFeatureAccess } from "@/app/lib/planEntitlements";
 import { sendMeetingReminderEmail } from "@/app/lib/mentoringAlertsMail";
 import { ActivityStatusIds } from "@/app/lib/schemaCodes";
 
@@ -38,6 +39,20 @@ async function handleReminders(req: Request, rawDaysAhead: unknown) {
       { success: false, message: "Unauthorized" },
       { status: 401 }
     );
+  }
+
+  if (auth.collegeId !== null) {
+    const featureCheck = await checkFeatureAccess(
+      auth.collegeId,
+      "featEmailReminders",
+      "Email Reminders"
+    );
+    if (!featureCheck.allowed) {
+      return NextResponse.json(
+        { success: false, message: featureCheck.message },
+        { status: 403 }
+      );
+    }
   }
 
   if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {

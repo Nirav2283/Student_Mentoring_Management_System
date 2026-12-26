@@ -22,6 +22,8 @@ import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/components/ui/card";
 import { Button } from "@/app/components/ui/button";
 import { Badge } from "@/app/components/ui/badge";
+import { usePlanEntitlements } from "@/app/components/PlanEntitlementsProvider";
+import { FeatureLockedNotice } from "@/app/components/LimitReachedModal";
 
 interface Turn {
   role: "user" | "assistant";
@@ -121,6 +123,21 @@ function isEndCallCommand(text: string): boolean {
 }
 
 export default function PreMentoringVoicePage() {
+  const entitlements = usePlanEntitlements();
+  if (entitlements && !entitlements.features.aiVoiceCheckIn) {
+    return (
+      <FeatureLockedNotice
+        featureName="AI Voice Pre-Mentoring"
+        planName={entitlements.planName}
+        hasActivePlan={entitlements.hasActivePlan}
+        showUpgradeLink={false}
+      />
+    );
+  }
+  return <PreMentoringVoicePageInner />;
+}
+
+function PreMentoringVoicePageInner() {
   const [loadingInitial, setLoadingInitial] = useState(true);
   const [savedIntake, setSavedIntake] = useState<SavedIntake | null>(null);
 

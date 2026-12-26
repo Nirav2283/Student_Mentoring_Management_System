@@ -1,4 +1,5 @@
-import { getSessionUser } from "@/app/lib/auth";
+import { getSessionUser, isCollegeAccessBlocked } from "@/app/lib/auth";
+import { getCollegeEntitlements } from "@/app/lib/planEntitlements";
 import { createSignedProfileImageUrl } from "@/app/lib/supabaseStorage";
 import { redirect } from "next/navigation";
 import MentorLayoutClient from "./MentorLayoutClient";
@@ -24,9 +25,14 @@ export default async function DashboardLayout({
     }
   }
 
-  const profileImageUrl = await createSignedProfileImageUrl(
-    sessionUser.ProfileImagePath
-  );
+  if (isCollegeAccessBlocked(sessionUser.college)) {
+    redirect("/workspace-suspended");
+  }
+
+  const [entitlements, profileImageUrl] = await Promise.all([
+    getCollegeEntitlements(sessionUser.CollegeID),
+    createSignedProfileImageUrl(sessionUser.ProfileImagePath),
+  ]);
 
   const user = {
     name: sessionUser.Name,
@@ -36,5 +42,9 @@ export default async function DashboardLayout({
     profileImageUrl,
   };
 
-  return <MentorLayoutClient user={user}>{children}</MentorLayoutClient>;
+  return (
+    <MentorLayoutClient user={user} entitlements={entitlements}>
+      {children}
+    </MentorLayoutClient>
+  );
 }

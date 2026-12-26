@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { trackedFetch } from "@/app/lib/trackedFetch";
 import { useNavProgress } from "@/app/components/NavigationProgress";
 import { NotifyParentWhatsAppButton } from "@/app/components/NotifyParentWhatsApp";
+import { usePlanEntitlements } from "@/app/components/PlanEntitlementsProvider";
 import { ThemedSelect } from "@/app/components/ui/themed-select";
 import {
   DESCRIPTION_MAX_LENGTH,
@@ -66,6 +67,10 @@ function normalizeTranscript(raw: PreMentoringIntake['Transcript']): TranscriptE
 const SessionRecordForm = () => {
   const router = useRouter();
   const { navigate } = useNavProgress();
+  const entitlements = usePlanEntitlements();
+  const canUseVoiceCheckIn = entitlements?.features.aiVoiceCheckIn ?? true;
+  const canPolishFeedback = entitlements?.features.aiFeedbackPolish ?? true;
+  const canUseWhatsapp = entitlements?.features.aiWhatsappUpdates ?? true;
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(false);
   const [fetchingStudents, setFetchingStudents] = useState(true);
@@ -136,7 +141,7 @@ const SessionRecordForm = () => {
 
   useEffect(() => {
     const studentMentorSid = formData.StudentMentorSID;
-    if (!studentMentorSid) {
+    if (!studentMentorSid || !canUseVoiceCheckIn) {
       setLoadedIntake(null);
       setIntakeChecked(false);
       return;
@@ -194,7 +199,7 @@ const SessionRecordForm = () => {
     return () => {
       cancelled = true;
     };
-  }, [formData.StudentMentorSID]);
+  }, [formData.StudentMentorSID, canUseVoiceCheckIn]);
 
   const handlePolishFeedback = async (field: 'Description' | 'AbsentRemarks') => {
     const rawText = formData[field].trim();
@@ -448,14 +453,14 @@ const SessionRecordForm = () => {
           </div>
 
           {/* Pre-Mentoring AI Voice Brief Card */}
-          {fetchingIntake && (
+          {canUseVoiceCheckIn && fetchingIntake && (
             <div className="bg-card rounded-xl border border-border shadow-sm p-6 flex items-center gap-3 text-sm text-muted-foreground">
               <Loader2 className="w-5 h-5 animate-spin text-primary shrink-0" />
               <span className="font-medium">Checking for AI voice pre-mentoring details...</span>
             </div>
           )}
 
-          {!fetchingIntake && loadedIntake && (
+          {canUseVoiceCheckIn && !fetchingIntake && loadedIntake && (
             <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden animate-in fade-in duration-200">
               <div className="p-6 border-b border-border flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
@@ -539,7 +544,7 @@ const SessionRecordForm = () => {
             </div>
           )}
 
-          {!fetchingIntake && intakeChecked && !loadedIntake && formData.StudentMentorSID && (
+          {canUseVoiceCheckIn && !fetchingIntake && intakeChecked && !loadedIntake && formData.StudentMentorSID && (
             <div className="bg-card rounded-xl border border-border shadow-sm p-5 flex items-center gap-3 text-sm text-muted-foreground">
               <Info className="w-5 h-5 text-primary shrink-0" />
               <span>
@@ -620,7 +625,7 @@ const SessionRecordForm = () => {
                         Absent Remarks<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
                       </label>
                       <div className="flex items-center gap-2">
-                        {undoDrafts.AbsentRemarks !== undefined && (
+                        {canPolishFeedback && undoDrafts.AbsentRemarks !== undefined && (
                           <button
                             type="button"
                             onClick={() => handleUndoPolish('AbsentRemarks')}
@@ -630,20 +635,22 @@ const SessionRecordForm = () => {
                             Undo
                           </button>
                         )}
-                        <button
-                          type="button"
-                          disabled={polishingField !== null || formData.AbsentRemarks.trim().length < 3}
-                          onClick={() => handlePolishFeedback('AbsentRemarks')}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-foreground hover:bg-primary/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                          title="Rewrite rough notes into supportive, student-visible language"
-                        >
-                          {polishingField === 'AbsentRemarks' ? (
-                            <Loader2 className="w-3 h-3 animate-spin" />
-                          ) : (
-                            <Sparkles className="w-3 h-3 text-primary" />
-                          )}
-                          Make Constructive
-                        </button>
+                        {canPolishFeedback && (
+                          <button
+                            type="button"
+                            disabled={polishingField !== null || formData.AbsentRemarks.trim().length < 3}
+                            onClick={() => handlePolishFeedback('AbsentRemarks')}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-foreground hover:bg-primary/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                            title="Rewrite rough notes into supportive, student-visible language"
+                          >
+                            {polishingField === 'AbsentRemarks' ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <Sparkles className="w-3 h-3 text-primary" />
+                            )}
+                            Make Constructive
+                          </button>
+                        )}
                         <span className="text-[11px] text-muted-foreground">{formData.AbsentRemarks.length} / {DESCRIPTION_MAX_LENGTH}</span>
                       </div>
                     </div>
@@ -758,7 +765,7 @@ const SessionRecordForm = () => {
                     Mentor Feedback on Progress (Description)<span className="text-red-500 ml-0.5" aria-hidden="true">*</span>
                   </label>
                   <div className="flex items-center gap-2">
-                    {undoDrafts.Description !== undefined && (
+                    {canPolishFeedback && undoDrafts.Description !== undefined && (
                       <button
                         type="button"
                         onClick={() => handleUndoPolish('Description')}
@@ -768,20 +775,22 @@ const SessionRecordForm = () => {
                         Undo
                       </button>
                     )}
-                    <button
-                      type="button"
-                      disabled={polishingField !== null || formData.Description.trim().length < 3}
-                      onClick={() => handlePolishFeedback('Description')}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-foreground hover:bg-primary/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                      title="Rewrite rough notes into firm, supportive, actionable feedback"
-                    >
-                      {polishingField === 'Description' ? (
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                      ) : (
-                        <Sparkles className="w-3 h-3 text-primary" />
-                      )}
-                      Make Constructive
-                    </button>
+                    {canPolishFeedback && (
+                      <button
+                        type="button"
+                        disabled={polishingField !== null || formData.Description.trim().length < 3}
+                        onClick={() => handlePolishFeedback('Description')}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-foreground hover:bg-primary/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        title="Rewrite rough notes into firm, supportive, actionable feedback"
+                      >
+                        {polishingField === 'Description' ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <Sparkles className="w-3 h-3 text-primary" />
+                        )}
+                        Make Constructive
+                      </button>
+                    )}
                     <span className="text-[11px] text-muted-foreground">{formData.Description.length} / {DESCRIPTION_MAX_LENGTH}</span>
                   </div>
                 </div>
@@ -924,18 +933,20 @@ const SessionRecordForm = () => {
               </div>
               {savedSummary && message.type === 'success' && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <NotifyParentWhatsAppButton
-                    parentMobileNo={savedSummary.parentMobileNo}
-                    studentName={savedSummary.studentName}
-                    attendanceStatus={savedSummary.attendanceStatus}
-                    stressLevel={savedSummary.stressLevel}
-                    dateOfMentoring={savedSummary.dateOfMentoring}
-                    nextMentoringDate={savedSummary.nextMentoringDate}
-                    agenda={savedSummary.agenda}
-                    issuesDiscussed={savedSummary.issuesDiscussed}
-                    description={savedSummary.description}
-                    absentRemarks={savedSummary.absentRemarks}
-                  />
+                  {canUseWhatsapp && (
+                    <NotifyParentWhatsAppButton
+                      parentMobileNo={savedSummary.parentMobileNo}
+                      studentName={savedSummary.studentName}
+                      attendanceStatus={savedSummary.attendanceStatus}
+                      stressLevel={savedSummary.stressLevel}
+                      dateOfMentoring={savedSummary.dateOfMentoring}
+                      nextMentoringDate={savedSummary.nextMentoringDate}
+                      agenda={savedSummary.agenda}
+                      issuesDiscussed={savedSummary.issuesDiscussed}
+                      description={savedSummary.description}
+                      absentRemarks={savedSummary.absentRemarks}
+                    />
+                  )}
                   {savedSummary.studentSid && (
                     <button
                       type="button"

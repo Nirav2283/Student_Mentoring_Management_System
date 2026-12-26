@@ -2,6 +2,8 @@ import React from 'react';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/app/lib/prisma';
 import { getSessionUser } from '@/app/lib/auth';
+import { getCollegeEntitlements } from '@/app/lib/planEntitlements';
+import { FeatureLockedNotice } from '@/app/components/LimitReachedModal';
 import {
   ActivityStatusIds,
   AttendanceStatusIds,
@@ -16,6 +18,16 @@ const ReportsPage = async () => {
   if (!user || user.Role !== 'ADMIN') redirect('/login');
 
   const CollegeID = user.CollegeID;
+  const entitlements = await getCollegeEntitlements(CollegeID);
+  if (!entitlements.features.featReportsAnalytics) {
+    return (
+      <FeatureLockedNotice
+        featureName="Reports & Analytics"
+        planName={entitlements.planName}
+        hasActivePlan={entitlements.hasActivePlan}
+      />
+    );
+  }
 
   const now = new Date();
   const todayStart = new Date(now);
@@ -286,6 +298,7 @@ const ReportsPage = async () => {
       departmentStats={departmentStats}
       availableYears={availableYears}
       yearlyMonthlyStats={yearlyMonthlyStats}
+      canPrintRecords={entitlements.features.featPrintRecords}
     />
   );
 };

@@ -5,12 +5,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useNavProgress } from "@/app/components/NavigationProgress";
 import AdminAiChat from "@/app/components/AdminAiChat";
+import { PlanEntitlementsProvider } from "@/app/components/PlanEntitlementsProvider";
+import type { CollegeEntitlements } from "@/app/lib/entitlementTypes";
 import { Logout } from "../actions/logout";
 import { Button } from "@/app/components/ui/button";
 import { Separator } from "@/app/components/ui/separator";
 import { ProfileAvatar } from "@/app/components/ProfileAvatar";
 import {
-  LayoutDashboard, Users, UserPlus, UserCheck, BarChart3, Settings, LogOut, Menu, X, GraduationCap, Building2, Landmark,
+  LayoutDashboard, Users, UserPlus, UserCheck, BarChart3, Settings, LogOut, Menu, X, GraduationCap, Building2, Landmark, CreditCard, Mail, History,
 } from "lucide-react";
 
 const NavItem = ({ icon: Icon, label, href, onClick }: { icon: any; label: string; href: string; onClick?: () => void }) => {
@@ -33,13 +35,16 @@ const NavItem = ({ icon: Icon, label, href, onClick }: { icon: any; label: strin
 function AdminLayoutContent({
   children,
   user,
+  entitlements,
 }: {
   children: React.ReactNode;
   user: any;
+  entitlements: CollegeEntitlements;
 }) {
   const { startNavigation } = useNavProgress();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const closeMobileMenu = () => setMobileMenuOpen(false);
+  const features = entitlements.features;
 
   const sidebarContent = (
     <>
@@ -67,12 +72,27 @@ function AdminLayoutContent({
           </p>
           <NavItem icon={Users} label="Mentor List" href="/admin/mentors" onClick={closeMobileMenu} />
           <NavItem icon={UserPlus} label="Add New Mentor" href="/admin/mentors/add" onClick={closeMobileMenu} />
-          <NavItem icon={UserCheck} label="Assign Mentor" href="/admin/mentors/assignmentor" onClick={closeMobileMenu} />
+          {features.featMentorMapping && (
+            <NavItem icon={UserCheck} label="Assign Mentor" href="/admin/mentors/assignmentor" onClick={closeMobileMenu} />
+          )}
+
+          {features.featEmailReminders && (
+            <>
+              <p className="px-3 mt-6 mb-2 text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                Communication
+              </p>
+              <NavItem icon={Mail} label="Email Center" href="/admin/emails" onClick={closeMobileMenu} />
+              <NavItem icon={History} label="Email History" href="/admin/email-history" onClick={closeMobileMenu} />
+            </>
+          )}
 
           <p className="px-3 mt-6 mb-2 text-xs font-bold text-muted-foreground uppercase tracking-wider">
             Analysis
           </p>
-          <NavItem icon={BarChart3} label="Reporting & Stats" href="/admin/reports" onClick={closeMobileMenu} />
+          {features.featReportsAnalytics && (
+            <NavItem icon={BarChart3} label="Reporting & Stats" href="/admin/reports" onClick={closeMobileMenu} />
+          )}
+          <NavItem icon={CreditCard} label="Plan & Billing" href="/admin/subscription" onClick={closeMobileMenu} />
           <NavItem icon={Settings} label="Settings" href="/admin/settings" onClick={closeMobileMenu} />
         </nav>
       </div>
@@ -153,12 +173,33 @@ function AdminLayoutContent({
         </header>
 
         <div className="print-scroll flex-1 overflow-y-auto p-4 md:p-8">
-          <div className="max-w-[1400px] mx-auto">{children}</div>
+          <div className="max-w-[1400px] mx-auto space-y-6">
+            {user?.isSuspended ? (
+              <div className="print:hidden flex flex-col gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 px-5 py-4 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="font-bold">
+                    Workspace {user.subscriptionStatus || "SUSPENDED"}
+                  </p>
+                  <p className="text-xs opacity-90">
+                    Mentor and student access is currently paused. Contact Mentora support or clear pending billing to reactivate your workspace.
+                  </p>
+                </div>
+                <Link href="/admin/subscription">
+                  <Button size="sm" variant="destructive">
+                    View Plan &amp; Billing
+                  </Button>
+                </Link>
+              </div>
+            ) : null}
+            {children}
+          </div>
         </div>
       </main>
-      <div className="print:hidden">
-        <AdminAiChat collegeName={user?.collegeName} />
-      </div>
+      {features.aiAdminChat && (
+        <div className="print:hidden">
+          <AdminAiChat collegeName={user?.collegeName} />
+        </div>
+      )}
     </div>
   );
 }
@@ -166,9 +207,17 @@ function AdminLayoutContent({
 export default function AdminLayoutClient({
   children,
   user,
+  entitlements,
 }: {
   children: React.ReactNode;
   user: any;
+  entitlements: CollegeEntitlements;
 }) {
-  return <AdminLayoutContent user={user}>{children}</AdminLayoutContent>;
+  return (
+    <PlanEntitlementsProvider entitlements={entitlements}>
+      <AdminLayoutContent user={user} entitlements={entitlements}>
+        {children}
+      </AdminLayoutContent>
+    </PlanEntitlementsProvider>
+  );
 }

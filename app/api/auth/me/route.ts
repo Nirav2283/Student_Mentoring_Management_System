@@ -30,8 +30,8 @@ export async function GET() {
       name: session.User.Name,
       email: session.User.Email,
       role: RoleCodeById[session.User.RoleID],
-      collegeSid: session.User.College.CollegeSID,
-      collegeName: session.User.College.CollegeName,
+      collegeSid: session.User.College?.CollegeSID ?? null,
+      collegeName: session.User.College?.CollegeName ?? null,
     },
   });
 }

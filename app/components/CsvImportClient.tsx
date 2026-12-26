@@ -5,6 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { trackedFetch } from "@/app/lib/trackedFetch";
+import {
+  buildLimitExceededMessage,
+  formatLimitLabel,
+  getRemainingCapacity,
+  isUnlimited,
+} from "@/app/lib/entitlementTypes";
+import { LimitReachedModal } from "@/app/components/LimitReachedModal";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/components/ui/card";
 import { Button } from "@/app/components/ui/button";
 import { Badge } from "@/app/components/ui/badge";
@@ -37,6 +44,10 @@ interface CsvImportClientProps {
   mode: "student" | "mentor";
   backHref: string;
   backLabel: string;
+  currentCount: number;
+  limit: number;
+  planName: string | null;
+  hasActivePlan: boolean;
 }
 
 const STUDENT_HEADERS = [
@@ -157,18 +168,53 @@ export default function CsvImportClient({
   mode,
   backHref,
   backLabel,
+  currentCount,
+  limit,
+  planName,
+  hasActivePlan,
 }: CsvImportClientProps) {
   const router = useRouter();
+  const [liveCount, setLiveCount] = useState(currentCount);
   const [fileName, setFileName] = useState("");
   const [parsedRows, setParsedRows] = useState<Record<string, string>[]>([]);
   const [autoCreateDepartments, setAutoCreateDepartments] = useState(true);
   const [importing, setImporting] = useState(false);
   const [progress, setProgress] = useState({ processed: 0, total: 0 });
+  const [limitError, setLimitError] = useState<{
+    open: boolean;
+    title: string;
+    message: string;
+    attemptedAdd: number;
+  }>({ open: false, title: "", message: "", attemptedAdd: 0 });
   const [result, setResult] = useState<{
     importedCount: number;
     skippedCount: number;
     errors: CsvErrorItem[];
   } | null>(null);
+
+  const resourceKind = mode === "student" ? "students" : "mentors";
+  const remaining = hasActivePlan ? getRemainingCapacity(liveCount, limit) : 0;
+
+  const checkUploadFitsLimit = (rowCount: number): boolean => {
+    if (!hasActivePlan || (!isUnlimited(limit) && liveCount + rowCount > limit)) {
+      const msg = buildLimitExceededMessage({
+        resource: resourceKind,
+        current: liveCount,
+        limit: hasActivePlan ? limit : 0,
+        addCount: rowCount,
+        planName,
+        hasActivePlan,
+      });
+      setLimitError({
+        open: true,
+        title: `CSV Import Exceeds ${mode === "student" ? "Student" : "Mentor"} Limit`,
+        message: msg,
+        attemptedAdd: rowCount,
+      });
+      return false;
+    }
+    return true;
+  };
 
   const expectedHeaders = mode === "student" ? STUDENT_HEADERS : MENTOR_HEADERS;
   const sampleRow = mode === "student" ? STUDENT_SAMPLE_ROW : MENTOR_SAMPLE_ROW;
@@ -251,12 +297,21 @@ export default function CsvImportClient({
       return;
     }
 
+    if (!checkUploadFitsLimit(rows.length)) {
+      setParsedRows([]);
+      e.target.value = "";
+      return;
+    }
+
     setParsedRows(rows);
     toast.success(`Loaded ${rows.length} ${mode} row(s) ready to import.`);
   };
 
   const handleImport = async () => {
     if (parsedRows.length === 0) return;
+    if (!checkUploadFitsLimit(parsedRows.length)) {
+      return;
+    }
 
     setImporting(true);
     setResult(null);
@@ -273,6 +328,7 @@ export default function CsvImportClient({
           ...row,
           rowNumber: start + idx + 2,
         }));
+        const remainingRowsInUpload = parsedRows.length - start;
 
         const res = await trackedFetch(endpoint, {
           method: "POST",
@@ -280,16 +336,30 @@ export default function CsvImportClient({
           body: JSON.stringify({
             rows: chunk,
             autoCreateDepartments,
+            declaredTotalRows: remainingRowsInUpload,
           }),
         });
 
         const data = await res.json();
         if (!res.ok || !data.success) {
-          toast.error(data.message || "Import batch failed.");
+          if (res.status === 403 && data.limitExceeded) {
+            setLimitError({
+              open: true,
+              title: `CSV Import Exceeds ${mode === "student" ? "Student" : "Mentor"} Limit`,
+              message: data.message || "Plan limit exceeded. No rows were imported.",
+              attemptedAdd: remainingRowsInUpload,
+            });
+          } else {
+            toast.error(data.message || "Import batch failed.");
+          }
           break;
         }
 
-        totalImported += data.importedCount ?? 0;
+        const addedThisBatch = data.importedCount ?? 0;
+        totalImported += addedThisBatch;
+        if (addedThisBatch > 0) {
+          setLiveCount((prev) => prev + addedThisBatch);
+        }
         totalSkipped += data.skippedCount ?? 0;
         if (Array.isArray(data.errors)) {
           allErrors.push(...data.errors);
@@ -355,6 +425,26 @@ export default function CsvImportClient({
           <Download className="size-4" />
           Download CSV Template
         </Button>
+      </div>
+
+      {/* Capacity Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="font-semibold text-foreground">
+            Plan Capacity ({planName || "No Active Plan"}):
+          </span>
+          <Badge variant={remaining === 0 ? "destructive" : "secondary"} className="text-xs px-2.5 py-0.5">
+            Current: {liveCount.toLocaleString("en-IN")} / {formatLimitLabel(hasActivePlan ? limit : 0)}
+          </Badge>
+          {remaining !== null && (
+            <span className="text-xs font-medium text-muted-foreground">
+              Remaining slots: <strong className="text-foreground">{remaining.toLocaleString("en-IN")}</strong>
+            </span>
+          )}
+        </div>
+        <span className="text-xs text-muted-foreground">
+          If the uploaded file would exceed your limit, the entire upload is rejected.
+        </span>
       </div>
 
       {/* Upload Card */}
@@ -543,6 +633,16 @@ export default function CsvImportClient({
           </CardContent>
         </Card>
       )}
+      <LimitReachedModal
+        open={limitError.open}
+        onClose={() => setLimitError((prev) => ({ ...prev, open: false }))}
+        title={limitError.title}
+        message={limitError.message}
+        current={liveCount}
+        limit={hasActivePlan ? limit : 0}
+        attemptedAdd={limitError.attemptedAdd}
+        planName={planName}
+      />
     </div>
   );
 }

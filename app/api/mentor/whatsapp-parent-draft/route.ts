@@ -2,6 +2,7 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { generateText } from "ai";
 import { z } from "zod";
 import { getSessionUser } from "@/app/lib/auth";
+import { checkFeatureAccess } from "@/app/lib/planEntitlements";
 import { checkRateLimit } from "@/app/lib/rateLimit";
 import { formatZodErrorMessage } from "@/app/lib/validation";
 
@@ -79,6 +80,18 @@ export async function POST(req: Request) {
     if (user.Role !== "MENTOR") {
       return Response.json(
         { success: false, message: "Forbidden: Mentor access required" },
+        { status: 403 }
+      );
+    }
+
+    const waCheck = await checkFeatureAccess(
+      user.CollegeID,
+      "aiWhatsappUpdates",
+      "AI WhatsApp Parent Updates"
+    );
+    if (!waCheck.allowed) {
+      return Response.json(
+        { success: false, message: waCheck.message },
         { status: 403 }
       );
     }

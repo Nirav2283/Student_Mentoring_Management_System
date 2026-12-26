@@ -1,4 +1,6 @@
-import { getSessionUser } from "@/app/lib/auth";
+import { getSessionUser, isCollegeAccessBlocked } from "@/app/lib/auth";
+import { getCollegeEntitlements } from "@/app/lib/planEntitlements";
+import { prisma } from "@/app/lib/prisma";
 import { createSignedProfileImageUrl } from "@/app/lib/supabaseStorage";
 import { redirect } from "next/navigation";
 import AdminLayoutClient from "./AdminLayoutClient";
@@ -24,16 +26,32 @@ export default async function DashboardLayout({
     }
   }
 
-  const profileImageUrl = await createSignedProfileImageUrl(
-    sessionUser.ProfileImagePath
-  );
+  const [entitlements, freshCollege, profileImageUrl] = await Promise.all([
+    getCollegeEntitlements(sessionUser.CollegeID),
+    prisma.colleges.findUnique({
+      where: { CollegeID: sessionUser.CollegeID },
+      select: {
+        CollegeName: true,
+        ActivityStatusID: true,
+        SubscriptionStatus: true,
+        SubscriptionEndsAt: true,
+      },
+    }),
+    createSignedProfileImageUrl(sessionUser.ProfileImagePath),
+  ]);
 
   const user = {
     name: sessionUser.Name,
     email: sessionUser.Email,
-    collegeName: sessionUser.college?.CollegeName || "Unknown College", // Handle optional college
+    collegeName: freshCollege?.CollegeName || sessionUser.college?.CollegeName || "Unknown College",
+    subscriptionStatus: freshCollege?.SubscriptionStatus || sessionUser.college?.SubscriptionStatus || "ACTIVE",
+    isSuspended: isCollegeAccessBlocked(freshCollege || sessionUser.college),
     profileImageUrl,
   };
 
-  return <AdminLayoutClient user={user}>{children}</AdminLayoutClient>;
+  return (
+    <AdminLayoutClient user={user} entitlements={entitlements}>
+      {children}
+    </AdminLayoutClient>
+  );
 }

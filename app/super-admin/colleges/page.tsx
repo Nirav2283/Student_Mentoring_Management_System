@@ -2,6 +2,7 @@ import React from "react";
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/app/lib/auth";
 import { prisma } from "@/app/lib/prisma";
+import { syncExpiredSubscriptions } from "@/app/lib/billingServer";
 import { ActivityStatusIds } from "@/app/lib/schemaCodes";
 import { CollegesClient } from "./CollegesClient";
 
@@ -12,6 +13,8 @@ export default async function SuperAdminCollegesPage() {
   if (!sessionUser || sessionUser.Role !== "SUPER_ADMIN") {
     redirect("/login");
   }
+
+  await syncExpiredSubscriptions();
 
   const rows = await prisma.colleges.findMany({
     orderBy: { CreatedAt: "desc" },
